@@ -67,6 +67,14 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
   .glabel{width:60px;flex:0 0 60px;font-size:10px}
   .seg{margin-bottom:4px}
   #playSlider{min-width:120px!important}
+  #cockpitTabs{gap:5px;padding:8px 0;margin:2px 0 12px;overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap}
+  .ctab{flex:1 0 auto;padding:11px 14px;text-align:center;white-space:nowrap}
+  .btn,.seg,.ctab{min-height:42px}
+  input,select,textarea,.fin,.filters select{font-size:16px!important;min-height:42px}
+  body{font-size:14px}
+  .ovrow{gap:10px}.mapPanelBig{inset:6px}
+  .gchip{font-size:12px;padding:5px 11px}
+  h2{font-size:15px}
 }
 #gate{position:fixed;inset:0;background:#f6f7f9;display:flex;align-items:center;justify-content:center;z-index:9}
 #gate .box{background:#fff;border:1px solid #e6e9ee;border-radius:12px;padding:28px;width:320px;text-align:center}
@@ -76,6 +84,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
 <body>
 <div id="gate"><div class="box"><h1>PNL Fleet Fuel</h1><p class="hint">Enter access password</p>
   <input id="pw" type="password" placeholder="Password" autofocus><button onclick="enter()">Open dashboard</button>
+  <button id="bioBtn" onclick="bioAuth()" class="seg" style="display:none;margin-top:12px;width:100%;min-height:44px">🔓 Unlock with Face ID</button>
   <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
 
 <div class="wrap" id="app" style="display:none">
@@ -218,7 +227,7 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
 function showTab(name){window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
-  var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';
+  var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';try{window.scrollTo(0,0);}catch(e){}
   setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP)MAP.invalidateSize();}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
 function enablePanelDrag(){var first=document.querySelector('#app .panel');if(!first)return;var app=first.parentNode;
   function kids(){return [].slice.call(app.children).filter(function(x){return x.classList&&x.classList.contains('panel');});}
@@ -249,6 +258,17 @@ function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('
   .catch(function(e){msg.style.color='#b42318';msg.textContent='Error: '+e.message;});}
 function loadSoundings(){return fetch(API+'?soundings=1&pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){SOUND=Array.isArray(d)?d:[];}).catch(function(){SOUND=[];});}
 function enter(){PW=document.getElementById('pw').value;sessionStorage.setItem('pnlpw',PW);load();}
+function bioRnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
+function bioE(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)));}
+function bioD(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+async function bioInit(){try{if(!window.PublicKeyCredential)return;var coarse=('ontouchstart' in window)||(window.matchMedia&&matchMedia('(pointer:coarse)').matches);if(!coarse)return;var ok=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();if(!ok)return;var b=document.getElementById('bioBtn');if(!b)return;b.style.display='';b.textContent=localStorage.getItem('bioCred')?'🔓 Unlock with Face ID':'🔒 Enable Face ID';}catch(e){}}
+async function bioAuth(){if(localStorage.getItem('bioCred'))return bioUnlock();
+  var pw=document.getElementById('pw').value;if(!pw){document.getElementById('gerr').textContent='Enter password first, then tap to enable Face ID';return;}
+  try{var c=await navigator.credentials.create({publicKey:{challenge:bioRnd(32),rp:{name:'PNL Fleet'},user:{id:bioRnd(16),name:'pnl',displayName:'PNL Fleet'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+    localStorage.setItem('bioCred',bioE(c.rawId));localStorage.setItem('bioPw',pw);PW=pw;sessionStorage.setItem('pnlpw',pw);load();
+  }catch(e){document.getElementById('gerr').textContent='Face ID setup cancelled';}}
+async function bioUnlock(){try{var id=bioD(localStorage.getItem('bioCred'));await navigator.credentials.get({publicKey:{challenge:bioRnd(32),allowCredentials:[{type:'public-key',id:id}],userVerification:'required',timeout:60000}});var pw=localStorage.getItem('bioPw')||'';PW=pw;sessionStorage.setItem('pnlpw',pw);load();
+  }catch(e){document.getElementById('gerr').textContent='Face ID failed — use password';}}
 function $(id){return document.getElementById(id);}
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
@@ -283,8 +303,8 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   renderFleet();renderGantt();renderLog();drill();}
 function renderLog(){var box=$('logTable');if(!box)return;var all=ROWS.slice().sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);}),rows=all.slice(0,800);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
-  var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Src</th></tr></thead><tbody>';
-  rows.forEach(function(r){h+='<tr style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.parsed_by||'—')+'</td></tr>';});
+  var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th></tr></thead><tbody>';
+  rows.forEach(function(r){h+='<tr style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td></tr>';});
   box.innerHTML=h+'</tbody></table>';if($('logCount'))$('logCount').textContent=all.length+' reports'+(all.length>800?' (showing latest 800)':'');}
 function drill(){const v=fVessel.value;if(!v){drillTitle.textContent='Vessel ROB trend';drillNote.textContent='Select a vessel to see its tank level over time.';if(LINE){LINE.destroy();LINE=null;}if($('sndhist'))$('sndhist').innerHTML='';return;}
   const rr=filtered().filter(r=>r.vessel===v).sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));drillTitle.textContent=v+' — ROB trend';
@@ -425,7 +445,7 @@ function playToggle(){if(PLAYTIMER){playStop();return;}if(!TRACK.length)return;i
 function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b=$('playBtn');if(b)b.textContent='▶ Play';}
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 ['fCompany','fVessel','fPeriod','fFuel'].forEach(id=>document.addEventListener('change',ev=>{if(ev.target.id===id&&ROWS.length)render();}));
-const saved=sessionStorage.getItem('pnlpw');if(saved){PW=saved;load();}
+const saved=sessionStorage.getItem('pnlpw');if(saved){PW=saved;load();}bioInit();
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 setInterval(()=>{if(ROWS.length)load();},60000);
 </script></body></html>
