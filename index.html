@@ -223,6 +223,25 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var nav=document.createElement('div');nav.id='cockpitTabs';
   nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
+  function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
+    if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
+    if(p.querySelector('#drillTitle'))return 21;
+    if(h.indexOf('record actual sounding')>=0)return 22;
+    if(h.indexOf('off-hire / drydock burn')>=0)return 23;
+    if(h.indexOf('hire timeline')>=0)return 24;
+    if(h.indexOf('— fleet')>=0)return 25;
+    if(h.indexOf('fuel consumed per vessel')>=0)return 10;
+    if(h.indexOf('rob & endurance')>=0)return 11;
+    if(h.indexOf('cost & idle')>=0)return 12;
+    if(h.indexOf('burn rate')>=0)return 13;
+    if(h.indexOf('report log')>=0)return 30;
+    if(h.indexOf('charter / hire')>=0)return 40;
+    if(h.indexOf('fuel price book')>=0)return 41;
+    return 15;}
+  var items=[].slice.call(app.children).filter(function(x){return (x.classList&&x.classList.contains('panel'))||x.id==='ovRow';});
+  items.sort(function(a,b){return ordP(a)-ordP(b);});items.forEach(function(x){app.appendChild(x);});
+  var eb=document.getElementById('errbox');if(eb)app.appendChild(eb);
+  if(items[0])app.insertBefore(nav,items[0]);
   showTab('overview');enablePanelDrag();}
 function showTab(name){window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
