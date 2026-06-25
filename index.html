@@ -40,6 +40,16 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
 .gchip{display:inline-block;margin:3px 8px 3px 0;cursor:pointer;padding:2px 8px;border:1px solid #e6e9ee;border-radius:14px;background:#fff;font-size:11px}.gchip:hover{background:#f0f3f7}
 .chartbox.big{height:600px}
 .panel.dragging{opacity:.45;outline:2px dashed #3b7de8}
+#cockpitTabs{display:flex;gap:6px;margin:6px 0 16px;flex-wrap:wrap;position:sticky;top:0;z-index:50;background:#f6f7f9;padding:8px 0}
+.ctab{padding:8px 16px;border:1px solid #e6e9ee;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:#6b7686}
+.ctab.on{background:#1a2230;color:#fff;border-color:#1a2230}
+.ovrow{display:flex;gap:16px;align-items:flex-start}
+.ovrow>.panel{margin-bottom:0}
+#fleetPanel{flex:1;min-width:0}
+#mapPanel{flex:0 0 40%;min-width:0}
+.mapPanelBig{position:fixed!important;inset:10px;z-index:9998;flex:none!important;margin:0!important;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.mapPanelBig #map{height:78vh!important}
+@media (max-width:880px){.ovrow{flex-direction:column}#mapPanel{flex:1 1 auto;width:100%}}
 @media (max-width:680px){
   .wrap{padding:10px}
   h1{font-size:18px}
@@ -114,6 +124,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
     </div>
     <div id="charterHist" style="margin-top:12px"></div>
   </div>
+  <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
   <div class="panel attn"><h2>⚠ Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
     <div><h3>Unexplained loss</h3><ul id="a-loss"></ul></div>
@@ -147,6 +158,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
   <div class="panel"><h2>ROB &amp; endurance</h2><div class="note">Days of fuel left at recent average burn.</div><div id="tEnd"></div></div>
   <div class="panel"><h2>Cost &amp; idle burn</h2><div id="tCost"></div></div>
   <div class="panel attn"><h2>Off-hire / drydock burn — fuel with no charter</h2><div class="note">Litres burned while the vessel was off-hire or in drydock (not earning). This is the "why are you using fuel with no client" catch.</div><div id="tOff"></div></div>
+  <div class="panel" data-tab="vessel"><h2>Fuel consumed per vessel (L) — fleet</h2><div class="note">Fleet comparison · red = ≥90% idle burn. Click a bar to focus that vessel.</div><div class="chartbox"><canvas id="bar2"></canvas></div></div>
   <div class="panel"><h2>Burn rate — idle vs moving (L/hr)</h2><div id="tMode"></div></div>
   <div id="errbox"></div>
 </div>
@@ -185,6 +197,38 @@ function enableDrag(){var panels=[].slice.call(document.querySelectorAll('#app .
     p.ondragstart=function(e){if(p.getAttribute('draggable')!=='true'){e.preventDefault();return;}p.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text','x');}catch(_){}};
     p.ondragend=function(){p.classList.remove('dragging');p.removeAttribute('draggable');var ks=[].slice.call(app.children).filter(function(x){return x.classList&&x.classList.contains('panel');}).map(function(x){return x.dataset.k;});try{localStorage.setItem('panelOrder',JSON.stringify(ks));}catch(_){}};});
   app.addEventListener('dragover',function(e){var dr=app.querySelector('.panel.dragging');if(!dr)return;e.preventDefault();var els=[].slice.call(app.querySelectorAll('.panel:not(.dragging)')),after=null,closest=-Infinity;els.forEach(function(el){var b=el.getBoundingClientRect(),off=e.clientY-b.top-b.height/2;if(off<0&&off>closest){closest=off;after=el;}});if(after==null)app.appendChild(dr);else app.insertBefore(dr,after);});}
+function buildCockpit(){var first=document.querySelector('#app .panel');if(!first||document.getElementById('cockpitTabs'))return;var app=first.parentNode;
+  function tabOf(t){t=(t||'').toLowerCase();
+    if(t.indexOf('needs attention')>=0)return 'always';
+    if(t.indexOf('charter / hire')>=0||t.indexOf('price book')>=0)return 'admin';
+    if(t.indexOf('rob trend')>=0||t.indexOf('sounding')>=0||t.indexOf('gantt')>=0||t.indexOf('hire timeline')>=0||t.indexOf('off-hire')>=0||t.indexOf('no charter')>=0)return 'vessel';
+    return 'overview';}
+  [].slice.call(app.querySelectorAll('.panel')).forEach(function(p){if(p.dataset.tab)return;var h=p.querySelector('h2');p.dataset.tab=tabOf(h?h.textContent:'');});
+  var mapEl=document.getElementById('map'),fleetEl=document.getElementById('tFleet');
+  var mapPanel=mapEl?mapEl.closest('.panel'):null,fleetPanel=fleetEl?fleetEl.closest('.panel'):null;
+  if(mapPanel&&fleetPanel){mapPanel.id='mapPanel';fleetPanel.id='fleetPanel';
+    var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
+    fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
+    var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:8px;float:right';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
+  var tabs=[['overview','📊 Overview'],['vessel','🚢 Vessel'],['log','🧾 Log'],['admin','⚙ Admin']];
+  var nav=document.createElement('div');nav.id='cockpitTabs';
+  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('');
+  var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
+  showTab('overview');enablePanelDrag();}
+function showTab(name){window._tab=name;
+  var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
+  var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
+  var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';
+  setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP)MAP.invalidateSize();}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
+function enablePanelDrag(){var first=document.querySelector('#app .panel');if(!first)return;var app=first.parentNode;
+  function kids(){return [].slice.call(app.children).filter(function(x){return x.classList&&x.classList.contains('panel');});}
+  kids().forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
+  try{var ord=JSON.parse(localStorage.getItem('panelOrder2')||'[]');ord.forEach(function(k){var el=app.querySelector(':scope > .panel[data-k="'+k+'"]');if(el)app.appendChild(el);});}catch(e){}
+  kids().forEach(function(p){var h=p.querySelector('h2');if(h){h.style.cursor='move';h.title='Drag to rearrange';h.onmousedown=function(){p.setAttribute('draggable','true');};}
+    p.onmouseup=function(){p.removeAttribute('draggable');};
+    p.ondragstart=function(e){if(p.getAttribute('draggable')!=='true'){e.preventDefault();return;}p.classList.add('dragging');try{e.dataTransfer.setData('text','x');}catch(_){}};
+    p.ondragend=function(){p.classList.remove('dragging');p.removeAttribute('draggable');try{localStorage.setItem('panelOrder2',JSON.stringify(kids().map(function(x){return x.dataset.k;})));}catch(_){}};});
+  if(!app._dw){app._dw=true;app.addEventListener('dragover',function(e){var dr=app.querySelector(':scope > .panel.dragging');if(!dr)return;e.preventDefault();var els=kids().filter(function(x){return x!==dr&&x.style.display!=='none';}),after=null,closest=-Infinity;els.forEach(function(el){var b=el.getBoundingClientRect(),off=e.clientY-b.top-b.height/2;if(off<0&&off>closest){closest=off;after=el;}});if(after==null)app.appendChild(dr);else app.insertBefore(dr,after);});}}
 function renderPrices(rows){var box=$('priceHist');if(!box)return;if(!rows||!rows.length){box.innerHTML='<div class="note">No price points yet.</div>';return;}
   var h='<table><thead><tr><th>Fuel</th><th>Price/L</th><th>Effective from</th><th>Source</th><th></th></tr></thead><tbody>';
   rows.forEach(function(p){h+='<tr><td>'+p.fuel_type+'</td><td>₱'+(+p.price).toLocaleString('en-PH',{minimumFractionDigits:2})+'</td><td>'+p.effective_from+'</td><td>'+(p.source||'—')+(p.note?' · '+p.note:'')+'</td><td>'+(p.source==='baseline'?'':'<a href="#" data-id="'+p.id+'" onclick="delPrice(this.getAttribute(\'data-id\'));return false;" style="color:#b42318">remove</a>')+'</td></tr>';});
@@ -230,12 +274,18 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';
   $('a-off').innerHTML=S.filter(x=>x.offhire>500).sort((a,b)=>b.offhire-a.offhire).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.offhire)+' L</li>').join('')||'<li class="hint">none</li>';
   if(BAR)BAR.destroy();BAR=new Chart(bar,{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>x.idlePct>=90?'#e8743b':'#3b7de8')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();}}}});
+  if($('bar2')){if(window.BAR2)window.BAR2.destroy();window.BAR2=new Chart($('bar2'),{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>x.idlePct>=90?'#e8743b':'#3b7de8')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();if(window.showTab)showTab('vessel');}}}});}
   tEnd.innerHTML=tbl(['Vessel','Latest ROB (L)','Avg/day (L)','Days left'],S.map(x=>[x.vessel,lit(x.lastRob),lit(x.perDay),x.endur==null?'—':'<span class="pill '+(x.endur<7?'hot':x.endur<14?'warn':'ok')+'">'+x.endur.toFixed(1)+'</span>']),S);
   tCost.innerHTML=tbl(['Vessel','Co','Consumed (L)','Cost','Idle %'],S.map(x=>[x.vessel,x.company,lit(x.consumed),peso(x.cost),'<span class="pill '+(x.idlePct>=90?'hot':x.idlePct>=70?'warn':'ok')+'">'+x.idlePct+'%</span>']),S);
   tMode.innerHTML=tbl(['Vessel','Idle L/hr','Moving L/hr'],S.map(x=>[x.vessel,x.idleLph==null?'—':'<span class="pill '+(x.idleLph>=100?'hot':x.idleLph>=60?'warn':'ok')+'">'+x.idleLph+'</span>',x.moveLph==null?'—':x.moveLph]),S);
   const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
   tOff.innerHTML=off.length?tbl(['Vessel','Off-hire burn (L)','Cost','% of its fuel'],off.map(x=>[x.vessel,lit(x.offhire),peso(x.offhire*(x.consumed?x.cost/x.consumed:0)),'<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>']),off):'<div class="hint">No off-hire burn in this view.</div>';
-  renderFleet();renderGantt();drill();}
+  renderFleet();renderGantt();renderLog();drill();}
+function renderLog(){var box=$('logTable');if(!box)return;var all=ROWS.slice().sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);}),rows=all.slice(0,800);
+  var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
+  var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Src</th></tr></thead><tbody>';
+  rows.forEach(function(r){h+='<tr style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.parsed_by||'—')+'</td></tr>';});
+  box.innerHTML=h+'</tbody></table>';if($('logCount'))$('logCount').textContent=all.length+' reports'+(all.length>800?' (showing latest 800)':'');}
 function drill(){const v=fVessel.value;if(!v){drillTitle.textContent='Vessel ROB trend';drillNote.textContent='Select a vessel to see its tank level over time.';if(LINE){LINE.destroy();LINE=null;}if($('sndhist'))$('sndhist').innerHTML='';return;}
   const rr=filtered().filter(r=>r.vessel===v).sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));drillTitle.textContent=v+' — ROB trend';
   if($('bMode'))$('bMode').className='seg'+(colorMode==='mode'?' on':'');if($('bHire'))$('bHire').className='seg'+(colorMode==='hire'?' on':'');
@@ -264,7 +314,7 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
   var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
   withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
-    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></td><td>'+(r.voyage||'—')+'</td><td>'+new Date(r.report_ts).toLocaleString()+'</td></tr>';});
+    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></td><td>'+(r.voyage||'—')+'</td><td>'+new Date(r.report_ts).toLocaleString()+'</td></tr>';});
   noData.forEach(function(vv){h+='<tr style="opacity:.45"><td>'+vv.name+(vv.company?' <span class="hint">('+vv.company+')</span>':'')+'</td><td colspan="5" style="text-align:left">— no data yet</td></tr>';});
   $('tFleet').innerHTML=h+'</tbody></table>';}
 var GSEG=[];
@@ -289,7 +339,7 @@ function wireGantt(){var tip=$('gtip');if(!tip){tip=document.createElement('div'
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   Array.prototype.forEach.call(document.querySelectorAll('#gantt .gseg'),function(el){
     el.style.cursor='pointer';
-    el.onclick=function(){var vv=el.getAttribute('data-v');if(vv){fVessel.value=vv;render();var dt=$('drillTitle');if(dt)dt.scrollIntoView({behavior:'smooth',block:'center'});}};
+    el.onclick=function(){var vv=el.getAttribute('data-v');if(vv){fVessel.value=vv;render();if(window.showTab)showTab('vessel');var dt=$('drillTitle');if(dt)dt.scrollIntoView({behavior:'smooth',block:'center'});}};
     el.onmouseenter=function(){var d=GSEG[+el.getAttribute('data-si')];if(!d)return;var s=d.s,locs=[],voys=[];
       s.rows.forEach(function(r){if(r.location&&locs.indexOf(r.location)<0)locs.push(r.location);if(r.voyage&&voys.indexOf(r.voyage)<0)voys.push(r.voyage);});
       var rep=s.rows.slice(-6).map(function(r){return '&nbsp;&nbsp;'+DT(r.report_ts)+' — '+(doing[r.leg_status]||r.leg_status||'?')+(r.location?' @ '+r.location:'');}).join('<br>');
@@ -315,10 +365,10 @@ async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURICompone
   if(botR.length){const lb=botR.slice().sort((a,b)=>new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts))[0];
     const bb=$('botbanner'),when=new Date(lb.created_at||lb.report_ts),ago=Math.round((Date.now()-when.getTime())/60000),agoStr=ago<1?'just now':ago<60?ago+' min ago':ago<1440?Math.round(ago/60)+' h ago':when.toLocaleDateString();
     bb.innerHTML='<span class="ico">📩</span><b>Latest report via bot:</b> '+lb.vessel+' — '+(lb.location||'location n/a')+' · '+(lb.leg_status||'—')+' / '+(lb.hire_status||'—')+' · ROB '+lit(lb.rob)+' L<br><span class="t">Received '+agoStr+'  ·  '+when.toLocaleString()+'</span>';
-    bb.style.display='block';
+    bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();loadGPS();loadPrices();loadCharters();if(!window._dragInit){window._dragInit=true;setTimeout(enableDrag,300);}}catch(e){$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();loadGPS();loadPrices();loadCharters();if(!window._cockpit){window._cockpit=true;setTimeout(buildCockpit,350);}}catch(e){$('gerr').textContent='Error: '+(e.message||e);}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
