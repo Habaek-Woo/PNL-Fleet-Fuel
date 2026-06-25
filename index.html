@@ -99,7 +99,7 @@ tr.loghi{background:#fff3cd!important;transition:background .4s}
   <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
 
 <div class="wrap" id="app" style="display:none">
-  <h1>PNL Fleet Fuel Dashboard</h1>
+  <h1 style="display:flex;justify-content:space-between;align-items:center;gap:12px">PNL Fleet Fuel Dashboard <button onclick="logout()" style="font-size:13px;font-weight:600;padding:7px 14px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;cursor:pointer;white-space:nowrap">Log out</button></h1>
   <div class="sub"><span id="dot" class="dot off"></span><span id="fresh">loading…</span><button id="refreshBtn" class="seg" style="margin-left:10px" onclick="refresh()">↻ Refresh</button></div>
   <div id="botbanner" class="botbanner" style="display:none"></div>
   <div class="filters">
@@ -149,7 +149,7 @@ tr.loghi{background:#fff3cd!important;transition:background .4s}
     <div id="oaList" style="margin-top:12px"></div></div>
   <div class="panel adminonly" data-tab="admin"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
   <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
-  <div class="panel attn"><h2>⚠ Needs attention</h2><div class="attngrid">
+  <div class="panel attn" data-tab="vessel"><h2>⚠ Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
     <div><h3>Unexplained loss</h3><ul id="a-loss"></ul></div>
     <div><h3>Low endurance (&lt;7d)</h3><ul id="a-end"></ul></div>
@@ -326,6 +326,7 @@ function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('
   .then(function(res){if(res.ok){msg.style.color='#1a7f43';msg.textContent='✓ Sounding logged';$('sRob').value='';$('sBy').value='';loadSoundings().then(function(){if(fVessel.value)drill();});}else{msg.style.color='#b42318';msg.textContent='Error: '+((res.j&&res.j.error)||'failed');}})
   .catch(function(e){msg.style.color='#b42318';msg.textContent='Error: '+e.message;});}
 function loadSoundings(){return fetch(API+'?soundings=1&pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){SOUND=Array.isArray(d)?d:[];}).catch(function(){SOUND=[];});}
+function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem('pnlk');sessionStorage.removeItem('pnlpw');IS_ADMIN=false;ADMINK='';PW='';ROWS=[];var ap=document.getElementById('app');if(ap)ap.style.display='none';var gt=document.getElementById('gate');if(gt)gt.style.display='';var pw=document.getElementById('pw');if(pw)pw.value='';var ge=document.getElementById('gerr');if(ge)ge.textContent='';try{var lm=document.getElementById('logModal');if(lm)lm.remove();var am=document.getElementById('anomModal');if(am)am.remove();}catch(e){}window.scrollTo(0,0);}
 function enter(){var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
   if(role==='ops'){if(typed!=='PNLfuel2026'){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
   else{ADMINK=typed;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',typed);}
@@ -496,7 +497,7 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
   var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
   withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
     h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></td><td>'+(r.voyage||'—')+'</td><td>'+new Date(r.report_ts).toLocaleString()+'</td></tr>';});
-  noData.forEach(function(vv){h+='<tr style="opacity:.45"><td>'+vv.name+(vv.company?' <span class="hint">('+vv.company+')</span>':'')+'</td><td colspan="5" style="text-align:left">— no data yet</td></tr>';});
+  if(noData.length)h+='<tr><td colspan="6" style="text-align:left;color:#98a2b3;font-size:12px;padding:8px 0">'+noData.length+' vessel'+(noData.length>1?'s':'')+' not yet reporting (hidden until first report)</td></tr>';
   $('tFleet').innerHTML=h+'</tbody></table>';}
 var GSEG=[];
 function renderGantt(){var all=filtered();if(!all.length){$('gantt').innerHTML='';GSEG=[];return;}
