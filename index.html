@@ -38,11 +38,15 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
 .shiplbl{margin-top:3px;background:#10151f;color:#fff;border-radius:5px;padding:1px 7px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .repmk{width:13px;height:13px;border-radius:50%;border:2px dashed #6b7686;background:rgba(255,255,255,.6);transform:translate(-50%,-50%)}
 .gchip{display:inline-block;margin:3px 8px 3px 0;cursor:pointer;padding:2px 8px;border:1px solid #e6e9ee;border-radius:14px;background:#fff;font-size:11px}.gchip:hover{background:#f0f3f7}
+.fcard{border:1px solid #eef1f4;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}.fcard:active{background:#f2f5f8}
+.fc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.fc-v{font-weight:700;font-size:14px}
+.fc-sub{font-size:12.5px;color:#3a4452;margin-top:3px}.fc-meta{font-size:11px;color:#9aa3af;margin-top:3px}
 .chartbox.big{height:600px}
 .panel.dragging{opacity:.45;outline:2px dashed #3b7de8}
 #cockpitTabs{display:flex;gap:6px;margin:6px 0 16px;flex-wrap:wrap;position:sticky;top:0;z-index:50;background:#f6f7f9;padding:8px 0}
 .ctab{padding:8px 16px;border:1px solid #e6e9ee;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:#6b7686}
 .ctab.on{background:#1a2230;color:#fff;border-color:#1a2230}
+.ctab .ti{margin-right:6px}
 .ovrow{display:flex;gap:16px;align-items:flex-start}
 .ovrow>.panel{margin-bottom:0}
 #fleetPanel{flex:1;min-width:0}
@@ -67,8 +71,12 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
   .glabel{width:60px;flex:0 0 60px;font-size:10px}
   .seg{margin-bottom:4px}
   #playSlider{min-width:120px!important}
-  #cockpitTabs{gap:5px;padding:8px 0;margin:2px 0 12px;overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap}
-  .ctab{flex:1 0 auto;padding:11px 14px;text-align:center;white-space:nowrap}
+  #cockpitTabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));gap:2px;background:#fff;border-top:1px solid #e6e9ee;box-shadow:0 -2px 14px rgba(0,0,0,.09);z-index:200;flex-wrap:nowrap;overflow:visible;justify-content:space-around}
+  .ctab{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border:0;background:none!important;color:#9aa3af;min-height:0;font-weight:600}
+  .ctab.on{color:#1a2230;border:0}
+  .ctab .ti{margin:0;font-size:21px;line-height:1.1}
+  .ctab .tl{font-size:10px;line-height:1}
+  .wrap{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
   .btn,.seg,.ctab{min-height:42px}
   input,select,textarea,.fin,.filters select{font-size:16px!important;min-height:42px}
   body{font-size:14px}
@@ -219,9 +227,9 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
     fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:8px;float:right';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
-  var tabs=[['overview','📊 Overview'],['vessel','🚢 Vessel'],['log','🧾 Log'],['admin','⚙ Admin']];
+  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['log','🧾','Log'],['admin','⚙','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
-  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('');
+  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti">'+t[1]+'</span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
   function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
     if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
@@ -351,6 +359,11 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
+  if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
+    withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
+      hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+new Date(r.report_ts).toLocaleString()+'</div></div>';});
+    if(noData.length)hm+='<div class="fc-meta" style="margin-top:8px;line-height:1.8"><b>No data yet:</b> '+noData.map(function(v){return v.name;}).join(', ')+'</div>';
+    $('tFleet').innerHTML=hm;return;}
   var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
   withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
     h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></td><td>'+(r.voyage||'—')+'</td><td>'+new Date(r.report_ts).toLocaleString()+'</td></tr>';});
@@ -465,6 +478,7 @@ function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 ['fCompany','fVessel','fPeriod','fFuel'].forEach(id=>document.addEventListener('change',ev=>{if(ev.target.id===id&&ROWS.length)render();}));
 const saved=sessionStorage.getItem('pnlpw');if(saved){PW=saved;load();}bioInit();
+var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 setInterval(()=>{if(ROWS.length)load();},60000);
 </script></body></html>
