@@ -369,7 +369,7 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
   tOff.innerHTML=off.length?tbl(IS_ADMIN?['Vessel','Off-hire burn (L)','Cost','% of its fuel']:['Vessel','Off-hire burn (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';return IS_ADMIN?[x.vessel,lit(x.offhire),peso(x.offhire*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_p];}),off):'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
-function renderLog(){var box=$('logTable');if(!box)return;var all=ROWS.slice().sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);}),rows=all.slice(0,800);
+function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}),rows=all.slice(0,800);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th></tr></thead><tbody>';
   rows.forEach(function(r){h+='<tr style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td></tr>';});
@@ -456,7 +456,7 @@ async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURICompone
   if($('cVessel'))$('cVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
   if($('oaVessel'))$('oaVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
   OFFMAP={};ALLVESSELS.forEach(function(v){if(v.ops_officer)OFFMAP[v.name]=v.ops_officer;});renderOfficerList();
-  const fr=Math.max(...ROWS.map(r=>+new Date(r.created_at||r.report_ts)));dot.className='dot on';
+  const fr=Math.max(...ROWS.map(r=>+new Date(r.created_at||r.report_ts)));dot.className='dot on';window._maxSeen=fr;
   fresh.textContent='Last received: '+new Date(fr).toLocaleString()+' · '+ROWS.length+' reports · refreshed '+new Date().toLocaleTimeString();
   const botR=ROWS.filter(r=>r.parsed_by==='bot');
   if(botR.length){const lb=botR.slice().sort((a,b)=>new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts))[0];
@@ -527,6 +527,12 @@ function logout(){try{sessionStorage.clear();}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown','scroll'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});resetIdle();
 var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
+async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=document.getElementById('app');if(!ap||ap.style.display==='none')return;
+  var d=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||'')).then(function(r){return r.json();});
+  if(!Array.isArray(d)||!d.length)return;
+  var mx=Math.max.apply(null,d.map(function(x){return +new Date(x.created_at||x.report_ts);}));
+  if(window._maxSeen&&mx>window._maxSeen){load();}window._maxSeen=Math.max(window._maxSeen||0,mx);}catch(e){}}
+setInterval(poll,180000);
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 setInterval(()=>{if(ROWS.length)load();},60000);
 </script></body></html>
