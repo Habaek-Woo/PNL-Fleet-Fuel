@@ -456,8 +456,8 @@ async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURICompone
   if($('cVessel'))$('cVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
   if($('oaVessel'))$('oaVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
   OFFMAP={};ALLVESSELS.forEach(function(v){if(v.ops_officer)OFFMAP[v.name]=v.ops_officer;});renderOfficerList();
-  const fr=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));dot.className='dot on';
-  fresh.textContent='Last report: '+new Date(fr).toLocaleString()+' · '+ROWS.length+' reports · '+new Date().toLocaleTimeString();
+  const fr=Math.max(...ROWS.map(r=>+new Date(r.created_at||r.report_ts)));dot.className='dot on';
+  fresh.textContent='Last received: '+new Date(fr).toLocaleString()+' · '+ROWS.length+' reports · refreshed '+new Date().toLocaleTimeString();
   const botR=ROWS.filter(r=>r.parsed_by==='bot');
   if(botR.length){const lb=botR.slice().sort((a,b)=>new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts))[0];
     const bb=$('botbanner'),when=new Date(lb.created_at||lb.report_ts),ago=Math.round((Date.now()-when.getTime())/60000),agoStr=ago<1?'just now':ago<60?ago+' min ago':ago<1440?Math.round(ago/60)+' h ago':when.toLocaleDateString();
