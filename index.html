@@ -327,7 +327,9 @@ function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,f
   return ROWS.filter(r=>(!co||r.company===co)&&(!ve||r.vessel===ve)&&(!fu||r.fuel_type===fu)&&(!pd||+new Date(r.report_ts)>=cut));}
 function byVessel(rs){const m={};rs.forEach(r=>{(m[r.vessel]=m[r.vessel]||[]).push(r);});for(const k in m)m[k].sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));return m;}
 function normLoc(s){return (s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
-function locMoved(a,b){var x=normLoc(a),y=normLoc(b);if(!x||!y)return false;if(x===y)return false;if(x.indexOf(y)>=0||y.indexOf(x)>=0)return false;return true;}
+function locTokens(s){return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(function(w){return w.length>=4&&['ANCHORAGE','BERTH','PORT','AREA','SHIPSIDE','TERMINAL','JETTY','PIER','WHARF','SHIPYARD','VICINITY','ISLAND','ISLANDS','POINT','BOUND','UNDERWAY'].indexOf(w)<0;});}
+function tokSame(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;var m=a.length,n=b.length,i=0,j=0,diff=0;while(i<m&&j<n){if(a[i]===b[j]){i++;j++;}else{diff++;if(diff>1)return false;if(m>n)i++;else if(n>m)j++;else{i++;j++;}}}return (diff+(m-i)+(n-j))<=1;}
+function locMoved(a,b){var re=/\b(TO|BOUND|UNDERWAY|PROCEED|SAILING|EN ?ROUTE|STEAMING|APPROACH)\b/i;if(re.test(a||'')||re.test(b||''))return true;var ta=locTokens(a),tb=locTokens(b);if(!ta.length||!tb.length)return false;for(var i=0;i<ta.length;i++)for(var j=0;j<tb.length;j++)if(tokSame(ta[i],tb[j]))return false;return true;}
 function deOutlier(a){if(!a||a.length<3)return a||[];var out=[a[0]];for(var i=1;i<a.length-1;i++){var p=a[i-1].rob,c=a[i].rob,n=a[i+1].rob;var blip=Math.abs(p-n)<0.25*Math.max(p,n,1);var lo=(p-c>2000)&&(n-c>2000);var hi=(c-p>2000)&&(c-n>2000);if(blip&&(lo||hi))continue;out.push(a[i]);}out.push(a[a.length-1]);return out;}
 function stats(rs){const g=byVessel(rs),out=[];for(const v in g){const rr=g[v];let consumed=0,idle=0,idleH=0,moveH=0,idleL=0,moveL=0,offhire=0;
   const price=+rr[0].price||0,company=rr[0].company;const byf={};rr.forEach(r=>{(byf[r.fuel_type]=byf[r.fuel_type]||[]).push(r);});
