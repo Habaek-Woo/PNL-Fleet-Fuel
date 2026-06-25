@@ -41,6 +41,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
 .fcard{border:1px solid #eef1f4;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}.fcard:active{background:#f2f5f8}
 .fc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.fc-v{font-weight:700;font-size:14px}
 .fc-sub{font-size:12.5px;color:#3a4452;margin-top:3px}.fc-meta{font-size:11px;color:#9aa3af;margin-top:3px}
+body.ops .adminonly{display:none!important}
 .chartbox.big{height:600px}
 .panel.dragging{opacity:.45;outline:2px dashed #3b7de8}
 #cockpitTabs{display:flex;gap:6px;margin:6px 0 16px;flex-wrap:wrap;position:sticky;top:0;z-index:50;background:#f6f7f9;padding:8px 0}
@@ -91,7 +92,8 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
 </style></head>
 <body>
 <div id="gate"><div class="box"><h1>PNL Fleet Fuel</h1><p class="hint">Enter access password</p>
-  <input id="pw" type="password" placeholder="Password" autofocus><button onclick="enter()">Open dashboard</button>
+  <select id="roleSel" class="fin" style="width:100%;margin-bottom:8px"><option value="ops">Operations</option><option value="admin">Admin</option></select>
+  <input id="pw" type="password" placeholder="Password" autofocus style="width:100%;margin-bottom:8px"><button onclick="enter()" style="width:100%">Open dashboard</button>
   <button id="bioBtn" onclick="bioAuth()" class="seg" style="display:none;margin-top:12px;width:100%;min-height:44px">🔓 Unlock with Face ID</button>
   <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
 
@@ -117,7 +119,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
       <span id="sMsg" class="hint"></span>
     </div>
   </div>
-  <div class="panel"><h2>⛽ Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
+  <div class="panel adminonly"><h2>⛽ Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
     <div class="sndform">
       <span><label>Fuel</label><br><select id="pFuel" class="fin"><option>FO</option><option>DO</option></select></span>
       <span><label>Price / L (₱)</label><br><input id="pPrice" type="number" step="0.01" class="fin" placeholder="e.g. 58.50"></span>
@@ -141,6 +143,10 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
     </div>
     <div id="charterHist" style="margin-top:12px"></div>
   </div>
+  <div class="panel adminonly" data-tab="admin"><h2>👤 Operations officer — assignment</h2><div class="note">Assign an ops officer per vessel. Their name tags the anomaly feed and rolls up in the scorecard below.</div>
+    <div class="sndform"><span><label>Vessel</label><br><select id="oaVessel" class="fin"></select></span><span><label>Officer</label><br><input id="oaName" class="fin" placeholder="Officer name"></span><button class="btn" onclick="assignOfficer()">Assign</button><span id="oaMsg" class="hint"></span></div>
+    <div id="oaList" style="margin-top:12px"></div></div>
+  <div class="panel adminonly" data-tab="admin"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
   <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
   <div class="panel attn"><h2>⚠ Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
@@ -148,6 +154,7 @@ th{color:#6b7686;font-weight:600;font-size:11px;text-transform:uppercase}tbody t
     <div><h3>Low endurance (&lt;7d)</h3><ul id="a-end"></ul></div>
     <div><h3>Off-hire / drydock burn</h3><ul id="a-off"></ul></div></div></div>
   <div class="cards" id="cards"></div>
+  <div class="panel" data-tab="analytics"><h2>🚨 Anomaly watch — catch it now</h2><div class="note">Every report scanned for red flags: high burn while on standby, excess burn at sea (possible dumping en route), fuel gone beyond what was reported, and unexplained ROB jumps. Click a row to open the vessel.</div><div id="anom"></div></div>
   <div class="panel"><h2>📡 Live GPS map <span id="gpsMeta" class="note" style="font-weight:400"></span></h2>
   <div class="note" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
     <span>🔍 Find vessel: <select id="gpsFind" onchange="focusVessel(this.value)"><option value="">—</option></select></span>
@@ -185,11 +192,11 @@ let ROWS=[],BAR,LINE,PW='',colorMode='mode',SOUND=[];
 const API='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-data';
 const PRICEAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-prices';
 const CHARTERAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/charters';
-var CHARTERS=[],EDITCH=null,ALLVESSELS=[];
+var CHARTERS=[],EDITCH=null,ALLVESSELS=[],IS_ADMIN=false,ADMINK='',OFFMAP={};
 const GPSAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/tracksolid-gps';
 var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIMER=null,PLAYMARK=null,TRAVELED=null;
 function setMode(m){colorMode=m;drill();}
-function loadPrices(){fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
+function loadPrices(){if(!IS_ADMIN)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
 function loadCharters(){fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderCharters).catch(function(){});}
 function renderCharters(rows){var box=$('charterHist');if(!box)return;CHARTERS=rows||[];if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
   var lbl={on_hire:'On hire',off_hire:'Off hire',idle:'Idle',drydock:'Drydock'};
@@ -206,6 +213,16 @@ function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cT
 function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';$('cStart').value=c.start_date;$('cEnd').value=c.end_date||'';$('cNote').value=c.note||c.charterer||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
 function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';if($('cStart'))$('cStart').value='';if($('cEnd'))$('cEnd').value='';if($('cNote'))$('cNote').value='';}
 function delCharter(id){if(!id)return;fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&id='+id,{method:'DELETE'}).then(function(){loadCharters();load();});}
+function assignOfficer(){var v=$('oaVessel').value,o=$('oaName').value,m=$('oaMsg');if(!v){return;}m.style.color='#6b7686';m.textContent='Saving…';
+  fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:'officer',vessel:v,officer:o})}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}m.style.color='#1a7f43';m.textContent='Assigned ✓';$('oaName').value='';load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
+function renderOfficerList(){var box=$('oaList');if(!box)return;var rows=ALLVESSELS.filter(function(v){return v.ops_officer;});box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th></tr></thead><tbody>'+rows.map(function(v){return '<tr><td>'+v.name+'</td><td>'+v.ops_officer+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No officers assigned yet.</div>';}
+function renderOfficer(rs,S){if(!IS_ADMIN)return;var box=$('offScore');if(!box)return;var ev=scanAnomalies(rs),by={};
+  function rec(o){o=o||'Unassigned';return by[o]||(by[o]={v:{},anom:0,idleW:0,cons:0,off:0});}
+  S.forEach(function(x){var d=rec(OFFMAP[x.vessel]);d.v[x.vessel]=1;d.idleW+=x.consumed*x.idlePct/100;d.cons+=x.consumed;d.off+=x.offhire;});
+  ev.forEach(function(e){rec(OFFMAP[e.v]).anom++;});
+  var rows=Object.keys(by).map(function(o){var d=by[o];return {o:o,n:Object.keys(d.v).length,a:d.anom,i:d.cons?Math.round(100*d.idleW/d.cons):0,off:d.off};});
+  rows.sort(function(a,b){return b.a-a.a;});
+  box.innerHTML=rows.length?'<table><thead><tr><th>Officer</th><th>Vessels</th><th>Anomalies</th><th>Idle burn</th><th>Off-hire burn</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+r.o+'</td><td>'+r.n+'</td><td><span class="pill '+(r.a>5?'hot':r.a>0?'warn':'ok')+'">'+r.a+'</span></td><td>'+r.i+'%</td><td>'+lit(r.off)+' L</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
 function enableDrag(){var panels=[].slice.call(document.querySelectorAll('#app .panel'));if(!panels.length)return;var app=panels[0].parentNode;
   panels.forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
   try{var ord=JSON.parse(localStorage.getItem('panelOrder')||'[]');ord.forEach(function(k){var el=app.querySelector('.panel[data-k="'+k+'"]');if(el)app.appendChild(el);});}catch(e){}
@@ -227,12 +244,13 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
     fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:8px;float:right';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
-  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['log','🧾','Log'],['admin','⚙','Admin']];
+  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['analytics','📈','Analytics'],['log','🧾','Log'],['admin','⚙','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
   nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti">'+t[1]+'</span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
   function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
     if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
+    if(h.indexOf('anomaly watch')>=0)return 0.5;
     if(p.querySelector('#drillTitle'))return 21;
     if(h.indexOf('record actual sounding')>=0)return 22;
     if(h.indexOf('off-hire / drydock burn')>=0)return 23;
@@ -272,9 +290,9 @@ function renderPrices(rows){var box=$('priceHist');if(!box)return;if(!rows||!row
 function submitPrice(){var ft=$('pFuel').value,price=$('pPrice').value,from=$('pFrom').value,src=$('pSrc').value,msg=$('pMsg');
   if(!price||!from){msg.style.color='#b42318';msg.textContent='Price and effective date are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
-  fetch(PRICEAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fuel_type:ft,price:+price,effective_from:from,source:src||'manual'})})
+  fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fuel_type:ft,price:+price,effective_from:from,source:src||'manual'})})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Added ✓ recalculating costs…';$('pPrice').value='';$('pSrc').value='';loadPrices();load();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
-function delPrice(id){if(!id)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&id='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadPrices();load();});}
+function delPrice(id){if(!id)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK)+'&id='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadPrices();load();});}
 function refresh(){const b=$('refreshBtn');if(b){b.textContent='Refreshing…';b.disabled=true;}Promise.resolve(load()).finally(function(){if(b){b.textContent='↻ Refresh';b.disabled=false;}});}
 function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('sRob').value,by=$('sBy').value,fuel=$('sFuel').value,msg=$('sMsg');
   if(!v||!when||!rob){msg.style.color='#b42318';msg.textContent='Vessel, date and ROB are required';return;}
@@ -284,7 +302,10 @@ function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('
   .then(function(res){if(res.ok){msg.style.color='#1a7f43';msg.textContent='✓ Sounding logged';$('sRob').value='';$('sBy').value='';loadSoundings().then(function(){if(fVessel.value)drill();});}else{msg.style.color='#b42318';msg.textContent='Error: '+((res.j&&res.j.error)||'failed');}})
   .catch(function(e){msg.style.color='#b42318';msg.textContent='Error: '+e.message;});}
 function loadSoundings(){return fetch(API+'?soundings=1&pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){SOUND=Array.isArray(d)?d:[];}).catch(function(){SOUND=[];});}
-function enter(){PW=document.getElementById('pw').value;sessionStorage.setItem('pnlpw',PW);load();}
+function enter(){var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
+  if(role==='ops'){if(typed!=='PNLfuel2026'){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
+  else{ADMINK=typed;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',typed);}
+  sessionStorage.setItem('pnlpw','PNLfuel2026');load();}
 function bioRnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
 function bioE(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)));}
 function bioD(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
@@ -292,9 +313,9 @@ async function bioInit(){try{if(!window.PublicKeyCredential)return;var coarse=('
 async function bioAuth(){if(localStorage.getItem('bioCred'))return bioUnlock();
   var pw=document.getElementById('pw').value;if(!pw){document.getElementById('gerr').textContent='Enter password first, then tap to enable Face ID';return;}
   try{var c=await navigator.credentials.create({publicKey:{challenge:bioRnd(32),rp:{name:'PNL Fleet'},user:{id:bioRnd(16),name:'pnl',displayName:'PNL Fleet'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
-    localStorage.setItem('bioCred',bioE(c.rawId));localStorage.setItem('bioPw',pw);PW=pw;sessionStorage.setItem('pnlpw',pw);load();
+    localStorage.setItem('bioCred',bioE(c.rawId));localStorage.setItem('bioPw',pw);PW='PNLfuel2026';ADMINK=(pw==='PNLfuel2026')?'':pw;sessionStorage.setItem('pnlrole',(pw==='PNLfuel2026')?'ops':'admin');sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');load();
   }catch(e){document.getElementById('gerr').textContent='Face ID setup cancelled';}}
-async function bioUnlock(){try{var id=bioD(localStorage.getItem('bioCred'));await navigator.credentials.get({publicKey:{challenge:bioRnd(32),allowCredentials:[{type:'public-key',id:id}],userVerification:'required',timeout:60000}});var pw=localStorage.getItem('bioPw')||'';PW=pw;sessionStorage.setItem('pnlpw',pw);load();
+async function bioUnlock(){try{var id=bioD(localStorage.getItem('bioCred'));await navigator.credentials.get({publicKey:{challenge:bioRnd(32),allowCredentials:[{type:'public-key',id:id}],userVerification:'required',timeout:60000}});var pw=localStorage.getItem('bioPw')||'';PW='PNLfuel2026';ADMINK=(pw==='PNLfuel2026')?'':pw;sessionStorage.setItem('pnlrole',(pw==='PNLfuel2026')?'ops':'admin');sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');load();
   }catch(e){document.getElementById('gerr').textContent='Face ID failed — use password';}}
 function $(id){return document.getElementById(id);}
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
@@ -312,10 +333,30 @@ function stats(rs){const g=byVessel(rs),out=[];for(const v in g){const rr=g[v];l
   return out.sort((a,b)=>b.cost-a.cost);}
 function tbl(head,data,S){let h='<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>';
   data.forEach((row,i)=>{h+='<tr onclick="fVessel.value=\''+S[i].vessel+'\';render()">'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>';});return h+'</tbody></table>';}
+function scanAnomalies(rs){var g=byVessel(rs),ev=[];
+  for(var v in g){var rr=g[v],byf={};rr.forEach(function(r){(byf[r.fuel_type]=byf[r.fuel_type]||[]).push(r);});
+    var sail=[];for(var f in byf){var a=byf[f];for(var i=1;i<a.length;i++){var h=(new Date(a[i].report_ts)-new Date(a[i-1].report_ts))/36e5,dr=a[i-1].rob-a[i].rob;if(h>0&&h<48&&a[i].leg_status==='sea'&&dr>0)sail.push(dr/h);}}
+    sail.sort(function(x,y){return x-y;});var med=sail.length?sail[Math.floor(sail.length/2)]:0;
+    for(var f2 in byf){var a2=byf[f2];for(var j=1;j<a2.length;j++){var p=a2[j-1],c=a2[j],h2=(new Date(c.report_ts)-new Date(p.report_ts))/36e5;if(h2<=0||h2>48)continue;var dr2=p.rob-c.rob,standby=c.leg_status!=='sea',perH=dr2/h2;
+      if(dr2<-1000){ev.push({v:v,ts:c.report_ts,t:'ROB jumped up',d:'+'+lit(-dr2)+' L — confirm bunkering, else wrong entry',s:2,loc:c.location});continue;}
+      if(dr2<=0)continue;
+      if(c.total_cons!=null&&dr2-c.total_cons>200)ev.push({v:v,ts:c.report_ts,t:'Unexplained loss',d:lit(Math.round(dr2-c.total_cons))+' L gone beyond reported burn',s:3,loc:c.location});
+      if(standby&&dr2>1500)ev.push({v:v,ts:c.report_ts,t:'High burn at standby',d:lit(dr2)+' L drop while '+(c.leg_status||'idle')+' — main engine should be off',s:3,loc:c.location});
+      if(!standby&&med>0&&perH>med*2&&dr2>800)ev.push({v:v,ts:c.report_ts,t:'Excess burn at sea',d:Math.round(perH)+' L/hr vs ~'+Math.round(med)+' L/hr normal — possible loss en route',s:3,loc:c.location});
+    }}}
+  return ev.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});}
+function renderAnom(rs){var box=$('anom');if(!box)return;var ev=scanAnomalies(rs),sc={3:'hot',2:'warn',1:'ok'};
+  if(!ev.length){box.innerHTML='<div class="hint">No anomalies in this view ✓</div>';return;}
+  box.innerHTML='<table><thead><tr><th>When</th><th>Vessel</th><th>Officer</th><th>Flag</th><th>Detail</th><th>Where</th></tr></thead><tbody>'+ev.slice(0,100).map(function(e){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+e.v+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(e.ts).toLocaleString()+'</td><td>'+e.v+'</td><td>'+(OFFMAP[e.v]||'—')+'</td><td><span class="pill '+(sc[e.s]||'warn')+'">'+e.t+'</span></td><td>'+e.d+'</td><td>'+(e.loc||'—')+'</td></tr>';}).join('')+'</tbody></table>';}
 function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x.consumed,0),totC=S.reduce((s,x)=>s+x.cost,0);
   const idlePct=totL?Math.round(100*S.reduce((s,x)=>s+x.consumed*x.idlePct/100,0)/totL):0,lowEnd=S.filter(x=>x.endur!=null&&x.endur<7);
   const offCost=S.reduce((s,x)=>s+(x.offhire*(x.consumed?x.cost/x.consumed:0)),0);
-  cards.innerHTML=[['Fuel burned',lit(totL)+' L',''],['Fuel cost',peso(totC),'small'],['Off-hire burn',peso(offCost),'hot'],['Low-endurance',lowEnd.length,lowEnd.length?'hot':'']].map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
+  var offL=S.reduce((s,x)=>s+x.offhire,0),flags=S.filter(x=>(x.boiler!=null&&x.boiler>40)||x.loss>1000).length;
+  var _kc=[['Fuel burned',lit(totL)+' L',''],['Idle burn',idlePct+'%',idlePct>=60?'hot':'']];
+  if(IS_ADMIN){_kc.push(['Fuel cost',peso(totC),'small'],['Off-hire burn',peso(offCost),'hot']);}else{_kc.push(['Off-hire burn',lit(offL)+' L','']);}
+  _kc.push(['Low-endurance',lowEnd.length,lowEnd.length?'hot':''],['Flags',flags,flags?'hot':'']);
+  cards.innerHTML=_kc.map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
+  renderAnom(rs);renderOfficer(rs,S);
   $('a-boiler').innerHTML=S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>'<li><b>'+x.vessel+'</b> — '+x.boiler+'% identical</li>').join('')||'<li class="hint">none</li>';
   $('a-loss').innerHTML=S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.loss)+' L</li>').join('')||'<li class="hint">none</li>';
   $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';
@@ -323,10 +364,10 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   if(BAR)BAR.destroy();BAR=new Chart(bar,{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>x.idlePct>=90?'#e8743b':'#3b7de8')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();}}}});
   if($('bar2')){if(window.BAR2)window.BAR2.destroy();window.BAR2=new Chart($('bar2'),{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>x.idlePct>=90?'#e8743b':'#3b7de8')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();if(window.showTab)showTab('vessel');}}}});}
   tEnd.innerHTML=tbl(['Vessel','Latest ROB (L)','Avg/day (L)','Days left'],S.map(x=>[x.vessel,lit(x.lastRob),lit(x.perDay),x.endur==null?'—':'<span class="pill '+(x.endur<7?'hot':x.endur<14?'warn':'ok')+'">'+x.endur.toFixed(1)+'</span>']),S);
-  tCost.innerHTML=tbl(['Vessel','Co','Consumed (L)','Cost','Idle %'],S.map(x=>[x.vessel,x.company,lit(x.consumed),peso(x.cost),'<span class="pill '+(x.idlePct>=90?'hot':x.idlePct>=70?'warn':'ok')+'">'+x.idlePct+'%</span>']),S);
+  tCost.innerHTML=tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],S.map(x=>{var _i='<span class="pill '+(x.idlePct>=90?'hot':x.idlePct>=70?'warn':'ok')+'">'+x.idlePct+'%</span>';return IS_ADMIN?[x.vessel,x.company,lit(x.consumed),peso(x.cost),_i]:[x.vessel,x.company,lit(x.consumed),_i];}),S);
   tMode.innerHTML=tbl(['Vessel','Idle L/hr','Moving L/hr'],S.map(x=>[x.vessel,x.idleLph==null?'—':'<span class="pill '+(x.idleLph>=100?'hot':x.idleLph>=60?'warn':'ok')+'">'+x.idleLph+'</span>',x.moveLph==null?'—':x.moveLph]),S);
   const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
-  tOff.innerHTML=off.length?tbl(['Vessel','Off-hire burn (L)','Cost','% of its fuel'],off.map(x=>[x.vessel,lit(x.offhire),peso(x.offhire*(x.consumed?x.cost/x.consumed:0)),'<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>']),off):'<div class="hint">No off-hire burn in this view.</div>';
+  tOff.innerHTML=off.length?tbl(IS_ADMIN?['Vessel','Off-hire burn (L)','Cost','% of its fuel']:['Vessel','Off-hire burn (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';return IS_ADMIN?[x.vessel,lit(x.offhire),peso(x.offhire*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_p];}),off):'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
 function renderLog(){var box=$('logTable');if(!box)return;var all=ROWS.slice().sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);}),rows=all.slice(0,800);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
@@ -400,9 +441,11 @@ function wireGantt(){var tip=$('gtip');if(!tip){tip=document.createElement('div'
     el.onmousemove=function(e){tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=(e.clientY+14)+'px';};
     el.onmouseleave=function(){tip.style.display='none';};});}
 const DATA_API='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-portal';
-async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURIComponent(PW));
+async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||''));
   if(res.status===401){$('gerr').textContent='Wrong password';return;}
-  const data=await res.json();$('gate').style.display='none';$('app').style.display='block';
+  const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'&&data.length&&+data[0].price>0);
+  if(_role==='admin'&&!IS_ADMIN){$('gerr').textContent='Wrong admin password';return;}
+  document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
@@ -411,6 +454,8 @@ async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURICompone
   fVessel.innerHTML='<option value="">All</option>'+ves.map(c=>'<option>'+c+'</option>').join('');
   sVessel.innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
   if($('cVessel'))$('cVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
+  if($('oaVessel'))$('oaVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
+  OFFMAP={};ALLVESSELS.forEach(function(v){if(v.ops_officer)OFFMAP[v.name]=v.ops_officer;});renderOfficerList();
   const fr=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));dot.className='dot on';
   fresh.textContent='Last report: '+new Date(fr).toLocaleString()+' · '+ROWS.length+' reports · '+new Date().toLocaleTimeString();
   const botR=ROWS.filter(r=>r.parsed_by==='bot');
@@ -477,7 +522,10 @@ function playToggle(){if(PLAYTIMER){playStop();return;}if(!TRACK.length)return;i
 function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b=$('playBtn');if(b)b.textContent='▶ Play';}
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 ['fCompany','fVessel','fPeriod','fFuel'].forEach(id=>document.addEventListener('change',ev=>{if(ev.target.id===id&&ROWS.length)render();}));
-const saved=sessionStorage.getItem('pnlpw');if(saved){PW=saved;load();}bioInit();
+var _sr=sessionStorage.getItem('pnlrole');if(_sr){PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
+function logout(){try{sessionStorage.clear();}catch(e){}location.reload();}
+var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
+['click','keydown','touchstart','pointerdown','scroll'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});resetIdle();
 var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')enter();});
 setInterval(()=>{if(ROWS.length)load();},60000);
