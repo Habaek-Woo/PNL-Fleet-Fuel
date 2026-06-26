@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNL Fleet Fuel</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="css/styles.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div id="gate"><div class="box"><h1>PNL Fleet Fuel</h1><p class="hint">Enter access password</p>
+  <select id="roleSel" class="fin" style="width:100%;margin-bottom:8px"><option value="ops">Operations</option><option value="admin">Admin</option></select>
+  <input id="pw" type="password" placeholder="Password" autofocus style="width:100%;margin-bottom:8px"><button onclick="enter()" style="width:100%">Open dashboard</button>
+  <button id="bioBtn" onclick="bioAuth()" class="seg" style="display:none;margin-top:12px;width:100%;min-height:44px">🔓 Unlock with Face ID</button>
+  <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
+
+<div class="wrap" id="app" style="display:none">
+  <h1 style="display:flex;justify-content:space-between;align-items:center;gap:12px">PNL Fleet Fuel Dashboard <button onclick="logout()" style="font-size:13px;font-weight:600;padding:7px 14px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;cursor:pointer;white-space:nowrap">Log out</button></h1>
+  <div class="sub"><span id="dot" class="dot off"></span><span id="fresh">loading…</span><button id="refreshBtn" class="seg" style="margin-left:10px" onclick="refresh()">↻ Refresh</button></div>
+  <div id="botbanner" class="botbanner" style="display:none"></div>
+  <div class="filters">
+    <span><label>Company</label><select id="fCompany"><option value="">All</option></select></span>
+    <span><label>Vessel</label><select id="fVessel"><option value="">All</option></select></span>
+    <span><label>Period</label><select id="fPeriod"><option value="0">All time</option><option value="7">Last 7d</option><option value="14">Last 14d</option><option value="30">Last 30d</option></select></span>
+    <span><label>Fuel</label><select id="fFuel"><option value="">All</option><option value="FO">FO</option><option value="DO">DO</option></select></span>
+    <span class="hint">Click a vessel to drill in.</span>
+  </div>
+  <div class="panel"><h2>📏 Record actual sounding</h2><div class="note">Physical dip reading taken on board (by Operations). Logs it, computes the variance vs. the reported ROB at that time, and resets the monthly sounding clock.</div>
+    <div class="sndform">
+      <span><label>Vessel</label><br><select id="sVessel" class="fin"></select></span>
+      <span><label>Date / time</label><br><input id="sWhen" type="datetime-local" class="fin"></span>
+      <span><label>Fuel</label><br><select id="sFuel" class="fin"><option>FO</option><option>DO</option></select></span>
+      <span><label>Actual ROB (L)</label><br><input id="sRob" type="number" class="fin" placeholder="e.g. 19850"></span>
+      <span><label>Your name</label><br><input id="sBy" type="text" class="fin" placeholder="Ops officer"></span>
+      <button class="btn" onclick="submitSounding()">Log sounding</button>
+      <span id="sMsg" class="hint"></span>
+    </div>
+  </div>
+  <div class="panel adminonly"><h2>⛽ Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
+    <div class="sndform">
+      <span><label>Fuel</label><br><select id="pFuel" class="fin"><option>FO</option><option>DO</option></select></span>
+      <span><label>Price / L (₱)</label><br><input id="pPrice" type="number" step="0.01" class="fin" placeholder="e.g. 58.50"></span>
+      <span><label>Effective from</label><br><input id="pFrom" type="date" class="fin"></span>
+      <span><label>Source</label><br><input id="pSrc" type="text" class="fin" placeholder="PO # / market"></span>
+      <button class="btn" onclick="submitPrice()">Add price</button>
+      <span id="pMsg" class="hint"></span>
+    </div>
+    <div id="priceHist" style="margin-top:12px"></div>
+  </div>
+  <div class="panel"><h2>🧾 Charter / hire status <span class="note" style="font-weight:400">— manual override · the source of truth for on/off-hire</span></h2><div class="note">Set the real charter status per vessel with start/end dates. This <b>overrides the location-based guess</b> everywhere on the dashboard. Leave "end" blank for an ongoing period. (Later this auto-fills from fixture notes.)</div>
+    <div class="sndform">
+      <span><label>Vessel</label><br><select id="cVessel" class="fin"></select></span>
+      <span><label>Status</label><br><select id="cStatus" class="fin"><option value="on_hire">On hire</option><option value="off_hire">Off hire</option><option value="idle">Idle (no charter)</option><option value="drydock">Drydock</option></select></span>
+      <span><label>Charter</label><br><select id="cType" class="fin"><option value="">—</option><option value="TC">Time charter</option><option value="VC">Voyage charter</option></select></span>
+      <span><label>Start date</label><br><input id="cStart" type="date" class="fin"></span>
+      <span><label>End (blank=ongoing)</label><br><input id="cEnd" type="date" class="fin"></span>
+      <span><label>Charterer / note</label><br><input id="cNote" type="text" class="fin" placeholder="optional"></span>
+      <button class="btn" id="cBtn" onclick="submitCharter()">Add period</button>
+      <span id="cMsg" class="hint"></span>
+    </div>
+    <div id="charterHist" style="margin-top:12px"></div>
+  </div>
+  <div class="panel adminonly" data-tab="admin"><h2>🧠 Teach the AI a rule</h2><div class="note">Add a lesson the report-reader must always follow. It applies to every new interpretation immediately — this is how the system gets smarter over time.</div><textarea id="ruleInput" rows="2" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px" placeholder="e.g. At Calaca anchorage the main engine must be off — only the auxiliary runs."></textarea><div style="margin-top:8px"><button onclick="teachRule()" class="seg">+ Add rule</button> <span id="ruleMsg" class="hint"></span></div><div id="ruleList"></div></div>
+  <div class="panel adminonly" data-tab="admin"><h2>👤 Operations officer — assignment</h2><div class="note">Assign an ops officer per vessel. Their name tags the anomaly feed and rolls up in the scorecard below.</div>
+    <div class="sndform"><span><label>Vessel</label><br><select id="oaVessel" class="fin"></select></span><span><label>Officer</label><br><input id="oaName" class="fin" placeholder="Officer name"></span><button class="btn" onclick="assignOfficer()">Assign</button><span id="oaMsg" class="hint"></span></div>
+    <div id="oaList" style="margin-top:12px"></div></div>
+  <div class="panel adminonly" data-tab="admin"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
+  <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
+  <div class="panel attn" data-tab="vessel"><h2>⚠ Needs attention</h2><div class="attngrid">
+    <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
+    <div><h3>Unexplained loss</h3><ul id="a-loss"></ul></div>
+    <div><h3>Low endurance (&lt;7d)</h3><ul id="a-end"></ul></div>
+    <div><h3>Idle off-hire burn</h3><ul id="a-off"></ul></div></div></div>
+  <div class="cards" id="cards"></div>
+  <div class="panel" data-tab="overview" id="briefPanel"><h2>🗞 Today's brief</h2><div class="note">Plain-English read of what needs your attention right now, built from the AI's report judgments. <span id="briefCover" class="hint"></span></div><div id="aiBrief"></div></div>
+  <div class="panel" data-tab="analytics"><h2>🚨 Anomaly watch — catch it now</h2><div class="note">Every report scanned for red flags: high burn while on standby, excess burn at sea (possible dumping en route), fuel gone beyond what was reported, unexplained ROB jumps, and <b>Report ≠ GPS</b> — where the crew’s reported status doesn’t match the GPS track (only for GPS-fitted vessels; auto-covers each one as its tracker comes online). Click a row to drill in.</div><div id="anom"></div></div>
+  <div class="panel"><h2>📡 Live GPS map <span id="gpsMeta" class="note" style="font-weight:400"></span></h2>
+  <div class="note" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <span>🔍 Find vessel: <select id="gpsFind" onchange="focusVessel(this.value)"><option value="">—</option></select></span>
+    <span>Accuracy tolerance: <select id="gpsRad" onchange="if(window._gps)renderMap(window._gps)"><option value="2">2 NM (recommended)</option><option value="1">1 NM (strict)</option><option value="5">5 NM (loose)</option></select></span>
+    <span>Route window: <select id="gpsDays"><option value="1">last 24h</option><option value="3" selected>last 3 days</option><option value="7">last 7 days</option><option value="14">last 14 days</option><option value="30">last 30 days</option></select></span>
+    <button class="seg" onclick="if(ROUTELAYER)ROUTELAYER.clearLayers()">Clear route</button>
+  </div>
+  <div class="note" style="margin-bottom:6px">Click a ship to verify it: <b>✅</b> within tolerance · <b>⚠️</b> watch · <b>❌</b> mismatch (reported ≠ GPS) · <b>○</b> no report coords. Dashed line links GPS to the crew-reported spot. Use "Show route" in the popup for where it's been.</div>
+  <div id="map" style="height:460px;border-radius:10px;overflow:hidden;border:1px solid #e6e9ee;background:#eef1f4"></div><div id="gpsList" class="note" style="margin-top:8px"></div>
+  <div id="playbar" style="display:none;margin-top:10px;padding:9px 11px;border:1px solid #e6e9ee;border-radius:8px;background:#fafbfc">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <button id="playBtn" class="seg" onclick="playToggle()">▶ Play</button>
+      <input id="playSlider" type="range" min="0" max="0" value="0" style="flex:1;min-width:180px" oninput="playSeek(+this.value)">
+      <span class="note">Speed</span><select id="playSpeed" class="seg" onchange="if(PLAYTIMER){playStop();playToggle();}"><option value="300">1×</option><option value="150">2×</option><option value="60">5×</option><option value="25">10×</option></select>
+      <span id="playRead" class="note" style="font-variant-numeric:tabular-nums"></span>
+    </div>
+    <div id="playSummary" class="note" style="margin-top:5px"></div>
+  </div></div>
+  <div class="panel"><h2>🚢 Fleet status — where &amp; what</h2><div class="note">Each vessel's latest report: what it's doing, where, on/off-hire, and voyage. Click a row to drill in.</div><div id="tFleet"></div></div>
+  <div class="panel"><h2>Hire timeline (Gantt)</h2><div class="note">On-hire vs off-hire vs drydock over time. Dates run along the top · hover a bar for its start→end and reports · click to drill into that vessel.<span class="glegend"><span class="gdot" style="background:#1a7f43"></span>on-hire<span class="gdot" style="background:#e8a33b"></span>off-hire<span class="gdot" style="background:#9aa3af"></span>drydock</span></div><div id="gantt"></div></div>
+  <div class="panel"><h2>Fuel consumed per vessel (L)</h2><div class="note"><b style="color:#d92d20">Red</b> = idle burn ≥65% or >100 L/hr at anchor · <b style="color:#e8a33b">amber</b> = ≥45% idle · <b style="color:#3b7de8">blue</b> = normal.</div><div class="chartbox"><canvas id="bar"></canvas></div></div>
+  <div class="panel"><h2 id="drillTitle">Vessel ROB trend</h2><div class="note" id="drillNote">Select a vessel to see its tank level over time.</div>
+  <div style="margin-bottom:10px"><span class="hint" style="margin-right:6px">Colour by:</span><button id="bMode" class="seg on" onclick="setMode('mode')">Sailing vs standby</button><button id="bHire" class="seg" onclick="setMode('hire')">Charter status</button><button class="seg" style="margin-left:8px" onclick="if(LINE&&LINE.resetZoom)LINE.resetZoom()">⟲ Reset</button><button class="seg" onclick="toggleExpand()">⤢ Expand</button><span class="hint" style="margin-left:8px">Scroll / drag to pan · shift-drag to box-zoom a date range</span></div>
+  <div class="chartbox" id="lineBox"><canvas id="line"></canvas></div><div id="sndhist" style="margin-top:14px"></div></div>
+  <div class="panel"><h2>ROB &amp; endurance</h2><div class="note">Days of fuel left at recent average burn. <b>L/hr at standby</b> = burn rate while idle at port/anchor (red ≥100). <b>L/hr sailing</b> = burn rate while underway. The grayed <b>exp ~</b> is the expected rate from the vessel’s engine specs (standby ≈ generator, sailing ≈ main engine + generator); it turns <b>orange</b> when actual runs &gt;1.6× expected. A high standby rate is the waste/theft signal.</div><div id="tEnd"></div></div>
+  <div class="panel"><h2>Cost &amp; idle burn</h2><div id="tCost"></div></div>
+  <div class="panel attn"><h2>Off-hire / drydock burn — fuel with no charter</h2><div class="note">Fuel burned with no charter, split two ways: <b>Idle burn</b> = sitting at port/anchor with no client (the real waste — investigate). <b>Sailing</b> = repositioning between charters (normal owner cost). Idle is the column to watch.</div><div id="tOff"></div></div>
+  <div class="panel" data-tab="vessel"><h2>Fuel consumed per vessel (L) — fleet</h2><div class="note">Fleet comparison · <b style="color:#d92d20">red</b> = idle burn ≥65% or >100 L/hr at anchor · <b style="color:#e8a33b">amber</b> = ≥45% idle · <b style="color:#3b7de8">blue</b> = normal. Click a bar to focus that vessel.</div><div class="chartbox"><canvas id="bar2"></canvas></div></div>
+  <div id="errbox"></div>
+</div>
+<script src="js/app.js"></script></body></html>
