@@ -2,22 +2,40 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PNL Fleet Fuel</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<link rel="icon" href="asset/pnl-logo.png">
+<link rel="apple-touch-icon" href="asset/pnl-logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a2230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PNL Fuel">
+<!-- defer: libs no longer block first paint; order preserved so chart->zoom->leaflet->app stay in sequence -->
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="css/styles.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('pnltheme')||'light');}catch(e){}
+if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 </head>
 <body>
-<div id="gate"><div class="box"><h1>PNL Fleet Fuel</h1><p class="hint">Enter access password</p>
-  <select id="roleSel" class="fin" style="width:100%;margin-bottom:8px"><option value="ops">Operations</option><option value="admin">Admin</option></select>
-  <input id="pw" type="password" placeholder="Password" autofocus style="width:100%;margin-bottom:8px"><button onclick="enter()" style="width:100%">Open dashboard</button>
-  <button id="bioBtn" onclick="bioAuth()" class="seg" style="display:none;margin-top:12px;width:100%;min-height:44px">🔓 Unlock with Face ID</button>
+<div id="gate"><div class="box">
+  <button id="gateThemeBtn" class="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme" style="position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer"><svg class="ic ic-moon" viewBox="0 0 640 640"><path d="M303.3 112.7C196.2 121.2 112 210.8 112 320C112 434.9 205.1 528 320 528C353.3 528 384.7 520.2 412.6 506.3C309.2 482.9 232 390.5 232 280C232 214.2 259.4 154.9 303.3 112.7zM64 320C64 178.6 178.6 64 320 64C339.4 64 358.4 66.2 376.7 70.3C386.6 72.5 394 80.8 395.2 90.8C396.4 100.8 391.2 110.6 382.1 115.2C321.5 145.4 280 207.9 280 280C280 381.6 362.4 464 464 464C469 464 473.9 463.8 478.8 463.4C488.9 462.6 498.4 468.2 502.6 477.5C506.8 486.8 504.6 497.6 497.3 504.6C451.3 548.8 388.8 576 320 576C178.6 576 64 461.4 64 320z"/></svg><svg class="ic ic-sun" viewBox="0 0 640 640"><path d="M320 32C328 32 335.4 36 339.9 42.6L398.7 130L502.1 109.8C509.9 108.3 518 110.7 523.7 116.4C529.4 122.1 531.8 130.2 530.3 138L510 241.3L597.4 300.1C604 304.5 608 312 608 320C608 328 604 335.4 597.4 339.9L510 398.7L530.2 502C531.7 509.8 529.3 517.9 523.6 523.6C517.9 529.3 509.8 531.7 502 530.2L398.7 510L339.9 597.4C335.4 604 328 608 320 608C312 608 304.6 604 300.1 597.4L241.3 510L137.9 530.2C130.1 531.7 122 529.3 116.3 523.6C110.6 517.9 108.2 509.8 109.7 502L130 398.7L42.6 339.9C36 335.4 32 328 32 320C32 312 36 304.6 42.6 300.1L130 241.3L109.8 137.9C108.3 130.1 110.7 122 116.4 116.3C122.1 110.6 130.2 108.2 138 109.7L241.3 129.9L300.1 42.5L301.9 40.2C306.4 35 313 32 320 32zM320 440C253.7 440 200 386.3 200 320C200 253.7 253.7 200 320 200C386.3 200 440 253.7 440 320C440 386.3 386.3 440 320 440z"/></svg></button>
+  <img src="asset/pnl-logo.png" alt="PNL Fleet Fuel" style="height:56px;width:auto;margin-bottom:10px">
+  <p class="hint" style="margin:0 0 16px">Sign in to PNL Fleet Fuel</p>
+  <form onsubmit="enter();return false">
+    <select id="roleSel" class="fin" style="width:100%;margin-bottom:8px;display:none"><option value="ops">Operations</option><option value="admin">Admin</option></select>
+    <label for="pw" class="hint" style="display:block;text-align:left;margin-bottom:4px">Password</label>
+    <div style="position:relative;margin-bottom:8px"><input id="pw" type="password" name="password" autocomplete="current-password" autofocus oninput="var g=document.getElementById('gerr');if(g)g.textContent='';" style="width:100%;margin:0;padding-right:44px"><button type="button" id="pwEye" onclick="togglePw()" aria-label="Show password" style="position:absolute;right:0;top:0;height:100%;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg></button></div>
+    <button type="submit" id="gateBtn" style="width:100%">Open dashboard</button>
+  </form>
+  <a href="#" id="adminToggle" onclick="var s=document.getElementById('roleSel');s.style.display='block';s.value='admin';this.style.display='none';document.getElementById('pw').focus();return false;" class="hint" style="display:inline-block;margin-top:12px;cursor:pointer">Admin login →</a>
+  <button id="bioBtn" onclick="bioAuth()" style="display:none;margin-top:12px;width:100%;min-height:44px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font-weight:600">🔓 Unlock with Face ID</button>
   <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
 
 <div class="wrap" id="app" style="display:none">
-  <h1 style="display:flex;justify-content:space-between;align-items:center;gap:12px">PNL Fleet Fuel Dashboard <button onclick="logout()" style="font-size:13px;font-weight:600;padding:7px 14px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;cursor:pointer;white-space:nowrap">Log out</button></h1>
+  <h1 style="display:flex;justify-content:space-between;align-items:center;gap:12px">PNL Fleet Fuel Dashboard <span style="display:flex;gap:8px"><button id="themeBtn" class="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme" style="padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer"><svg class="ic ic-moon" viewBox="0 0 640 640"><path d="M303.3 112.7C196.2 121.2 112 210.8 112 320C112 434.9 205.1 528 320 528C353.3 528 384.7 520.2 412.6 506.3C309.2 482.9 232 390.5 232 280C232 214.2 259.4 154.9 303.3 112.7zM64 320C64 178.6 178.6 64 320 64C339.4 64 358.4 66.2 376.7 70.3C386.6 72.5 394 80.8 395.2 90.8C396.4 100.8 391.2 110.6 382.1 115.2C321.5 145.4 280 207.9 280 280C280 381.6 362.4 464 464 464C469 464 473.9 463.8 478.8 463.4C488.9 462.6 498.4 468.2 502.6 477.5C506.8 486.8 504.6 497.6 497.3 504.6C451.3 548.8 388.8 576 320 576C178.6 576 64 461.4 64 320z"/></svg><svg class="ic ic-sun" viewBox="0 0 640 640"><path d="M320 32C328 32 335.4 36 339.9 42.6L398.7 130L502.1 109.8C509.9 108.3 518 110.7 523.7 116.4C529.4 122.1 531.8 130.2 530.3 138L510 241.3L597.4 300.1C604 304.5 608 312 608 320C608 328 604 335.4 597.4 339.9L510 398.7L530.2 502C531.7 509.8 529.3 517.9 523.6 523.6C517.9 529.3 509.8 531.7 502 530.2L398.7 510L339.9 597.4C335.4 604 328 608 320 608C312 608 304.6 604 300.1 597.4L241.3 510L137.9 530.2C130.1 531.7 122 529.3 116.3 523.6C110.6 517.9 108.2 509.8 109.7 502L130 398.7L42.6 339.9C36 335.4 32 328 32 320C32 312 36 304.6 42.6 300.1L130 241.3L109.8 137.9C108.3 130.1 110.7 122 116.4 116.3C122.1 110.6 130.2 108.2 138 109.7L241.3 129.9L300.1 42.5L301.9 40.2C306.4 35 313 32 320 32zM320 440C253.7 440 200 386.3 200 320C200 253.7 253.7 200 320 200C386.3 200 440 253.7 440 320C440 386.3 386.3 440 320 440z"/></svg></button><button onclick="logout()" style="font-size:13px;font-weight:600;padding:7px 14px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap">Log out</button></span></h1>
   <div class="sub"><span id="dot" class="dot off"></span><span id="fresh">loading…</span><button id="refreshBtn" class="seg" style="margin-left:10px" onclick="refresh()">↻ Refresh</button></div>
   <div id="botbanner" class="botbanner" style="display:none"></div>
   <div class="filters">
@@ -67,6 +85,7 @@
     <div class="sndform"><span><label>Vessel</label><br><select id="oaVessel" class="fin"></select></span><span><label>Officer</label><br><input id="oaName" class="fin" placeholder="Officer name"></span><button class="btn" onclick="assignOfficer()">Assign</button><span id="oaMsg" class="hint"></span></div>
     <div id="oaList" style="margin-top:12px"></div></div>
   <div class="panel adminonly" data-tab="admin"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
+  <div class="panel adminonly" data-tab="admin"><h2>✏️ Edit monitor — who corrected what</h2><div class="note">Every report manually corrected, newest first: who edited it and when. Click a row to open that vessel.</div><div id="editMonitor"></div></div>
   <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
   <div class="panel attn" data-tab="vessel"><h2>⚠ Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
@@ -106,4 +125,4 @@
   <div class="panel" data-tab="vessel"><h2>Fuel consumed per vessel (L) — fleet</h2><div class="note">Fleet comparison · <b style="color:#d92d20">red</b> = idle burn ≥65% or >100 L/hr at anchor · <b style="color:#e8a33b">amber</b> = ≥45% idle · <b style="color:#3b7de8">blue</b> = normal. Click a bar to focus that vessel.</div><div class="chartbox"><canvas id="bar2"></canvas></div></div>
   <div id="errbox"></div>
 </div>
-<script src="js/app.js"></script></body></html>
+<script defer src="js/app.js"></script></body></html>

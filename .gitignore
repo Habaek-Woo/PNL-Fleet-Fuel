@@ -1,0 +1,15 @@
+# secrets / env
+.env
+.env.*
+!.env.example
+
+# node
+node_modules/
+npm-debug.log*
+
+# os
+.DS_Store
+Thumbs.db
+
+# one-off migration artifact (sensitive schema)
+migration-schema.sql
