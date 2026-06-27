@@ -13,3 +13,7 @@ Thumbs.db
 
 # one-off migration artifact (sensitive schema)
 migration-schema.sql
+
+# full old-project data backup (sensitive, do not commit)
+old-db-backup/
+live-setup.sql

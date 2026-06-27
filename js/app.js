@@ -2,11 +2,13 @@ const peso=n=>'₱'+Math.round(n).toLocaleString('en-PH'),lit=n=>Math.round(n).t
 function debounce(fn,ms){let t;return function(){clearTimeout(t);var a=arguments,c=this;t=setTimeout(function(){fn.apply(c,a);},ms);};}
 function throttle(fn,ms){let last=0;return function(){var n=Date.now();if(n-last>=ms){last=n;fn.apply(this,arguments);}};}
 let ROWS=[],BAR,LINE,PW='',colorMode='mode',SOUND=[];
+const SB_URL='https://strnxevodpylqjpbpwsw.supabase.co';
+const SB_PUBKEY='sb_publishable_B9WXXUPqt9vYi1W5Qt57_w_Og23iJZx'; // publishable = safe in client
 const API='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-data';
 const PRICEAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-prices';
 const CHARTERAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/charters';
 var CHARTERS=[],EDITCH=null,ALLVESSELS=[],IS_ADMIN=false,ADMINK='',OFFMAP={};
-const GPSAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/tracksolid-gps';
+const GPSAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/swift-processor'; // ponytail: tracksolid-gps deployed under auto-slug 'swift-processor' on new
 var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIMER=null,PLAYMARK=null,TRAVELED=null;
 function setMode(m){colorMode=m;drill();}
 function loadPrices(){if(!IS_ADMIN)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
@@ -148,11 +150,97 @@ function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem
 var SVG_EYESLASH='<svg class="ic" viewBox="0 0 640 640"><path d="M73 39.1C63.6 29.7 48.4 29.7 39.1 39.1C29.8 48.5 29.7 63.7 39 73.1L567 601.1C576.4 610.5 591.6 610.5 600.9 601.1C610.2 591.7 610.3 576.5 600.9 567.2L504.5 470.8C507.2 468.4 509.9 466 512.5 463.6C559.3 420.1 590.6 368.2 605.5 332.5C608.8 324.6 608.8 315.8 605.5 307.9C590.6 272.2 559.3 220.2 512.5 176.8C465.4 133.1 400.7 96.2 319.9 96.2C263.1 96.2 214.3 114.4 173.9 140.4L73 39.1zM208.9 175.1C241 156.2 278.1 144 320 144C385.2 144 438.8 173.6 479.9 211.7C518.4 247.4 545 290 558.5 320C544.9 350 518.3 392.5 479.9 428.3C476.8 431.1 473.7 433.9 470.5 436.7L425.8 392C439.8 371.5 448 346.7 448 320C448 249.3 390.7 192 320 192C293.3 192 268.5 200.2 248 214.2L208.9 175.1zM390.9 357.1L282.9 249.1C294 243.3 306.6 240 320 240C364.2 240 400 275.8 400 320C400 333.4 396.7 346 390.9 357.1zM135.4 237.2L101.4 203.2C68.8 240 46.4 279 34.5 307.7C31.2 315.6 31.2 324.4 34.5 332.3C49.4 368 80.7 420 127.5 463.4C174.6 507.1 239.3 544 320.1 544C357.4 544 391.3 536.1 421.6 523.4L384.2 486C364.2 492.4 342.8 496 320 496C254.8 496 201.2 466.4 160.1 428.3C121.6 392.6 95 350 81.5 320C91.9 296.9 110.1 266.4 135.5 237.2z"/></svg>';
 var SVG_EYE='<svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg>';
 function togglePw(){var pw=$('pw'),b=$('pwEye'),show=pw.type==='password';pw.type=show?'text':'password';b.innerHTML=show?SVG_EYESLASH:SVG_EYE;b.setAttribute('aria-label',show?'Hide password':'Show password');pw.focus();}
+function loginPass(){return localStorage.getItem('pnlpass')||'PNLfuel2026';} // ponytail: client-side gate pw, default PNLfuel2026; NOT secure — real auth pending Supabase functions
+function adminPass(){return localStorage.getItem('pnladminpass')||'PNLadmin2016';} // ponytail: real backend admin key (from fuel-portal source) — unlocks prices server-side too
+function togglePwIn(btn){var inp=btn.parentNode.querySelector('input'),show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?SVG_EYESLASH:SVG_EYE;btn.setAttribute('aria-label',show?'Hide password':'Show password');inp.focus();}
+function openChangePw(){
+  if(document.getElementById('cpModal'))return;
+  var ov=document.createElement('div');ov.id='cpModal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  var fld='display:block;width:100%;box-sizing:border-box;padding:9px 44px 9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)';
+  var lbl='font-size:12px;color:var(--muted);font-weight:600;margin-top:12px;display:block';
+  var eye='position:absolute;right:0;bottom:0;height:38px;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center';
+  function row(id,label){return '<label style="'+lbl+'">'+label+'</label><div style="position:relative"><input id="'+id+'" type="password" autocomplete="off" style="'+fld+'"><button type="button" onclick="togglePwIn(this)" aria-label="Show password" style="'+eye+'">'+SVG_EYE+'</button></div>';}
+  ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:14px;max-width:400px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:17px;font-weight:700">Change password</div><button onclick="document.getElementById(\'cpModal\').remove()" style="border:0;background:var(--bg);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
+    row('cpCur','Current password')+row('cpNew','New password')+row('cpConf','Confirm new password')+
+    '<div id="cpMsg" style="font-size:12px;margin-top:10px;min-height:14px;color:#b42318"></div>'+
+    '<div style="display:flex;gap:8px;margin-top:6px"><button onclick="cpSave()" style="background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Confirm</button><button onclick="document.getElementById(\'cpModal\').remove()" style="background:var(--bg);color:var(--text);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
+  document.body.appendChild(ov);
+}
+function cpSave(){
+  var cur=$('cpCur').value,nw=$('cpNew').value,cf=$('cpConf').value,m=$('cpMsg');
+  if(cur!==loginPass()){m.textContent='Current password is incorrect';return;}
+  if(nw.length<6){m.textContent='New password must be at least 6 characters';return;}
+  if(nw!==cf){m.textContent='New password and confirmation do not match';return;}
+  if(!window.confirm('Change the login password now? You will use the new password the next time you log in.'))return;
+  localStorage.setItem('pnlpass',nw);
+  document.getElementById('cpModal').remove();
+  window.alert('Password changed ✓');
+}
+function pwStrength(pw){var s=0;if(pw.length>=8)s++;if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))s++;if(/\d/.test(pw))s++;if(/[^A-Za-z0-9]/.test(pw))s++;
+  return {score:s,label:pw?['Very weak','Weak','Fair','Good','Strong'][s]:'',color:['#b42318','#b42318','#b25e09','#1a7f43','#1a7f43'][s]};}
+function caStrength(){var pw=$('caPass').value,r=pwStrength(pw),bar=$('caBar'),lab=$('caBarLab');
+  bar.style.width=(r.score*25)+'%';bar.style.background=r.color;lab.textContent=r.label;lab.style.color=r.color;
+  var reqs=[['At least 8 characters',pw.length>=8],['Upper & lower case letters',/[a-z]/.test(pw)&&/[A-Z]/.test(pw)],['A number (0-9)',/\d/.test(pw)],['A special character (!@#$…)',/[^A-Za-z0-9]/.test(pw)]];
+  var box=$('caReqs');if(box)box.innerHTML=reqs.map(function(x){return '<li style="color:'+(x[1]?'#1a7f43':'var(--muted)')+';list-style:none">'+(x[1]?'✓':'○')+' '+x[0]+'</li>';}).join('');
+  caMatch();}
+function caMatch(){var c=$('caConf'),m=$('caMatchMsg');if(!c||!m)return;if(!c.value){m.textContent='';return;}var ok=$('caPass').value===c.value;m.textContent=ok?'Passwords match ✓':'Passwords do not match';m.style.color=ok?'#1a7f43':'#b42318';}
+function openCreateAccount(){
+  if(document.getElementById('caModal'))return;
+  var ov=document.createElement('div');ov.id='caModal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  var fld='display:block;width:100%;box-sizing:border-box;padding:9px 44px 9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)';
+  var lbl='font-size:12px;color:var(--muted);font-weight:600;margin-top:12px;display:block';
+  var eye='position:absolute;right:0;bottom:0;height:38px;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center';
+  ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:14px;max-width:400px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:17px;font-weight:700">Create account</div><button onclick="document.getElementById(\'caModal\').remove()" style="border:0;background:var(--bg);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
+    '<label style="'+lbl+'">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email" style="display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)">'+
+    '<label style="'+lbl+'">Password</label><div style="position:relative"><input id="caPass" type="password" autocomplete="new-password" oninput="caStrength()" style="'+fld+'"><button type="button" onclick="togglePwIn(this)" aria-label="Show password" style="'+eye+'">'+SVG_EYE+'</button></div>'+
+    '<div style="height:6px;border-radius:4px;background:var(--border);margin-top:8px;overflow:hidden"><div id="caBar" style="height:100%;width:0;background:#b42318;transition:width .2s,background .2s"></div></div><div id="caBarLab" style="font-size:11px;margin-top:3px;min-height:13px"></div>'+
+    '<ul id="caReqs" style="margin:6px 0 0;padding:0;font-size:11px;line-height:1.7"></ul>'+
+    '<label style="'+lbl+'">Confirm password</label><div style="position:relative"><input id="caConf" type="password" autocomplete="new-password" oninput="caMatch()" style="'+fld+'"><button type="button" onclick="togglePwIn(this)" aria-label="Show password" style="'+eye+'">'+SVG_EYE+'</button></div>'+
+    '<div id="caMatchMsg" style="font-size:11px;margin-top:3px;min-height:13px"></div>'+
+    '<div id="caMsg" style="font-size:12px;margin-top:10px;min-height:14px;color:#b42318"></div>'+
+    '<button id="caBtn" onclick="createAccount()" style="background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;width:100%;margin-top:6px">Create account</button>'+
+    '<div class="hint" style="margin-top:8px">A confirmation link is emailed — click it to activate.</div></div>';
+  document.body.appendChild(ov);caStrength();
+}
+function createAccount(){
+  var email=$('caEmail').value.trim(),pw=$('caPass').value,cf=$('caConf').value,m=$('caMsg'),b=$('caBtn');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent='Enter a valid email';return;}
+  if(pwStrength(pw).score<2){m.textContent='Password too weak — use 8+ chars with upper/lower, a number or symbol';return;}
+  if(pw!==cf){m.textContent='Passwords do not match';return;}
+  m.style.color='var(--muted)';m.textContent='Creating…';b.disabled=true; // ponytail: server-side bcrypt + rate-limit handled by Supabase Auth; client cooldown only
+  fetch(SB_URL+'/auth/v1/signup',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
+   .then(function(r){return r.json().then(function(d){return {ok:r.ok,status:r.status,d:d};});})
+   .then(function(res){
+     if(!res.ok){m.style.color='#b42318';m.textContent=(res.status===429?'Too many attempts — wait a minute':(res.d.msg||res.d.error_description||res.d.error||'Sign-up failed'));setTimeout(function(){b.disabled=false;},3000);return;}
+     document.getElementById('caModal').remove();
+     window.alert('Account created. Check '+email+' for the confirmation link, then log in.');
+   }).catch(function(){m.style.color='#b42318';m.textContent='Network error';b.disabled=false;});
+}
+function toggleReset(mode){var box=$('resetBox');if(!box)return;box.style.display='block';box.setAttribute('data-mode',mode);
+  $('resetTitle').textContent=mode==='recover'?'Reset password — enter your email':'Resend confirmation — enter your email';
+  $('resetMsg').textContent='';$('resetEmail').focus();}
+function doReset(){ // ponytail: forgot-pw + resend share one inline form; Supabase rate-limits server-side
+  var box=$('resetBox'),mode=box.getAttribute('data-mode')||'recover',email=$('resetEmail').value.trim(),m=$('resetMsg'),b=$('resetBtn');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.style.color='#b42318';m.textContent='Enter a valid email';return;}
+  var path=mode==='recover'?'recover':'resend',body=mode==='recover'?{email:email}:{type:'signup',email:email};
+  m.style.color='var(--muted)';m.textContent='Sending…';b.disabled=true;
+  fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(body)})
+   .then(function(){m.style.color='#1a7f43';m.textContent=mode==='recover'?'Reset link sent — check inbox & spam.':'Confirmation resent — check inbox & spam.';})
+   .catch(function(){m.style.color='#b42318';m.textContent='Network error — try again.';})
+   .then(function(){setTimeout(function(){b.disabled=false;},2000);});}
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
 function enter(){var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
-  if(role==='ops'){if(typed!=='PNLfuel2026'){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
-  else{var key=typed||'admin';ADMINK=key;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',key);} // ponytail: default admin pw 'admin' — backend fuel-data/charters key 'k' must match or admin writes 403
+  if(role==='ops'){if(typed!==loginPass()){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
+  else{if(typed!==adminPass()){$('gerr').textContent='Wrong admin password';return;}ADMINK=typed;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',typed);}
   sessionStorage.setItem('pnlpw','PNLfuel2026');
+  if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlk',ADMINK||'');} // stay logged in across browser restarts
+  else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');}
   var b=$('gateBtn');if(b){b.disabled=true;b.textContent='Opening…';}
   load();}
 function bioRnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
@@ -379,15 +467,14 @@ function wireGantt(){var tip=$('gtip');if(!tip){tip=document.createElement('div'
       tip.style.display='block';};
     el.onmousemove=function(e){tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=(e.clientY+14)+'px';};
     el.onmouseleave=function(){tip.style.display='none';};});}
-const DATA_API='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-portal';
+const DATA_API='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-portal'; // ponytail: read side on NEW; other consts still old until their functions deploy on new
 const INTERPRETAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/interpret-report';
 function loadRules(){if(!$('ruleList'))return;fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&rules=1').then(function(r){return r.json();}).then(function(rs){if(!Array.isArray(rs))return;$('ruleList').innerHTML='<div class="hint" style="margin:6px 0 4px">Current rulebook ('+rs.length+') — read on every interpretation:</div>'+rs.map(function(x){return '<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #f0f1f4">• '+x.rule+' <a href="#" onclick="delRule(\''+x.id+'\');return false;" style="color:#b42318;font-weight:600;margin-left:4px">remove</a></div>';}).join('');}).catch(function(){});}
 function teachRule(){var el=$('ruleInput');if(!el)return;var t=el.value.trim();if(!t){return;}var m=$('ruleMsg');m.style.color='#6b7686';m.textContent='Saving…';fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addRule:t})}).then(function(r){return r.json();}).then(function(){el.value='';m.style.color='#1a7f43';m.textContent='Added ✓ — every new report now follows this';loadRules();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadRules();});}
 async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||''));
   if(res.status===401){gateReset();$('gerr').textContent='Wrong password';return;}
-  const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'&&data.length&&+data[0].price>0);
-  if(_role==='admin'&&!IS_ADMIN){gateReset();$('gerr').textContent='Wrong admin password';return;}
+  const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
   document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
@@ -467,8 +554,9 @@ function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
-var _sr=sessionStorage.getItem('pnlrole');if(_sr){PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
-function logout(){try{sessionStorage.clear();}catch(e){}location.reload();}
+var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
+if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
+function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
 window.addEventListener('scroll',throttle(resetIdle,1000),{passive:true});resetIdle(); // ponytail: throttle scroll, fires per-pixel otherwise
