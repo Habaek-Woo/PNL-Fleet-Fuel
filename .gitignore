@@ -17,3 +17,12 @@ migration-schema.sql
 # full old-project data backup (sensitive, do not commit)
 old-db-backup/
 live-setup.sql
+live-views.sql
+live-fks.sql
+
+# supabase: functions live on the platform; .temp has project refs
+supabase/functions/
+supabase/.temp/
+
+# local editor/preview config
+.claude/

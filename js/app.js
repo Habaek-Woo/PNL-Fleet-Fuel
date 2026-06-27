@@ -4,9 +4,9 @@ function throttle(fn,ms){let last=0;return function(){var n=Date.now();if(n-last
 let ROWS=[],BAR,LINE,PW='',colorMode='mode',SOUND=[];
 const SB_URL='https://strnxevodpylqjpbpwsw.supabase.co';
 const SB_PUBKEY='sb_publishable_B9WXXUPqt9vYi1W5Qt57_w_Og23iJZx'; // publishable = safe in client
-const API='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-data';
-const PRICEAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/fuel-prices';
-const CHARTERAPI='https://yuuasfgvogugpypngcmr.supabase.co/functions/v1/charters';
+const API='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-data';
+const PRICEAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-prices';
+const CHARTERAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/charters';
 var CHARTERS=[],EDITCH=null,ALLVESSELS=[],IS_ADMIN=false,ADMINK='',OFFMAP={};
 const GPSAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/swift-processor'; // ponytail: tracksolid-gps deployed under auto-slug 'swift-processor' on new
 var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIMER=null,PLAYMARK=null,TRAVELED=null;
@@ -54,6 +54,37 @@ function highlightLog(id){if(window.showTab)showTab('log');setTimeout(function()
 function assignOfficer(){var v=$('oaVessel').value,o=$('oaName').value,m=$('oaMsg');if(!v){return;}m.style.color='#6b7686';m.textContent='Saving…';
   fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:'officer',vessel:v,officer:o})}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}m.style.color='#1a7f43';m.textContent='Assigned ✓';$('oaName').value='';load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function renderOfficerList(){var box=$('oaList');if(!box)return;var rows=ALLVESSELS.filter(function(v){return v.ops_officer;});box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th></tr></thead><tbody>'+rows.map(function(v){return '<tr><td>'+v.name+'</td><td>'+v.ops_officer+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No officers assigned yet.</div>';}
+function renderRepeatOffenders(rs){var box=$('repeatOff');if(!box)return;var ev=scanAnomalies(rs),by={}; // ported from boss updatedJun27 wireframe; reuses scanAnomalies
+  ev.forEach(function(e){var d=by[e.v]=by[e.v]||{n:0,hi:0};d.n++;if(e.s>=3)d.hi++;});
+  var rows=Object.keys(by).map(function(v){return {v:v,n:by[v].n,hi:by[v].hi};}).filter(function(x){return x.n>=2;}).sort(function(a,b){return b.n-a.n||b.hi-a.hi;});
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Flags</th><th>Critical</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.n>5?'hot':r.n>2?'warn':'ok')+'">'+r.n+'</span></td><td>'+(r.hi||'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No repeat offenders — fleet clean ✓</div>';}
+function gpsDistBetween(v,t0,t1){var tr=GPSTRACK[v];if(!tr||tr.length<2)return null;var pts=tr.filter(function(p){return p.t>=t0&&p.t<=t1;});if(pts.length<2)return null;var m=0;for(var i=1;i<pts.length;i++)m+=hav(pts[i-1].lat,pts[i-1].lng,pts[i].lat,pts[i].lng);return m/1852;}
+function renderFuelVoyage(rs){var box=$('fuelVoyage');if(!box)return; // ported: fuel per vessel per voyage + GPS distance + L/nm
+  var g={};rs.forEach(function(r){if(!r.voyage)return;(g[r.vessel+'|'+r.voyage]=g[r.vessel+'|'+r.voyage]||[]).push(r);});
+  var rows=[];for(var k in g){var a=g[k].slice().sort(function(x,y){return new Date(x.report_ts)-new Date(y.report_ts);});var cons=0;for(var i=1;i<a.length;i++){var dr=a[i-1].rob-a[i].rob;if(dr>0)cons+=dr;}
+    var dist=gpsDistBetween(a[0].vessel,+new Date(a[0].report_ts),+new Date(a[a.length-1].report_ts));
+    rows.push({v:a[0].vessel,voy:a[0].voyage,cons:Math.round(cons),dist:dist,lpn:(dist&&cons)?+(cons/dist).toFixed(1):null});}
+  rows=rows.filter(function(r){return r.cons>0;}).sort(function(a,b){return b.cons-a.cons;});
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Voyage</th><th>Fuel (L)</th><th>Distance (nm)</th><th>L/nm</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.voy+'</td><td>'+lit(r.cons)+'</td><td>'+(r.dist?Math.round(r.dist):'—')+'</td><td>'+(r.lpn!=null?r.lpn:'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No voyage data (reports need a voyage number).</div>';}
+function renderCompliance(rs){var box=$('compliance');if(!box)return; // ported: report-day coverage per vessel over the window
+  var g=byVessel(rs),now=Date.now(),rows=[];
+  for(var v in g){var rr=g[v],days={};rr.forEach(function(r){days[String(r.report_ts).slice(0,10)]=1;});
+    var span=Math.max(1,Math.round((new Date(rr[rr.length-1].report_ts)-new Date(rr[0].report_ts))/864e5+1)),got=Object.keys(days).length;
+    rows.push({v:v,pct:Math.min(100,Math.round(100*got/span)),got:got,span:span,age:Math.round((now-new Date(rr[rr.length-1].report_ts))/36e5)});}
+  rows.sort(function(a,b){return a.pct-b.pct;});
+  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Compliance</th><th>Days reported</th><th>Last report</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.pct<60?'hot':r.pct<85?'warn':'ok')+'">'+r.pct+'%</span></td><td>'+r.got+'/'+r.span+'</td><td>'+(r.age<48?r.age+'h ago':Math.round(r.age/24)+'d ago')+'</td></tr>';}).join('')+'</tbody></table>';}
+function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return; // ported: anomaly count recent-half vs earlier-half = improving/worsening
+  var ev=scanAnomalies(rs),ts=ev.map(function(e){return +new Date(e.ts);}).filter(function(x){return !isNaN(x);});
+  if(ts.length<2){box.innerHTML='<div class="hint">Not enough anomalies to trend.</div>';return;}
+  var mid=(Math.min.apply(null,ts)+Math.max.apply(null,ts))/2,by={};
+  ev.forEach(function(e){var t=+new Date(e.ts);if(isNaN(t))return;var d=by[e.v]=by[e.v]||{old:0,rec:0};if(t<mid)d.old++;else d.rec++;});
+  var rows=Object.keys(by).map(function(v){var d=by[v];return {v:v,old:d.old,rec:d.rec,diff:d.rec-d.old};}).sort(function(a,b){return b.diff-a.diff;});
+  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Earlier</th><th>Recent</th><th>Trend</th></tr></thead><tbody>'+rows.map(function(r){var t=r.diff<0?'<span style="color:#1a7f43">▼ improving</span>':r.diff>0?'<span style="color:#b42318">▲ worsening</span>':'<span class="hint">flat</span>';return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.old+'</td><td>'+r.rec+'</td><td>'+t+'</td></tr>';}).join('')+'</tbody></table>';}
+function renderFleetHealth(S,rs){var box=$('fleetHealth');if(!box)return; // ported: composite 0-100 from idle%, flags, endurance, loss
+  var ev=scanAnomalies(rs),an={};ev.forEach(function(e){an[e.v]=(an[e.v]||0)+1;});
+  var rows=S.map(function(x){var s=100;s-=Math.min(40,x.idlePct*0.5);s-=Math.min(30,(an[x.vessel]||0)*6);if(x.endur!=null&&x.endur<7)s-=15;if(x.loss>1000)s-=15;return {v:x.vessel,s:Math.max(0,Math.round(s)),idle:x.idlePct,a:an[x.vessel]||0,endur:x.endur};});
+  rows.sort(function(a,b){return a.s-b.s;});
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Health</th><th>Idle %</th><th>Flags</th><th>Endurance</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.s<50?'hot':r.s<75?'warn':'ok')+'">'+r.s+'</span></td><td>'+r.idle+'%</td><td>'+r.a+'</td><td>'+(r.endur!=null?Math.round(r.endur)+'d':'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
 function renderOfficer(rs,S){if(!IS_ADMIN)return;var box=$('offScore');if(!box)return;var ev=scanAnomalies(rs),by={};
   function rec(o){o=o||'Unassigned';return by[o]||(by[o]={v:{},anom:0,idleW:0,cons:0,off:0});}
   S.forEach(function(x){var d=rec(OFFMAP[x.vessel]);d.v[x.vessel]=1;d.idleW+=x.consumed*x.idlePct/100;d.cons+=x.consumed;d.off+=x.offhire;});
@@ -359,7 +390,7 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   if(IS_ADMIN){_kc.push(['Fuel cost',peso(totC),'small'],['Off-hire burn',peso(offCost),'hot']);}else{_kc.push(['Off-hire burn',lit(offL)+' L','']);}
   _kc.push(['Low-endurance',lowEnd.length,lowEnd.length?'hot':''],['Flags',flags,flags?'hot':'']);
   cards.innerHTML=_kc.map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
-  renderAnom(rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
+  renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(S,rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
   $('a-boiler').innerHTML=S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>'<li><b>'+x.vessel+'</b> — '+x.boiler+'% identical</li>').join('')||'<li class="hint">none</li>';
   $('a-loss').innerHTML=S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.loss)+' L</li>').join('')||'<li class="hint">none</li>';
   $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';

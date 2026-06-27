@@ -1,1 +1,47 @@
-# fuel-monitoring
+# PNL Fleet Fuel
+
+Fuel-monitoring dashboard for PNL / Phil National Lines. Vessels send daily fuel/engine
+reports to a Telegram group → a webhook parses them → an AI pass judges each report →
+the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross-checks.
+
+## Stack
+
+- **Frontend** — static `index.html` + `js/app.js` + `css/styles.css` (no build step). Chart.js + Leaflet via CDN. Installable PWA (`manifest.webmanifest` + `sw.js`).
+- **Backend** — Supabase project `strnxevodpylqjpbpwsw`: Postgres tables + views, and Edge Functions (Deno). The frontend calls the functions with a `pw` (and admin `k`) query param; functions use the service-role key server-side.
+- **Ingest** — `telegram-webhook` function parses group messages into `fuel_msg_raw` + `fuel_daily_log`, then calls `interpret-report` (Claude Haiku) for AI status/summary.
+
+### Edge functions (deployed on Supabase, not in this repo)
+`fuel-portal` (read, drives the dashboard) · `fuel-prices` · `charters` · `fuel-data` (soundings) ·
+`interpret-report` (AI + rule book) · `telegram-webhook` (ingest) · `tracksolid-gps` (GPS proxy).
+
+## What was added (this work)
+
+- **Migrated everything off the old Supabase project onto the new one** — schema, ~1.3k fuel rows, all `vw_*` views, foreign keys, and all 7 edge functions; repointed the Telegram webhook; verified read+write parity. Old project retired.
+- **Analytics panels** — 🔁 Repeat offenders, ⛽ Fuel per voyage (GPS distance → L/nm), 📡 Reporting compliance, 📈 Vessel anomaly trend, 🎯 Fleet health, ✏️ Edit monitor.
+- **Login / accounts** — Create account (Supabase Auth + password strength meter & live rules), change password, forgot-password & resend-confirmation (inline), "stay logged in", show/hide password (eye icon), admin login.
+- **UX** — light/dark theme (animated sun/moon), PNL logo + favicon, footer (`v 0.001`), loading state on submit, mobile cockpit nav.
+- **Correctness/perf** — date-weighted fuel cost (price effective on each report's date), debounce/throttle on hot handlers, single-poll refresh, deferred CDN scripts.
+
+## Run locally
+
+```bash
+npx serve -l 5000 .
+```
+Open http://localhost:5000 (http, not file:// — PWA/service-worker needs it).
+Login: `PNLfuel2026` (ops) · admin password `PNLadmin2016`.
+
+## Config
+
+Secrets live in `.env` (gitignored; see `.env.example`). Edge-function secrets
+(`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, TrackSolid creds, webhook secret)
+are set in Supabase → Edge Functions → Secrets, **not** in this repo.
+
+## Next / TODO
+
+- [ ] **Real auth** — replace the shared `pw`/`k` gate with Supabase Auth (accounts already exist); functions validate the JWT instead of the password.
+- [ ] **Move function secrets to env** — `telegram-webhook` SECRET, `fuel-portal` ADMINPW, TrackSolid creds → `Deno.env.get()` + Supabase Secrets.
+- [ ] **Finish secret rotation** — legacy `service_role` JWT, `sbp_` access token, TrackSolid app-secret + user password, Anthropic key.
+- [ ] **Add Anthropic billing credits** — AI interpretation is wired but returns "credit balance too low" until funded.
+- [ ] Migrate to Tailwind build step (currently plain CSS) — optional.
+- [ ] Tune the new analytics heuristics (compliance assumes 1 report/day; fleet-health weights).
+- [ ] Clean up orphan function slugs (`hyper-processor`, `quick-service`, `smooth-endpoint`).
