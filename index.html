@@ -41,8 +41,9 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
     <form onsubmit="createAccount();return false">
       <h2 class="auth-h">Create Account</h2>
       <div class="auth-row"><div><label class="auth-lbl">First name</label><input id="caFirst" type="text" autocomplete="given-name"></div><div><label class="auth-lbl">Last name</label><input id="caLast" type="text" autocomplete="family-name"></div></div>
-      <!-- ponytail: self-signup is Operations-only so nobody can self-grant admin/charterer. Provision admin/cadet accounts in the Supabase dashboard (set user_metadata.role). -->
-      <input type="hidden" id="caRole" value="ops">
+      <label class="auth-lbl">Role</label>
+      <!-- ponytail: self-signup offers ops/charterer only (both non-privileged). Admin is granted server-side via app_metadata — see enter(). -->
+      <select id="caRole"><option value="ops">Operations</option><option value="cadet">Charterer</option></select>
       <label class="auth-lbl">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email">
       <label class="auth-lbl">Password</label><div class="auth-inwrap"><input id="caPass" type="password" autocomplete="new-password" oninput="caStrength()"><button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button></div>
       <div class="auth-bar"><div id="caBar"></div></div><div id="caBarLab" class="auth-mini"></div>

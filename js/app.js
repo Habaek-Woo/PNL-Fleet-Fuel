@@ -316,10 +316,11 @@ function enter(){ // real Supabase email login for everyone; role/name come from
    .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
    .then(function(res){
      if(!res.ok){g.textContent=(res.d.error_description||res.d.msg||'Wrong email or password')+(/not confirmed/i.test(res.d.error_description||'')?' — confirm your email first':'');gateReset();return;}
-     var u=res.d.user||{},meta=u.user_metadata||{};
-     var role=meta.role||'ops',name=meta.full_name||((meta.first_name||'')+' '+(meta.last_name||'')).trim()||email.split('@')[0];
-     // ponytail: metadata.role is a UI hint (user-editable) — drives which panels show, NOT a security boundary.
-     // Sensitive cost data is still gated server-side by the admin key. Real role enforcement = app_metadata set server-side. Signup is ops-only to limit self-grant.
+     var u=res.d.user||{},meta=u.user_metadata||{},app=u.app_metadata||{};
+     // ponytail: admin comes ONLY from app_metadata (server-set, users can't edit it). user_metadata.role is self-set at signup,
+     // so it's trusted only for the non-privileged ops/charterer views — a self-claimed "admin" there is ignored (downgraded to ops).
+     var srole=meta.role||'ops',role=app.role==='admin'?'admin':(srole==='admin'?'ops':srole);
+     var name=meta.full_name||((meta.first_name||'')+' '+(meta.last_name||'')).trim()||email.split('@')[0];
      ADMINK=role==='admin'?adminPass():'';PW='PNLfuel2026';
      sessionStorage.setItem('pnlrole',role);sessionStorage.setItem('pnlname',name);sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');sessionStorage.setItem('pnltoken',res.d.access_token||'');
      if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlk',ADMINK);localStorage.setItem('pnlname',name);}
