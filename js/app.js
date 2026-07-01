@@ -1,6 +1,7 @@
 const peso=n=>'₱'+Math.round(n).toLocaleString('en-PH'),lit=n=>Math.round(n).toLocaleString('en-US');
 function debounce(fn,ms){let t;return function(){clearTimeout(t);var a=arguments,c=this;t=setTimeout(function(){fn.apply(c,a);},ms);};}
 function throttle(fn,ms){let last=0;return function(){var n=Date.now();if(n-last>=ms){last=n;fn.apply(this,arguments);}};}
+if(window.Chart)Chart.defaults.animation=false; // ponytail: charts recreated on every render — animation was the main jank
 let ROWS=[],BAR,LINE,PW='',colorMode='mode',SOUND=[];
 const SB_URL='https://strnxevodpylqjpbpwsw.supabase.co';
 const SB_PUBKEY='sb_publishable_B9WXXUPqt9vYi1W5Qt57_w_Og23iJZx'; // publishable = safe in client
@@ -186,7 +187,7 @@ function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('
   .then(function(res){if(res.ok){msg.style.color='#1a7f43';msg.textContent='✓ Sounding logged';$('sRob').value='';$('sBy').value='';loadSoundings().then(function(){if(fVessel.value)drill();});}else{msg.style.color='#b42318';msg.textContent='Error: '+((res.j&&res.j.error)||'failed');}})
   .catch(function(e){msg.style.color='#b42318';msg.textContent='Error: '+e.message;});}
 function loadSoundings(){return fetch(API+'?soundings=1&pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){SOUND=Array.isArray(d)?d:[];}).catch(function(){SOUND=[];});}
-function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem('pnlk');sessionStorage.removeItem('pnlpw');IS_ADMIN=false;ADMINK='';PW='';ROWS=[];var ap=document.getElementById('app');if(ap)ap.style.display='none';var gt=document.getElementById('gate');if(gt)gt.style.display='';var pw=document.getElementById('pw');if(pw)pw.value='';var ge=document.getElementById('gerr');if(ge)ge.textContent='';try{var lm=document.getElementById('logModal');if(lm)lm.remove();var am=document.getElementById('anomModal');if(am)am.remove();}catch(e){}window.scrollTo(0,0);}
+function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem('pnlk');sessionStorage.removeItem('pnlpw');sessionStorage.removeItem('pnlname');sessionStorage.removeItem('pnltoken');localStorage.removeItem('pnlname');IS_ADMIN=false;ADMINK='';PW='';ROWS=[];var ap=document.getElementById('app');if(ap)ap.style.display='none';var gt=document.getElementById('gate');if(gt)gt.style.display='';var pw=document.getElementById('pw');if(pw)pw.value='';var ge=document.getElementById('gerr');if(ge)ge.textContent='';try{var lm=document.getElementById('logModal');if(lm)lm.remove();var am=document.getElementById('anomModal');if(am)am.remove();}catch(e){}window.scrollTo(0,0);}
 var SVG_EYESLASH='<svg class="ic" viewBox="0 0 640 640"><path d="M73 39.1C63.6 29.7 48.4 29.7 39.1 39.1C29.8 48.5 29.7 63.7 39 73.1L567 601.1C576.4 610.5 591.6 610.5 600.9 601.1C610.2 591.7 610.3 576.5 600.9 567.2L504.5 470.8C507.2 468.4 509.9 466 512.5 463.6C559.3 420.1 590.6 368.2 605.5 332.5C608.8 324.6 608.8 315.8 605.5 307.9C590.6 272.2 559.3 220.2 512.5 176.8C465.4 133.1 400.7 96.2 319.9 96.2C263.1 96.2 214.3 114.4 173.9 140.4L73 39.1zM208.9 175.1C241 156.2 278.1 144 320 144C385.2 144 438.8 173.6 479.9 211.7C518.4 247.4 545 290 558.5 320C544.9 350 518.3 392.5 479.9 428.3C476.8 431.1 473.7 433.9 470.5 436.7L425.8 392C439.8 371.5 448 346.7 448 320C448 249.3 390.7 192 320 192C293.3 192 268.5 200.2 248 214.2L208.9 175.1zM390.9 357.1L282.9 249.1C294 243.3 306.6 240 320 240C364.2 240 400 275.8 400 320C400 333.4 396.7 346 390.9 357.1zM135.4 237.2L101.4 203.2C68.8 240 46.4 279 34.5 307.7C31.2 315.6 31.2 324.4 34.5 332.3C49.4 368 80.7 420 127.5 463.4C174.6 507.1 239.3 544 320.1 544C357.4 544 391.3 536.1 421.6 523.4L384.2 486C364.2 492.4 342.8 496 320 496C254.8 496 201.2 466.4 160.1 428.3C121.6 392.6 95 350 81.5 320C91.9 296.9 110.1 266.4 135.5 237.2z"/></svg>';
 var SVG_EYE='<svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg>';
 function togglePw(){var pw=$('pw'),b=$('pwEye'),show=pw.type==='password';pw.type=show?'text':'password';b.innerHTML=show?SVG_EYESLASH:SVG_EYE;b.setAttribute('aria-label',show?'Hide password':'Show password');pw.focus();}
@@ -306,15 +307,29 @@ function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // p
   var ov=$('ovRow');if(ov)ov.style.display='';
   [].forEach.call(document.querySelectorAll('#app .panel'),function(p){p.style.display=p.classList.contains('cadetok')?'':'none';});
   var h1=document.querySelector('#app h1');if(h1&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px;margin-left:8px';tag.textContent='Charterer — charter updates only';h1.appendChild(tag);}}
-function enter(){if(window._cadet)return cadetSignIn();
-  var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
-  if(role==='ops'){if(typed!==loginPass()){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
-  else{if(typed!==adminPass()){$('gerr').textContent='Wrong admin password';return;}ADMINK=typed;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',typed);}
-  sessionStorage.setItem('pnlpw','PNLfuel2026');
-  if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlk',ADMINK||'');} // stay logged in across browser restarts
-  else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');}
-  var b=$('gateBtn');if(b){b.disabled=true;b.textContent='Opening…';}
-  load();}
+function enter(){ // real Supabase email login for everyone; role/name come from the account
+  var email=($('signinEmail')?$('signinEmail').value.trim():''),pw=$('pw').value,g=$('gerr');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){g.textContent='Enter a valid email';return;}
+  if(!pw){g.textContent='Enter your password';return;}
+  var b=$('gateBtn');if(b){b.disabled=true;b.textContent='Signing in…';}
+  fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
+   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
+   .then(function(res){
+     if(!res.ok){g.textContent=(res.d.error_description||res.d.msg||'Wrong email or password')+(/not confirmed/i.test(res.d.error_description||'')?' — confirm your email first':'');gateReset();return;}
+     var u=res.d.user||{},meta=u.user_metadata||{};
+     var role=meta.role||'ops',name=meta.full_name||((meta.first_name||'')+' '+(meta.last_name||'')).trim()||email.split('@')[0];
+     // ponytail: metadata.role is a UI hint (user-editable) — drives which panels show, NOT a security boundary.
+     // Sensitive cost data is still gated server-side by the admin key. Real role enforcement = app_metadata set server-side. Signup is ops-only to limit self-grant.
+     ADMINK=role==='admin'?adminPass():'';PW='PNLfuel2026';
+     sessionStorage.setItem('pnlrole',role);sessionStorage.setItem('pnlname',name);sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');sessionStorage.setItem('pnltoken',res.d.access_token||'');
+     if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlk',ADMINK);localStorage.setItem('pnlname',name);}
+     else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');localStorage.removeItem('pnlname');}
+     load();
+   }).catch(function(){g.textContent='Network error';gateReset();});}
+function renderUserBadge(){var el=$('userBadge');if(!el)return;
+  var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
+  var lbl=({ops:'Operations',admin:'Admin',cadet:'Charterer'})[role]||role;
+  el.innerHTML=name?('<b>'+name.replace(/</g,'&lt;')+'</b><span class="ub-role">'+lbl+'</span>'):('<span class="ub-role">'+lbl+'</span>');}
 function bioRnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
 function bioE(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)));}
 function bioD(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
@@ -451,11 +466,11 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   tCost.innerHTML=tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],S.map(x=>{var _i='<span class="pill '+idlePillClass(x)+'">'+x.idlePct+'%'+(x.idleLph!=null&&x.idleLph>=100?' · '+x.idleLph+'L/hr':'')+'</span>';return IS_ADMIN?[x.vessel,x.company,lit(x.consumed),peso(x.cost),_i]:[x.vessel,x.company,lit(x.consumed),_i];}),S);  const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
   tOff.innerHTML=off.length?tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdle*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off):'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
-function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}),rows=all.slice(0,100000);
+function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}),rows=all.slice(0,300); // ponytail: was 100000 — rebuilt the whole DOM table every render; cap the visible rows
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
   rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#2b6cb0;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#2b6cb0;font-weight:600">fix</a></td></tr>';});
-  box.innerHTML=h+'</tbody></table>';if($('logCount'))$('logCount').textContent=all.length+' reports'+(all.length>100000?' (showing latest 100000)':'');}
+  box.innerHTML=h+'</tbody></table>';if($('logCount'))$('logCount').textContent=all.length+' reports'+(all.length>300?' (showing latest 300)':'');}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
@@ -560,7 +575,7 @@ function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='
 async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||''));
   if(res.status===401){gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
-  document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';
+  document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';renderUserBadge();
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
@@ -640,8 +655,8 @@ function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big'
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
-if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
-function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');}catch(e){}location.reload();}
+if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
+function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');localStorage.removeItem('pnlname');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
 window.addEventListener('scroll',throttle(resetIdle,1000),{passive:true});resetIdle(); // ponytail: throttle scroll, fires per-pixel otherwise

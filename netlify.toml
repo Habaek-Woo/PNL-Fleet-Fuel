@@ -1,0 +1,11 @@
+# Static site (no build step) + existing Supabase backend. Publishes the repo root as-is.
+[build]
+  publish = "."
+  command = ""
+
+# Long-cache the immutable libs pulled from CDN are unaffected; our own assets stay revalidated by the service worker.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
