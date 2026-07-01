@@ -20,36 +20,55 @@
 if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 </head>
 <body>
-<div id="gate"><div class="box">
-  <button id="gateThemeBtn" class="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme" style="position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer"><svg class="ic ic-moon" viewBox="0 0 640 640"><path d="M303.3 112.7C196.2 121.2 112 210.8 112 320C112 434.9 205.1 528 320 528C353.3 528 384.7 520.2 412.6 506.3C309.2 482.9 232 390.5 232 280C232 214.2 259.4 154.9 303.3 112.7zM64 320C64 178.6 178.6 64 320 64C339.4 64 358.4 66.2 376.7 70.3C386.6 72.5 394 80.8 395.2 90.8C396.4 100.8 391.2 110.6 382.1 115.2C321.5 145.4 280 207.9 280 280C280 381.6 362.4 464 464 464C469 464 473.9 463.8 478.8 463.4C488.9 462.6 498.4 468.2 502.6 477.5C506.8 486.8 504.6 497.6 497.3 504.6C451.3 548.8 388.8 576 320 576C178.6 576 64 461.4 64 320z"/></svg><svg class="ic ic-sun" viewBox="0 0 640 640"><path d="M320 32C328 32 335.4 36 339.9 42.6L398.7 130L502.1 109.8C509.9 108.3 518 110.7 523.7 116.4C529.4 122.1 531.8 130.2 530.3 138L510 241.3L597.4 300.1C604 304.5 608 312 608 320C608 328 604 335.4 597.4 339.9L510 398.7L530.2 502C531.7 509.8 529.3 517.9 523.6 523.6C517.9 529.3 509.8 531.7 502 530.2L398.7 510L339.9 597.4C335.4 604 328 608 320 608C312 608 304.6 604 300.1 597.4L241.3 510L137.9 530.2C130.1 531.7 122 529.3 116.3 523.6C110.6 517.9 108.2 509.8 109.7 502L130 398.7L42.6 339.9C36 335.4 32 328 32 320C32 312 36 304.6 42.6 300.1L130 241.3L109.8 137.9C108.3 130.1 110.7 122 116.4 116.3C122.1 110.6 130.2 108.2 138 109.7L241.3 129.9L300.1 42.5L301.9 40.2C306.4 35 313 32 320 32zM320 440C253.7 440 200 386.3 200 320C200 253.7 253.7 200 320 200C386.3 200 440 253.7 440 320C440 386.3 386.3 440 320 440z"/></svg></button>
-  <img src="asset/pnl-logo.png" alt="PNL Fleet Fuel" style="height:56px;width:auto;margin-bottom:10px">
-  <p class="hint" style="margin:0 0 16px">Sign in to PNL Fleet Fuel</p>
-  <form onsubmit="enter();return false">
-    <select id="roleSel" class="fin" style="width:100%;margin-bottom:8px;display:none"><option value="ops">Operations</option><option value="admin">Admin</option></select>
-    <label for="pw" class="hint" style="display:block;text-align:left;margin-bottom:4px">Password</label>
-    <div style="position:relative;margin-bottom:8px"><input id="pw" type="password" name="password" autocomplete="current-password" autofocus oninput="var g=document.getElementById('gerr');if(g)g.textContent='';" style="width:100%;margin:0;padding-right:44px"><button type="button" id="pwEye" onclick="togglePw()" aria-label="Show password" style="position:absolute;right:0;top:0;height:100%;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg></button></div>
-    <label style="display:flex;align-items:center;gap:6px;margin:8px 0;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" id="remember" style="width:auto;margin:0"> Stay logged in</label>
-    <button type="submit" id="gateBtn" style="width:100%">Open dashboard</button>
-  </form>
-  <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px">
-    <a href="#" id="adminToggle" onclick="var s=document.getElementById('roleSel');s.style.display='block';s.value='admin';this.style.display='none';document.getElementById('pw').focus();return false;" class="hint" style="cursor:pointer">Admin login →</a>
-    <a href="#" onclick="openCreateAccount();return false;" class="hint" style="cursor:pointer">Create account</a>
+<div id="gate"><div class="auth" id="auth">
+  <button id="gateThemeBtn" class="themeToggle authTheme" onclick="toggleTheme()" aria-label="Toggle theme"><svg class="ic ic-moon" viewBox="0 0 640 640"><path d="M303.3 112.7C196.2 121.2 112 210.8 112 320C112 434.9 205.1 528 320 528C353.3 528 384.7 520.2 412.6 506.3C309.2 482.9 232 390.5 232 280C232 214.2 259.4 154.9 303.3 112.7zM64 320C64 178.6 178.6 64 320 64C339.4 64 358.4 66.2 376.7 70.3C386.6 72.5 394 80.8 395.2 90.8C396.4 100.8 391.2 110.6 382.1 115.2C321.5 145.4 280 207.9 280 280C280 381.6 362.4 464 464 464C469 464 473.9 463.8 478.8 463.4C488.9 462.6 498.4 468.2 502.6 477.5C506.8 486.8 504.6 497.6 497.3 504.6C451.3 548.8 388.8 576 320 576C178.6 576 64 461.4 64 320z"/></svg><svg class="ic ic-sun" viewBox="0 0 640 640"><path d="M320 32C328 32 335.4 36 339.9 42.6L398.7 130L502.1 109.8C509.9 108.3 518 110.7 523.7 116.4C529.4 122.1 531.8 130.2 530.3 138L510 241.3L597.4 300.1C604 304.5 608 312 608 320C608 328 604 335.4 597.4 339.9L510 398.7L530.2 502C531.7 509.8 529.3 517.9 523.6 523.6C517.9 529.3 509.8 531.7 502 530.2L398.7 510L339.9 597.4C335.4 604 328 608 320 608C312 608 304.6 604 300.1 597.4L241.3 510L137.9 530.2C130.1 531.7 122 529.3 116.3 523.6C110.6 517.9 108.2 509.8 109.7 502L130 398.7L42.6 339.9C36 335.4 32 328 32 320C32 312 36 304.6 42.6 300.1L130 241.3L109.8 137.9C108.3 130.1 110.7 122 116.4 116.3C122.1 110.6 130.2 108.2 138 109.7L241.3 129.9L300.1 42.5L301.9 40.2C306.4 35 313 32 320 32zM320 440C253.7 440 200 386.3 200 320C200 253.7 253.7 200 320 200C386.3 200 440 253.7 440 320C440 386.3 386.3 440 320 440z"/></svg></button>
+
+  <div class="auth-form auth-signin">
+    <form onsubmit="enter();return false">
+      <h2 class="auth-h">Sign In</h2>
+      <select id="roleSel" style="display:none"><option value="ops">Operations</option><option value="admin">Admin</option></select>
+      <div id="cadetEmailWrap" style="display:none"><label class="auth-lbl">Email</label><input id="cadetEmail" type="email" name="email" autocomplete="email" inputmode="email"></div>
+      <label for="pw" id="pwLabel" class="auth-lbl">Password</label>
+      <div class="auth-inwrap"><input id="pw" type="password" name="password" autocomplete="current-password" autofocus oninput="var g=document.getElementById('gerr');if(g)g.textContent='';"><button type="button" id="pwEye" class="pweye eyebtn" onclick="togglePw()" aria-label="Show password"></button></div>
+      <label class="auth-remember"><input type="checkbox" id="remember"> Stay logged in</label>
+      <button type="submit" id="gateBtn" class="auth-btn">Open dashboard</button>
+      <div id="gerr" class="auth-err"></div>
+      <div class="auth-links"><a href="#" id="adminToggle" onclick="var s=document.getElementById('roleSel'),a=s.value!=='admin';s.value=a?'admin':'ops';document.getElementById('pwLabel').textContent=a?'Admin password':'Password';this.textContent=a?'← Operations login':'Admin login →';document.getElementById('pw').focus();return false;">Admin login →</a><a href="#" id="cadetToggle" onclick="cadetToggle();return false;">Charterer login →</a><a href="#" onclick="forgotPw();return false;">Forgot password?</a></div>
+    </form>
   </div>
-  <div style="margin-top:6px;display:flex;justify-content:space-between;gap:8px">
-    <a href="#" onclick="toggleReset('recover');return false;" class="hint" style="cursor:pointer">Forgot password?</a>
-    <a href="#" onclick="toggleReset('resend');return false;" class="hint" style="cursor:pointer">Resend confirmation</a>
+
+  <div class="auth-form auth-signup">
+    <form onsubmit="createAccount();return false">
+      <h2 class="auth-h">Create Account</h2>
+      <div class="auth-row"><div><label class="auth-lbl">First name</label><input id="caFirst" type="text" autocomplete="given-name"></div><div><label class="auth-lbl">Last name</label><input id="caLast" type="text" autocomplete="family-name"></div></div>
+      <label class="auth-lbl">Role</label><select id="caRole"><option value="ops">Operations</option><option value="admin">Admin</option><option value="cadet">Cadet / Charterer</option></select>
+      <label class="auth-lbl">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email">
+      <label class="auth-lbl">Password</label><div class="auth-inwrap"><input id="caPass" type="password" autocomplete="new-password" oninput="caStrength()"><button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button></div>
+      <div class="auth-bar"><div id="caBar"></div></div><div id="caBarLab" class="auth-mini"></div>
+      <ul id="caReqs" class="auth-reqs"></ul>
+      <label class="auth-lbl">Confirm password</label><div class="auth-inwrap"><input id="caConf" type="password" autocomplete="new-password" oninput="caMatch()"><button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button></div>
+      <div id="caMatchMsg" class="auth-mini"></div>
+      <div id="caMsg" class="auth-err"></div>
+      <button type="submit" id="caBtn" class="auth-btn">Create account</button>
+      <div class="auth-links"><a href="#" onclick="resendConfirm();return false;">Resend confirmation email</a></div>
+    </form>
   </div>
-  <div id="resetBox" data-mode="recover" style="display:none;margin-top:10px;text-align:left">
-    <div id="resetTitle" style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px">Reset password — enter your email</div>
-    <input id="resetEmail" type="email" inputmode="email" placeholder="you@example.com" style="width:100%;margin:0">
-    <div style="display:flex;gap:6px;margin-top:6px">
-      <button type="button" id="resetBtn" onclick="doReset()" style="flex:1;padding:9px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-weight:600;cursor:pointer">Send</button>
-      <button type="button" onclick="document.getElementById('resetBox').style.display='none'" style="padding:9px 14px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer">Cancel</button>
+
+  <div class="auth-overlay"><div class="auth-overlay-inner">
+    <div class="auth-panel auth-panel-left">
+      <img src="asset/pnl-logo.png" class="auth-logo-lg" alt="PNL">
+      <h2>Welcome back!</h2>
+      <p>Already have an account? Sign in to reach your fleet dashboard.</p>
+      <button type="button" class="auth-ghost" onclick="authMode(false)">Sign In</button>
     </div>
-    <div id="resetMsg" class="hint" style="margin-top:6px;min-height:13px"></div>
-  </div>
-  <button id="bioBtn" onclick="bioAuth()" style="display:none;margin-top:12px;width:100%;min-height:44px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font-weight:600">🔓 Unlock with Face ID</button>
-  <div id="gerr" class="hint" style="color:#b42318;margin-top:8px"></div></div></div>
+    <div class="auth-panel auth-panel-right">
+      <img src="asset/pnl-logo.png" class="auth-logo-lg" alt="PNL">
+      <h2>Hello, PNL!</h2>
+      <p>New here? Create your account to get started.</p>
+      <button type="button" class="auth-ghost" onclick="authMode(true)">Sign Up</button>
+    </div>
+  </div></div>
+</div></div>
 
 <div class="wrap" id="app" style="display:none">
   <h1 style="display:flex;justify-content:space-between;align-items:center;gap:12px">PNL Fleet Fuel Dashboard <span style="display:flex;gap:8px"><button id="themeBtn" class="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme" style="padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer"><svg class="ic ic-moon" viewBox="0 0 640 640"><path d="M303.3 112.7C196.2 121.2 112 210.8 112 320C112 434.9 205.1 528 320 528C353.3 528 384.7 520.2 412.6 506.3C309.2 482.9 232 390.5 232 280C232 214.2 259.4 154.9 303.3 112.7zM64 320C64 178.6 178.6 64 320 64C339.4 64 358.4 66.2 376.7 70.3C386.6 72.5 394 80.8 395.2 90.8C396.4 100.8 391.2 110.6 382.1 115.2C321.5 145.4 280 207.9 280 280C280 381.6 362.4 464 464 464C469 464 473.9 463.8 478.8 463.4C488.9 462.6 498.4 468.2 502.6 477.5C506.8 486.8 504.6 497.6 497.3 504.6C451.3 548.8 388.8 576 320 576C178.6 576 64 461.4 64 320z"/></svg><svg class="ic ic-sun" viewBox="0 0 640 640"><path d="M320 32C328 32 335.4 36 339.9 42.6L398.7 130L502.1 109.8C509.9 108.3 518 110.7 523.7 116.4C529.4 122.1 531.8 130.2 530.3 138L510 241.3L597.4 300.1C604 304.5 608 312 608 320C608 328 604 335.4 597.4 339.9L510 398.7L530.2 502C531.7 509.8 529.3 517.9 523.6 523.6C517.9 529.3 509.8 531.7 502 530.2L398.7 510L339.9 597.4C335.4 604 328 608 320 608C312 608 304.6 604 300.1 597.4L241.3 510L137.9 530.2C130.1 531.7 122 529.3 116.3 523.6C110.6 517.9 108.2 509.8 109.7 502L130 398.7L42.6 339.9C36 335.4 32 328 32 320C32 312 36 304.6 42.6 300.1L130 241.3L109.8 137.9C108.3 130.1 110.7 122 116.4 116.3C122.1 110.6 130.2 108.2 138 109.7L241.3 129.9L300.1 42.5L301.9 40.2C306.4 35 313 32 320 32zM320 440C253.7 440 200 386.3 200 320C200 253.7 253.7 200 320 200C386.3 200 440 253.7 440 320C440 386.3 386.3 440 320 440z"/></svg></button><button onclick="openChangePw()" aria-label="Change password" title="Change password" style="font-size:15px;padding:7px 12px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer">🔑</button><button onclick="logout()" style="font-size:13px;font-weight:600;padding:7px 14px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap">Log out</button></span></h1>
@@ -84,7 +103,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
     </div>
     <div id="priceHist" style="margin-top:12px"></div>
   </div>
-  <div class="panel"><h2>🧾 Charter / hire status <span class="note" style="font-weight:400">— manual override · the source of truth for on/off-hire</span></h2><div class="note">Set the real charter status per vessel with start/end dates. This <b>overrides the location-based guess</b> everywhere on the dashboard. Leave "end" blank for an ongoing period. (Later this auto-fills from fixture notes.)</div>
+  <div class="panel cadetok"><h2>🧾 Charter / hire status <span class="note" style="font-weight:400">— manual override · the source of truth for on/off-hire</span></h2><div class="note">Set the real charter status per vessel with start/end dates. This <b>overrides the location-based guess</b> everywhere on the dashboard. Leave "end" blank for an ongoing period. (Later this auto-fills from fixture notes.)</div>
     <div class="sndform">
       <span><label>Vessel</label><br><select id="cVessel" class="fin"></select></span>
       <span><label>Status</label><br><select id="cStatus" class="fin"><option value="on_hire">On hire</option><option value="off_hire">Off hire</option><option value="idle">Idle (no charter)</option><option value="drydock">Drydock</option></select></span>
@@ -101,22 +120,23 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="panel adminonly" data-tab="admin"><h2>👤 Operations officer — assignment</h2><div class="note">Assign an ops officer per vessel. Their name tags the anomaly feed and rolls up in the scorecard below.</div>
     <div class="sndform"><span><label>Vessel</label><br><select id="oaVessel" class="fin"></select></span><span><label>Officer</label><br><input id="oaName" class="fin" placeholder="Officer name"></span><button class="btn" onclick="assignOfficer()">Assign</button><span id="oaMsg" class="hint"></span></div>
     <div id="oaList" style="margin-top:12px"></div></div>
-  <div class="panel adminonly" data-tab="admin"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
+  <div class="panel" data-tab="kpi"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
   <div class="panel adminonly" data-tab="admin"><h2>✏️ Edit monitor — who corrected what</h2><div class="note">Every report manually corrected, newest first: who edited it and when. Click a row to open that vessel.</div><div id="editMonitor"></div></div>
-  <div class="panel" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
+  <div class="panel cadetok" data-tab="log"><h2>🧾 Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><div id="logTable"></div></div>
   <div class="panel attn" data-tab="vessel"><h2>⚠ Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
     <div><h3>Unexplained loss</h3><ul id="a-loss"></ul></div>
     <div><h3>Low endurance (&lt;7d)</h3><ul id="a-end"></ul></div>
     <div><h3>Idle off-hire burn</h3><ul id="a-off"></ul></div></div></div>
   <div class="cards" id="cards"></div>
+  <div class="panel" data-tab="overview"><h2>✅ Action queue — who to call now</h2><div class="note">One row per vessel that needs attention (last 4 days of flags + low endurance), worst first. Click to drill into that vessel.</div><div id="actionQ"></div></div>
   <div class="panel" data-tab="overview" id="briefPanel"><h2>🗞 Today's brief</h2><div class="note">Plain-English read of what needs your attention right now, built from the AI's report judgments. <span id="briefCover" class="hint"></span></div><div id="aiBrief"></div></div>
   <div class="panel" data-tab="analytics"><h2>🚨 Anomaly watch — catch it now</h2><div class="note">Every report scanned for red flags: high burn while on standby, excess burn at sea (possible dumping en route), fuel gone beyond what was reported, unexplained ROB jumps, and <b>Report ≠ GPS</b> — where the crew’s reported status doesn’t match the GPS track (only for GPS-fitted vessels; auto-covers each one as its tracker comes online). Click a row to drill in.</div><div id="anom"></div></div>
-  <div class="panel" data-tab="analytics"><h2>🔁 Repeat offenders</h2><div class="note">Vessels the anomaly watch flags most often — your watch-list. 2+ flags to appear; <b>Critical</b> = severity-3 flags. Click a row to drill in.</div><div id="repeatOff"></div></div>
-  <div class="panel" data-tab="analytics"><h2>⛽ Fuel per voyage</h2><div class="note">Fuel consumed per vessel per voyage number. Distance auto-pulled from the GPS track (where a tracker exists); <b>L/nm</b> is the efficiency. Click a row to focus that vessel.</div><div id="fuelVoyage"></div></div>
-  <div class="panel" data-tab="analytics"><h2>📡 Reporting compliance</h2><div class="note">Report-day coverage per vessel over the selected window — days actually reported vs days in range. Low % = reporting gaps to chase.</div><div id="compliance"></div></div>
-  <div class="panel" data-tab="analytics"><h2>📈 Vessel anomaly tracker — improving or not</h2><div class="note">Anomaly count in the recent half of the window vs the earlier half. <b style="color:#1a7f43">▼ improving</b> · <b style="color:#b42318">▲ worsening</b>.</div><div id="anomTrend"></div></div>
-  <div class="panel" data-tab="analytics"><h2>🎯 Fleet health</h2><div class="note">Composite 0-100 per vessel from idle burn, anomaly flags, endurance and unexplained loss. Worst first. Click a row to drill in.</div><div id="fleetHealth"></div></div>
+  <div class="panel" data-tab="kpi"><h2>🔁 Repeat offenders</h2><div class="note">Vessels the anomaly watch flags most often — your watch-list. 2+ flags to appear; <b>Critical</b> = severity-3 flags. Click a row to drill in.</div><div id="repeatOff"></div></div>
+  <div class="panel" data-tab="voyage"><h2>⛽ Fuel per voyage</h2><div class="note">Fuel consumed per vessel per voyage number. Distance auto-pulled from the GPS track (where a tracker exists); <b>L/nm</b> is the efficiency. Click a bar or row to focus that vessel.</div><div class="chartbox" style="height:300px"><canvas id="voyBar"></canvas></div><div id="fuelVoyage" style="margin-top:12px"></div></div>
+  <div class="panel cadetok" data-tab="kpi"><h2>📡 Reporting compliance</h2><div class="note">Report-day coverage per vessel over the selected window — days actually reported vs days in range. Low % = reporting gaps to chase.</div><div id="compliance"></div></div>
+  <div class="panel" data-tab="kpi"><h2>📈 Vessel anomaly tracker — improving or not</h2><div class="note">Anomaly count in the recent half of the window vs the earlier half. <b style="color:#1a7f43">▼ improving</b> · <b style="color:#b42318">▲ worsening</b>.</div><div id="anomTrend"></div></div>
+  <div class="panel" data-tab="kpi"><h2>🎯 Fleet health</h2><div class="note">Are we winning this week? Open flags now vs last week, and how many flags get handled.</div><div id="fleetHealth"></div></div>
   <div class="panel"><h2>📡 Live GPS map <span id="gpsMeta" class="note" style="font-weight:400"></span></h2>
   <div class="note" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
     <span>🔍 Find vessel: <select id="gpsFind" onchange="focusVessel(this.value)"><option value="">—</option></select></span>
@@ -135,7 +155,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
     </div>
     <div id="playSummary" class="note" style="margin-top:5px"></div>
   </div></div>
-  <div class="panel"><h2>🚢 Fleet status — where &amp; what</h2><div class="note">Each vessel's latest report: what it's doing, where, on/off-hire, and voyage. Click a row to drill in.</div><div id="tFleet"></div></div>
+  <div class="panel cadetok"><h2>🚢 Fleet status — where &amp; what</h2><div class="note">Each vessel's latest report: what it's doing, where, on/off-hire, and voyage. Click a row to drill in.</div><div id="tFleet"></div></div>
   <div class="panel"><h2>Hire timeline (Gantt)</h2><div class="note">On-hire vs off-hire vs drydock over time. Dates run along the top · hover a bar for its start→end and reports · click to drill into that vessel.<span class="glegend"><span class="gdot" style="background:#1a7f43"></span>on-hire<span class="gdot" style="background:#e8a33b"></span>off-hire<span class="gdot" style="background:#9aa3af"></span>drydock</span></div><div id="gantt"></div></div>
   <div class="panel"><h2>Fuel consumed per vessel (L)</h2><div class="note"><b style="color:#d92d20">Red</b> = idle burn ≥65% or >100 L/hr at anchor · <b style="color:#e8a33b">amber</b> = ≥45% idle · <b style="color:#3b7de8">blue</b> = normal.</div><div class="chartbox"><canvas id="bar"></canvas></div></div>
   <div class="panel"><h2 id="drillTitle">Vessel ROB trend</h2><div class="note" id="drillNote">Select a vessel to see its tank level over time.</div>

@@ -26,3 +26,4 @@ supabase/.temp/
 
 # local editor/preview config
 .claude/
+sync-from-old.mjs

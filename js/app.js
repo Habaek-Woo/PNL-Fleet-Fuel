@@ -54,10 +54,10 @@ function highlightLog(id){if(window.showTab)showTab('log');setTimeout(function()
 function assignOfficer(){var v=$('oaVessel').value,o=$('oaName').value,m=$('oaMsg');if(!v){return;}m.style.color='#6b7686';m.textContent='Saving…';
   fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:'officer',vessel:v,officer:o})}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}m.style.color='#1a7f43';m.textContent='Assigned ✓';$('oaName').value='';load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function renderOfficerList(){var box=$('oaList');if(!box)return;var rows=ALLVESSELS.filter(function(v){return v.ops_officer;});box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th></tr></thead><tbody>'+rows.map(function(v){return '<tr><td>'+v.name+'</td><td>'+v.ops_officer+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No officers assigned yet.</div>';}
-function renderRepeatOffenders(rs){var box=$('repeatOff');if(!box)return;var ev=scanAnomalies(rs),by={}; // ported from boss updatedJun27 wireframe; reuses scanAnomalies
-  ev.forEach(function(e){var d=by[e.v]=by[e.v]||{n:0,hi:0};d.n++;if(e.s>=3)d.hi++;});
-  var rows=Object.keys(by).map(function(v){return {v:v,n:by[v].n,hi:by[v].hi};}).filter(function(x){return x.n>=2;}).sort(function(a,b){return b.n-a.n||b.hi-a.hi;});
-  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Flags</th><th>Critical</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.n>5?'hot':r.n>2?'warn':'ok')+'">'+r.n+'</span></td><td>'+(r.hi||'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No repeat offenders — fleet clean ✓</div>';}
+function renderRepeatOffenders(rs){var box=$('repeatOff');if(!box)return;var ev=scanAnomalies(rs),g={}; // ported from boss updateJul1: group by vessel+flag type, show recurring flag + last seen
+  ev.forEach(function(e){var k=e.v+'||'+e.t;if(!g[k])g[k]={v:e.v,t:e.t,n:0,last:0,s:e.s};g[k].n++;var ts=+new Date(e.ts);if(ts>g[k].last)g[k].last=ts;});
+  var rows=Object.keys(g).map(function(k){return g[k];}).filter(function(x){return x.n>=2;}).sort(function(a,b){return b.n-a.n||b.last-a.last;});
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Recurring flag</th><th>Times</th><th>Last seen</th></tr></thead><tbody>'+rows.map(function(x){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+x.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+x.v+'</td><td>'+flagPill(x)+'</td><td><span class="pill '+(x.n>=4?'hot':'warn')+'">'+x.n+'×</span></td><td>'+new Date(x.last).toLocaleDateString()+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No repeat patterns — issues aren\'t recurring ✓</div>';}
 function gpsDistBetween(v,t0,t1){var tr=GPSTRACK[v];if(!tr||tr.length<2)return null;var pts=tr.filter(function(p){return p.t>=t0&&p.t<=t1;});if(pts.length<2)return null;var m=0;for(var i=1;i<pts.length;i++)m+=hav(pts[i-1].lat,pts[i-1].lng,pts[i].lat,pts[i].lng);return m/1852;}
 function renderFuelVoyage(rs){var box=$('fuelVoyage');if(!box)return; // ported: fuel per vessel per voyage + GPS distance + L/nm
   var g={};rs.forEach(function(r){if(!r.voyage)return;(g[r.vessel+'|'+r.voyage]=g[r.vessel+'|'+r.voyage]||[]).push(r);});
@@ -65,33 +65,42 @@ function renderFuelVoyage(rs){var box=$('fuelVoyage');if(!box)return; // ported:
     var dist=gpsDistBetween(a[0].vessel,+new Date(a[0].report_ts),+new Date(a[a.length-1].report_ts));
     rows.push({v:a[0].vessel,voy:a[0].voyage,cons:Math.round(cons),dist:dist,lpn:(dist&&cons)?+(cons/dist).toFixed(1):null});}
   rows=rows.filter(function(r){return r.cons>0;}).sort(function(a,b){return b.cons-a.cons;});
-  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Voyage</th><th>Fuel (L)</th><th>Distance (nm)</th><th>L/nm</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.voy+'</td><td>'+lit(r.cons)+'</td><td>'+(r.dist?Math.round(r.dist):'—')+'</td><td>'+(r.lpn!=null?r.lpn:'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No voyage data (reports need a voyage number).</div>';}
-function renderCompliance(rs){var box=$('compliance');if(!box)return; // ported: report-day coverage per vessel over the window
-  var g=byVessel(rs),now=Date.now(),rows=[];
-  for(var v in g){var rr=g[v],days={};rr.forEach(function(r){days[String(r.report_ts).slice(0,10)]=1;});
-    var span=Math.max(1,Math.round((new Date(rr[rr.length-1].report_ts)-new Date(rr[0].report_ts))/864e5+1)),got=Object.keys(days).length;
-    rows.push({v:v,pct:Math.min(100,Math.round(100*got/span)),got:got,span:span,age:Math.round((now-new Date(rr[rr.length-1].report_ts))/36e5)});}
-  rows.sort(function(a,b){return a.pct-b.pct;});
-  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Compliance</th><th>Days reported</th><th>Last report</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.pct<60?'hot':r.pct<85?'warn':'ok')+'">'+r.pct+'%</span></td><td>'+r.got+'/'+r.span+'</td><td>'+(r.age<48?r.age+'h ago':Math.round(r.age/24)+'d ago')+'</td></tr>';}).join('')+'</tbody></table>';}
-function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return; // ported: anomaly count recent-half vs earlier-half = improving/worsening
-  var ev=scanAnomalies(rs),ts=ev.map(function(e){return +new Date(e.ts);}).filter(function(x){return !isNaN(x);});
-  if(ts.length<2){box.innerHTML='<div class="hint">Not enough anomalies to trend.</div>';return;}
-  var mid=(Math.min.apply(null,ts)+Math.max.apply(null,ts))/2,by={};
-  ev.forEach(function(e){var t=+new Date(e.ts);if(isNaN(t))return;var d=by[e.v]=by[e.v]||{old:0,rec:0};if(t<mid)d.old++;else d.rec++;});
-  var rows=Object.keys(by).map(function(v){var d=by[v];return {v:v,old:d.old,rec:d.rec,diff:d.rec-d.old};}).sort(function(a,b){return b.diff-a.diff;});
-  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Earlier</th><th>Recent</th><th>Trend</th></tr></thead><tbody>'+rows.map(function(r){var t=r.diff<0?'<span style="color:#1a7f43">▼ improving</span>':r.diff>0?'<span style="color:#b42318">▲ worsening</span>':'<span class="hint">flat</span>';return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.old+'</td><td>'+r.rec+'</td><td>'+t+'</td></tr>';}).join('')+'</tbody></table>';}
-function renderFleetHealth(S,rs){var box=$('fleetHealth');if(!box)return; // ported: composite 0-100 from idle%, flags, endurance, loss
-  var ev=scanAnomalies(rs),an={};ev.forEach(function(e){an[e.v]=(an[e.v]||0)+1;});
-  var rows=S.map(function(x){var s=100;s-=Math.min(40,x.idlePct*0.5);s-=Math.min(30,(an[x.vessel]||0)*6);if(x.endur!=null&&x.endur<7)s-=15;if(x.loss>1000)s-=15;return {v:x.vessel,s:Math.max(0,Math.round(s)),idle:x.idlePct,a:an[x.vessel]||0,endur:x.endur};});
-  rows.sort(function(a,b){return a.s-b.s;});
-  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Health</th><th>Idle %</th><th>Flags</th><th>Endurance</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td><span class="pill '+(r.s<50?'hot':r.s<75?'warn':'ok')+'">'+r.s+'</span></td><td>'+r.idle+'%</td><td>'+r.a+'</td><td>'+(r.endur!=null?Math.round(r.endur)+'d':'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
-function renderOfficer(rs,S){if(!IS_ADMIN)return;var box=$('offScore');if(!box)return;var ev=scanAnomalies(rs),by={};
-  function rec(o){o=o||'Unassigned';return by[o]||(by[o]={v:{},anom:0,idleW:0,cons:0,off:0});}
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Voyage</th><th>Fuel (L)</th><th>Distance (nm)</th><th>L/nm</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.voy+'</td><td>'+lit(r.cons)+'</td><td>'+(r.dist?Math.round(r.dist):'—')+'</td><td>'+(r.lpn!=null?r.lpn:'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No voyage data (reports need a voyage number).</div>';
+  var cv=$('voyBar');if(cv&&window.Chart){var arr=rows.slice(0,24),oneV=(new Set(arr.map(function(x){return x.v;}))).size<=1; // ported: bar chart of top voyages by fuel
+    var labels=arr.map(function(x){return oneV?('Voy '+x.voy):(x.v+' · '+x.voy);}),data=arr.map(function(x){return x.cons;});
+    if(window.VOYBAR)window.VOYBAR.destroy();
+    try{window.VOYBAR=new Chart(cv,{type:'bar',data:{labels:labels,datasets:[{label:'Fuel used (L)',data:data,backgroundColor:'#3b7de8'}]},options:{responsive:true,maintainAspectRatio:false,onClick:function(e,els){if(els.length){var xx=arr[els[0].index];if(xx){fVessel.value=xx.v;render();}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return lit(c.parsed.y)+' L';}}}},scales:{y:{ticks:{callback:function(v){return (v/1000)+'k';}}},x:{ticks:{maxRotation:60,autoSkip:false,font:{size:10}}}}}});}catch(e){}}}
+function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVessel(rs),now=Date.now(),H=36e5,rows=[]; // ported from boss updateJul1: hours-since-last + usual gap + status
+  for(var v in g){var a=g[v];if(!a.length)continue;var last=a[a.length-1];var hrs=(now-+new Date(last.report_ts))/H;
+    var gaps=[];for(var i=1;i<a.length;i++){var d=(new Date(a[i].report_ts)-new Date(a[i-1].report_ts))/H;if(d>0&&d<72)gaps.push(d);}gaps.sort(function(x,y){return x-y;});var med=gaps.length?gaps[Math.floor(gaps.length/2)]:null;
+    rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
+  rows.sort(function(a,b){return b.hrs-a.hrs;});
+  var stat=function(h){return h>24?'<span class="pill hot">silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">late '+Math.round(h)+'h</span>':'<span class="pill ok">on track</span>';};
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
+function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
+  ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
+  var vs=Array.from(new Set(rs.map(function(r){return r.vessel;})));
+  var rows=vs.map(function(v){var b=by[v]||{d7:0,d30:0,prev7:0,days:{}};return {v:v,off:OFFMAP[v]||'—',d7:b.d7,d30:b.d30,trend:b.d7-b.prev7,days:b.days};}).sort(function(a,b){return b.d7-a.d7||b.d30-a.d30;});
+  var strip=function(days){var s='';for(var i=29;i>=0;i--){var c=days[i]||0,col=c===0?'#e6e9ee':c===1?'#f7c948':c<=2?'#e8743b':'#d92d20';s+='<span title="'+c+' flag(s)" style="display:inline-block;width:5px;height:13px;margin-right:1px;border-radius:1px;background:'+col+'"></span>';}return s;};
+  var row=function(x){var ar=x.trend<0?'<span style="color:#1a7f43;font-weight:600">▼ improving</span>':x.trend>0?'<span style="color:#b42318;font-weight:600">▲ worsening</span>':'<span class="hint">— flat</span>';return '<tr style="cursor:pointer" onclick="fVessel.value=\''+x.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+x.v+'</td><td>'+x.off+'</td><td style="white-space:nowrap">'+strip(x.days)+'</td><td style="text-align:center"><b>'+x.d7+'</b></td><td style="text-align:center">'+x.d30+'</td><td>'+ar+'</td></tr>';};
+  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last 30 days (older → newer)</th><th>7d</th><th>30d</th><th>Trend</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';}
+function renderFleetHealth(rs){var box=$('fleetHealth');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5; // ported from boss updateJul1: open flags now vs last week + % handled
+  var corr={};rs.forEach(function(r){if(r.id!=null)corr[String(r.id)]=!!r.corrected_by;});
+  var openNow=0,handled=0,tot=ev.length,wk=0,prev=0;
+  ev.forEach(function(e){var c=corr[String(e.id)];if(c)handled++;else openNow++;var age=(now-+new Date(e.ts))/D;if(age<=7)wk++;else if(age<=14)prev++;});
+  var pct=tot?Math.round(100*handled/tot):0;var dlt=wk-prev,arrow=dlt<0?'<span style="color:#1a7f43">▼ '+(-dlt)+' fewer</span>':dlt>0?'<span style="color:#b42318">▲ '+dlt+' more</span>':'<span class="hint">flat</span>';
+  var card=function(lbl,val,sub){return '<div style="flex:1;min-width:150px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px"><div class="hint" style="font-size:12px">'+lbl+'</div><div style="font-size:26px;font-weight:700;margin-top:2px">'+val+'</div><div style="font-size:12px;margin-top:2px">'+(sub||'')+'</div></div>';};
+  box.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap">'+card('Open flags now',openNow,openNow===0?'<span style="color:#1a7f43">all handled ✓</span>':'<span style="color:#b42318">need action</span>')+card('Flags this week',wk,arrow+' vs last week')+card('% handled',pct+'%',handled+' of '+tot+' flags')+'</div>';}
+function renderOfficer(rs,S){var box=$('offScore');if(!box)return;var ev=scanAnomalies(rs),by={}; // ported from boss updateJul1: open flags + avg response; ungated so KPI tab shows it
+  function rec(o){o=o||'Unassigned';return by[o]||(by[o]={v:{},anom:0,open:0,respSum:0,respN:0,idleW:0,cons:0,off:0});}
+  var rowById={};rs.forEach(function(r){if(r.id!=null)rowById[String(r.id)]=r;});
   S.forEach(function(x){var d=rec(OFFMAP[x.vessel]);d.v[x.vessel]=1;d.idleW+=x.consumed*x.idlePct/100;d.cons+=x.consumed;d.off+=x.offhire;});
-  ev.forEach(function(e){rec(OFFMAP[e.v]).anom++;});
-  var rows=Object.keys(by).map(function(o){var d=by[o];return {o:o,n:Object.keys(d.v).length,a:d.anom,i:d.cons?Math.round(100*d.idleW/d.cons):0,off:d.off};});
-  rows.sort(function(a,b){return b.a-a.a;});
-  box.innerHTML=rows.length?'<table><thead><tr><th>Officer</th><th>Vessels</th><th>Anomalies</th><th>Idle burn</th><th>Off-hire burn</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+r.o+'</td><td>'+r.n+'</td><td><span class="pill '+(r.a>5?'hot':r.a>0?'warn':'ok')+'">'+r.a+'</span></td><td>'+r.i+'%</td><td>'+lit(r.off)+' L</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
+  ev.forEach(function(e){var d=rec(OFFMAP[e.v]);d.anom++;var rr=rowById[String(e.id)];if(rr&&rr.corrected_by&&rr.corrected_at&&rr.created_at){var hrs=(new Date(rr.corrected_at)-new Date(rr.created_at))/36e5;if(hrs>=0&&hrs<1440){d.respSum+=hrs;d.respN++;}}else d.open++;});
+  var rows=Object.keys(by).map(function(o){var d=by[o];return {o:o,n:Object.keys(d.v).length,a:d.anom,open:d.open,resp:d.respN?d.respSum/d.respN:null,i:d.cons?Math.round(100*d.idleW/d.cons):0,off:d.off};});
+  rows.sort(function(a,b){return b.open-a.open||b.a-a.a;});
+  var light=function(n){return n===0?'<span style="color:#1a7f43;font-weight:700">🟢 0</span>':n<=2?'<span style="color:#b54708;font-weight:700">🟡 '+n+'</span>':'<span style="color:#b42318;font-weight:700">🔴 '+n+'</span>';};
+  var fmtH=function(h){return h==null?'—':h<48?Math.round(h)+'h':(h/24).toFixed(1)+'d';};
+  box.innerHTML=rows.length?'<table><thead><tr><th>Officer</th><th>Vessels</th><th>Open flags (need action)</th><th>Avg response</th><th>Total flags</th><th>Idle burn</th><th>Off-hire burn</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+r.o+'</td><td>'+r.n+'</td><td>'+light(r.open)+'</td><td>'+fmtH(r.resp)+'</td><td>'+r.a+'</td><td>'+r.i+'%</td><td>'+lit(r.off)+' L</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
 function renderEditMonitor(){if(!IS_ADMIN)return;var box=$('editMonitor');if(!box)return;
   var rows=ROWS.filter(function(r){return r.corrected_by;}).sort(function(a,b){return new Date(b.corrected_at||0)-new Date(a.corrected_at||0);});
   if(!rows.length){box.innerHTML='<div class="hint">No corrections yet.</div>';return;}
@@ -119,7 +128,7 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
     fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:8px;float:right';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
-  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['analytics','📈','Analytics'],['log','🧾','Log'],['admin','⚙','Admin']];
+  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['voyage','⛽','Voyages'],['kpi','🎯','KPI'],['analytics','📈','Analytics'],['log','🧾','Log'],['admin','⚙','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
   nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti">'+t[1]+'</span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
@@ -144,7 +153,7 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var eb=document.getElementById('errbox');if(eb)app.appendChild(eb);
   if(items[0])app.insertBefore(nav,items[0]);
   showTab('overview');enablePanelDrag();}
-function showTab(name){window._tab=name;
+function showTab(name){if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
   var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';try{window.scrollTo(0,0);}catch(e){}
@@ -183,6 +192,7 @@ var SVG_EYE='<svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 2
 function togglePw(){var pw=$('pw'),b=$('pwEye'),show=pw.type==='password';pw.type=show?'text':'password';b.innerHTML=show?SVG_EYESLASH:SVG_EYE;b.setAttribute('aria-label',show?'Hide password':'Show password');pw.focus();}
 function loginPass(){return localStorage.getItem('pnlpass')||'PNLfuel2026';} // ponytail: client-side gate pw, default PNLfuel2026; NOT secure — real auth pending Supabase functions
 function adminPass(){return localStorage.getItem('pnladminpass')||'PNLadmin2016';} // ponytail: real backend admin key (from fuel-portal source) — unlocks prices server-side too
+function cadetPass(){return localStorage.getItem('pnlcadetpass')||'PNLFLCcadet';} // ponytail: shared charterer password (boss's default); per-user email login is the other path in cadetSignIn
 function togglePwIn(btn){var inp=btn.parentNode.querySelector('input'),show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?SVG_EYESLASH:SVG_EYE;btn.setAttribute('aria-label',show?'Hide password':'Show password');inp.focus();}
 function openChangePw(){
   if(document.getElementById('cpModal'))return;
@@ -226,9 +236,12 @@ function openCreateAccount(){
   var fld='display:block;width:100%;box-sizing:border-box;padding:9px 44px 9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)';
   var lbl='font-size:12px;color:var(--muted);font-weight:600;margin-top:12px;display:block';
   var eye='position:absolute;right:0;bottom:0;height:38px;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center';
+  var pfld='display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)';
   ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:14px;max-width:400px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:17px;font-weight:700">Create account</div><button onclick="document.getElementById(\'caModal\').remove()" style="border:0;background:var(--bg);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
-    '<label style="'+lbl+'">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email" style="display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)">'+
+    '<div style="display:flex;gap:8px"><div style="flex:1"><label style="'+lbl+'">First name</label><input id="caFirst" type="text" autocomplete="given-name" style="'+pfld+'"></div><div style="flex:1"><label style="'+lbl+'">Last name</label><input id="caLast" type="text" autocomplete="family-name" style="'+pfld+'"></div></div>'+
+    '<label style="'+lbl+'">Role</label><select id="caRole" style="'+pfld+'"><option value="ops">Operations</option><option value="admin">Admin</option></select>'+
+    '<label style="'+lbl+'">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email" style="'+pfld+'">'+
     '<label style="'+lbl+'">Password</label><div style="position:relative"><input id="caPass" type="password" autocomplete="new-password" oninput="caStrength()" style="'+fld+'"><button type="button" onclick="togglePwIn(this)" aria-label="Show password" style="'+eye+'">'+SVG_EYE+'</button></div>'+
     '<div style="height:6px;border-radius:4px;background:var(--border);margin-top:8px;overflow:hidden"><div id="caBar" style="height:100%;width:0;background:#b42318;transition:width .2s,background .2s"></div></div><div id="caBarLab" style="font-size:11px;margin-top:3px;min-height:13px"></div>'+
     '<ul id="caReqs" style="margin:6px 0 0;padding:0;font-size:11px;line-height:1.7"></ul>'+
@@ -236,16 +249,19 @@ function openCreateAccount(){
     '<div id="caMatchMsg" style="font-size:11px;margin-top:3px;min-height:13px"></div>'+
     '<div id="caMsg" style="font-size:12px;margin-top:10px;min-height:14px;color:#b42318"></div>'+
     '<button id="caBtn" onclick="createAccount()" style="background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;width:100%;margin-top:6px">Create account</button>'+
-    '<div class="hint" style="margin-top:8px">A confirmation link is emailed — click it to activate.</div></div>';
+    '<div class="hint" style="margin-top:8px">A confirmation link is emailed — click it to activate.</div>'+
+    '<div class="hint" style="margin-top:10px;text-align:center">Already registered? <a href="#" onclick="document.getElementById(\'caModal\').remove();forgotPw();return false;" style="cursor:pointer">Forgot password</a> · <a href="#" onclick="document.getElementById(\'caModal\').remove();resendConfirm();return false;" style="cursor:pointer">Resend confirmation</a></div></div>';
   document.body.appendChild(ov);caStrength();
 }
 function createAccount(){
-  var email=$('caEmail').value.trim(),pw=$('caPass').value,cf=$('caConf').value,m=$('caMsg'),b=$('caBtn');
+  var first=$('caFirst').value.trim(),last=$('caLast').value.trim(),role=$('caRole').value,email=$('caEmail').value.trim(),pw=$('caPass').value,cf=$('caConf').value,m=$('caMsg'),b=$('caBtn');
+  if(!first||!last){m.textContent='Enter your first and last name';return;}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent='Enter a valid email';return;}
   if(pwStrength(pw).score<2){m.textContent='Password too weak — use 8+ chars with upper/lower, a number or symbol';return;}
   if(pw!==cf){m.textContent='Passwords do not match';return;}
   m.style.color='var(--muted)';m.textContent='Creating…';b.disabled=true; // ponytail: server-side bcrypt + rate-limit handled by Supabase Auth; client cooldown only
-  fetch(SB_URL+'/auth/v1/signup',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
+  // ponytail: role goes into user_metadata = USER-EDITABLE, a hint only. Real admin authz must set app_metadata server-side, not this field.
+  fetch(SB_URL+'/auth/v1/signup',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw,data:{first_name:first,last_name:last,full_name:first+' '+last,role:role}})})
    .then(function(r){return r.json().then(function(d){return {ok:r.ok,status:r.status,d:d};});})
    .then(function(res){
      if(!res.ok){m.style.color='#b42318';m.textContent=(res.status===429?'Too many attempts — wait a minute':(res.d.msg||res.d.error_description||res.d.error||'Sign-up failed'));setTimeout(function(){b.disabled=false;},3000);return;}
@@ -253,20 +269,45 @@ function createAccount(){
      window.alert('Account created. Check '+email+' for the confirmation link, then log in.');
    }).catch(function(){m.style.color='#b42318';m.textContent='Network error';b.disabled=false;});
 }
-function toggleReset(mode){var box=$('resetBox');if(!box)return;box.style.display='block';box.setAttribute('data-mode',mode);
-  $('resetTitle').textContent=mode==='recover'?'Reset password — enter your email':'Resend confirmation — enter your email';
-  $('resetMsg').textContent='';$('resetEmail').focus();}
-function doReset(){ // ponytail: forgot-pw + resend share one inline form; Supabase rate-limits server-side
-  var box=$('resetBox'),mode=box.getAttribute('data-mode')||'recover',email=$('resetEmail').value.trim(),m=$('resetMsg'),b=$('resetBtn');
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.style.color='#b42318';m.textContent='Enter a valid email';return;}
-  var path=mode==='recover'?'recover':'resend',body=mode==='recover'?{email:email}:{type:'signup',email:email};
-  m.style.color='var(--muted)';m.textContent='Sending…';b.disabled=true;
-  fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(body)})
-   .then(function(){m.style.color='#1a7f43';m.textContent=mode==='recover'?'Reset link sent — check inbox & spam.':'Confirmation resent — check inbox & spam.';})
-   .catch(function(){m.style.color='#b42318';m.textContent='Network error — try again.';})
-   .then(function(){setTimeout(function(){b.disabled=false;},2000);});}
+function authEmailAction(path,extra,okMsg){ // ponytail: forgot-pw + resend are email-account actions; prompt is fine for rare flows, Supabase rate-limits server-side
+  var email=window.prompt('Enter your account email:');if(!email)return;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){window.alert('Enter a valid email');return;}
+  fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({email:email.trim()},extra))})
+   .then(function(){window.alert(okMsg);}).catch(function(){window.alert('Network error — try again.');});}
+function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).');}
+function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation link resent — check inbox & spam.');}
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
-function enter(){var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
+function cadetToggle(){window._cadet=!window._cadet; // toggle Sign In form between ops/admin gate and Supabase charterer login
+  var w=$('cadetEmailWrap');if(w)w.style.display=window._cadet?'':'none';
+  var at=$('adminToggle');if(at)at.style.display=window._cadet?'none':'';
+  if($('pwLabel'))$('pwLabel').textContent='Password';
+  var b=$('gateBtn');if(b)b.textContent=window._cadet?'Sign in as charterer':'Open dashboard';
+  var ct=$('cadetToggle');if(ct)ct.textContent=window._cadet?'← Ops / Admin login':'Charterer login →';
+  if($('gerr'))$('gerr').textContent='';
+  if(window._cadet&&$('cadetEmail'))$('cadetEmail').focus();else if($('pw'))$('pw').focus();}
+function cadetSignIn(){var email=($('cadetEmail')?$('cadetEmail').value.trim():''),pw=$('pw').value;
+  if(pw===cadetPass()){ // shared default password (boss's PNLFLCcadet) — no email needed
+    sessionStorage.setItem('pnlrole','cadet');sessionStorage.setItem('pnlk','');sessionStorage.setItem('pnlpw','PNLfuel2026');PW='PNLfuel2026';ADMINK='';load();return;}
+  if(!email){$('gerr').textContent='Enter the charterer password, or your email to sign in';return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('gerr').textContent='Enter a valid email';return;}
+  if(!pw){$('gerr').textContent='Enter your password';return;}
+  var b=$('gateBtn');if(b){b.disabled=true;b.textContent='Signing in…';}
+  // ponytail: password grant against Supabase Auth = real per-user login for cadet. Metadata role is a hint only; cadet view is read-only-ish charter updates, no privilege escalation. Data reads still use shared PW (backend authz unchanged).
+  fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
+   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
+   .then(function(res){
+     if(!res.ok){$('gerr').textContent=(res.d.error_description||res.d.msg||'Wrong email or password')+(res.d.error_description&&/not confirmed/i.test(res.d.error_description)?' — confirm your email first':'');gateReset();return;}
+     sessionStorage.setItem('pnlrole','cadet');sessionStorage.setItem('pnlk','');sessionStorage.setItem('pnlpw','PNLfuel2026');sessionStorage.setItem('pnltoken',res.d.access_token||'');
+     PW='PNLfuel2026';ADMINK='';load();
+   }).catch(function(){$('gerr').textContent='Network error';gateReset();});}
+function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // ported from boss updateJul1: charterer sees only charter-update panels
+  var hide=function(el){if(el)el.style.display='none';};hide($('cockpitTabs'));hide($('cards'));
+  var f=document.querySelector('#app .filters');if(f)f.style.display='none';
+  var ov=$('ovRow');if(ov)ov.style.display='';
+  [].forEach.call(document.querySelectorAll('#app .panel'),function(p){p.style.display=p.classList.contains('cadetok')?'':'none';});
+  var h1=document.querySelector('#app h1');if(h1&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px;margin-left:8px';tag.textContent='Charterer — charter updates only';h1.appendChild(tag);}}
+function enter(){if(window._cadet)return cadetSignIn();
+  var role=($('roleSel')?$('roleSel').value:'ops'),typed=document.getElementById('pw').value;PW='PNLfuel2026';
   if(role==='ops'){if(typed!==loginPass()){$('gerr').textContent='Wrong password';return;}ADMINK='';sessionStorage.setItem('pnlrole','ops');sessionStorage.setItem('pnlk','');}
   else{if(typed!==adminPass()){$('gerr').textContent='Wrong admin password';return;}ADMINK=typed;sessionStorage.setItem('pnlrole','admin');sessionStorage.setItem('pnlk',typed);}
   sessionStorage.setItem('pnlpw','PNLfuel2026');
@@ -348,7 +389,9 @@ function renderBrief(S,rs){var box=$('aiBrief');if(!box)return;var now=Date.now(
   box.innerHTML=L.length?('<div style="font-size:14px;margin-bottom:6px;font-weight:600">'+L.length+' item'+(L.length>1?'s':'')+' need attention:</div><ul style="margin:0;padding-left:18px;line-height:1.75;font-size:14px">'+L.join('')+'</ul>'):'<div class="hint">Nothing flagged right now — fleet looks clean ✓</div>';}
 function renderAnom(rs){var box=$('anom');if(!box)return;var ev=scanAnomalies(rs),sc={3:'hot',2:'warn',1:'ok'};ANOMEV=ev;
   if(!ev.length){box.innerHTML='<div class="hint">No anomalies in this view ✓</div>';return;}
-  box.innerHTML='<table><thead><tr><th>When</th><th>Vessel</th><th>Officer</th><th>Flag</th><th>Detail</th><th>L/hr</th><th>Where</th></tr></thead><tbody>'+ev.slice(0,100).map(function(e,ix){return '<tr style="cursor:pointer" onclick="anomDetail('+ix+')"><td>'+new Date(e.ts).toLocaleString()+'</td><td>'+e.v+'</td><td>'+(OFFMAP[e.v]||'—')+'</td><td>'+flagPill(e)+'</td><td>'+e.d+'</td><td>'+(e.lph!=null?'<b>'+lit(e.lph)+'</b>'+(e.hrs?'<span class="hint"> /'+e.hrs+'h</span>':''):'—')+'</td><td>'+(e.loc||'—')+'</td></tr>';}).join('')+'</tbody></table>';}
+  var corr={};rs.forEach(function(r){if(r.id!=null)corr[String(r.id)]={by:r.corrected_by,at:r.corrected_at,note:r.handled_note};}); // ported from boss updateJul1: Status (Handled/Open) column
+  var stat=function(e){var c=corr[String(e.id)];if(c&&c.by){var tip=(c.by||'')+(c.at?' · '+new Date(c.at).toLocaleString():'')+(c.note?' — '+c.note:'');return '<span class="pill ok" style="white-space:nowrap" title="'+String(tip).replace(/"/g,'&quot;')+'">✓ Handled</span>';}return '<span class="pill hot" style="white-space:nowrap">● Open</span>';};
+  box.innerHTML='<table><thead><tr><th>When</th><th>Vessel</th><th>Officer</th><th>Flag</th><th>Detail</th><th>L/hr</th><th>Where</th><th>Status</th></tr></thead><tbody>'+ev.slice(0,100).map(function(e,ix){return '<tr style="cursor:pointer" onclick="anomDetail('+ix+')"><td>'+new Date(e.ts).toLocaleString()+'</td><td>'+e.v+'</td><td>'+(OFFMAP[e.v]||'—')+'</td><td>'+flagPill(e)+'</td><td>'+e.d+'</td><td>'+(e.lph!=null?'<b>'+lit(e.lph)+'</b>'+(e.hrs?'<span class="hint"> /'+e.hrs+'h</span>':''):'—')+'</td><td>'+(e.loc||'—')+'</td><td>'+stat(e)+'</td></tr>';}).join('')+'</tbody></table>';}
 var ANOMACT={'Likely typo':'A dip that recovered next report = almost certainly a keying error, not lost fuel. Open the report, hit Fix, and correct the ROB. No theft investigation needed.','ROB jumped up':'Fuel went UP. If a bunkering/refuel happened here, confirm the delivery receipt matches the litres added. If no bunkering was scheduled, it is a wrong entry — Fix it.','Unexplained loss':'More fuel disappeared than the vessel reported burning. This is the theft/leak signal. Cross-check against GPS (was it moving?), ask the vessel for the bunker log, and confirm no transfer happened. If it stays unexplained and the new level becomes the baseline, treat as pilferage.','High burn at standby':'Heavy fuel drop while at port/anchor — main engine should be off. Either the report mislabels the status (it was actually sailing), or fuel left the tank while idle. Check GPS for movement; if truly idle, call the vessel.','Excess burn at sea':'Burn rate is more than double this vessel’s normal. Possible dumping en route (barrels over the side) or a gauge/entry error. Check the GPS track for unusual stops and compare with the next 2 reports.','Main engine while idle':'The AI read the report and judged the main engine was running while the vessel was anchored or alongside with no maneuvering reason — it should have been on the auxiliary engine to conserve fuel. Confirm with the vessel and instruct aux-only at standby.','Status mismatch (AI)':'The AI’s reading of the full message disagrees with the simple status label — e.g. the report says port but the narrative shows sailing/maneuvering. Open the full report; the AI summary explains what it actually saw.','Possible transfer':'The AI flagged a likely fuel transfer out of the tank (to another vessel or an unlogged movement) rather than consumption. Cross-check the bunker/transfer log and demand a physical sounding.','Impossible burn':'The drop is faster than this vessel could physically burn even with main engine, generators and cargo pump all running at once. So it is NOT real consumption — it is either a keying error in the ROB, or fuel was physically moved out of the tank (transfer to another vessel, unlogged bunker, or theft). Check the original message; if the next report does not return to the trend line, treat it as a tank event and demand a physical sounding.','Report ≠ GPS':'The crew’s reported status does not match the GPS track. If GPS shows the vessel moving while the report says idle/port/anchor, it was actually sailing — correct the status (any idle-burn flag from this report is false) and note the discrepancy to the officer. If GPS shows it stationary while reported sailing, verify the position; persistent mismatches mean the reports can’t be trusted for this vessel.'};
 function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var ser=ROWS.filter(function(r){return r.vessel===e.v;}).sort(function(a,b){return new Date(a.report_ts)-new Date(b.report_ts);});
@@ -382,6 +425,13 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;var doing={sea:'Sailing',a
     '<button onclick="document.getElementById(\'anomModal\').remove();fVessel.value=\''+e.v+'\';render();if(window.showTab)showTab(\'vessel\');" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
   document.body.appendChild(ov);
   try{new Chart(document.getElementById('anomChart').getContext('2d'),{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:'#94a3b8',borderWidth:2,pointBackgroundColor:pcol,pointBorderColor:pcol,pointRadius:prad,pointHoverRadius:8,pointHitRadius:30,tension:.25,fill:false}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},hover:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:function(c){return lit(c.parsed.y)+' L';},afterLabel:function(c){var w=win[c.dataIndex];return w&&w.location?'📍 '+w.location:'';}}}},scales:{y:{ticks:{callback:function(v){return (v/1000)+'k';}}},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6,font:{size:10}}}}}});}catch(err){}}
+function renderActionQueue(rs,S){var box=$('actionQ');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(); // ported from boss updateJul1
+  var recent=ev.filter(function(e){return (now-+new Date(e.ts))<4*864e5;}).sort(function(a,b){return (b.s-a.s)||(new Date(b.ts)-new Date(a.ts));});
+  var seen={},items=[];recent.forEach(function(e){if(seen[e.v])return;seen[e.v]=1;items.push(e);});
+  S.filter(function(x){return x.endur!=null&&x.endur<7;}).sort(function(a,b){return a.endur-b.endur;}).forEach(function(x){if(seen[x.vessel])return;seen[x.vessel]=1;items.push({v:x.vessel,t:'Low endurance',d:'~'+x.endur.toFixed(1)+' days of fuel left — plan bunkering',s:2,ts:new Date().toISOString(),id:null});});
+  if(!items.length){box.innerHTML='<div class="hint">All clear — nothing needs a call right now ✓</div>';return;}
+  var pr={3:['CALL NOW','#b42318','#fee4e2'],2:['Review','#b54708','#fef0c7'],1:['Watch','#475467','#eef1f5']};
+  box.innerHTML='<table><tbody>'+items.map(function(e){var p=pr[e.s]||pr[1];return '<tr style="cursor:pointer" onclick="fVessel.value=\''+e.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td style="width:96px;vertical-align:top;padding-top:10px"><span class="pill" style="background:'+p[2]+';color:'+p[1]+';font-weight:700">'+p[0]+'</span></td><td><b style="font-size:15px">'+e.v+'</b> <span class="hint">· '+(OFFMAP[e.v]||'no officer')+'</span><br><span style="font-size:13px">'+flagPill(e)+' '+e.d+'</span></td></tr>';}).join('')+'</tbody></table>';}
 function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x.consumed,0),totC=S.reduce((s,x)=>s+x.cost,0);
   const idlePct=totL?Math.round(100*S.reduce((s,x)=>s+x.consumed*x.idlePct/100,0)/totL):0,lowEnd=S.filter(x=>x.endur!=null&&x.endur<7);
   const offCost=S.reduce((s,x)=>s+(x.offhire*(x.consumed?x.cost/x.consumed:0)),0);
@@ -390,7 +440,7 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   if(IS_ADMIN){_kc.push(['Fuel cost',peso(totC),'small'],['Off-hire burn',peso(offCost),'hot']);}else{_kc.push(['Off-hire burn',lit(offL)+' L','']);}
   _kc.push(['Low-endurance',lowEnd.length,lowEnd.length?'hot':''],['Flags',flags,flags?'hot':'']);
   cards.innerHTML=_kc.map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
-  renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(S,rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
+  renderActionQueue(rs,S);renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
   $('a-boiler').innerHTML=S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>'<li><b>'+x.vessel+'</b> — '+x.boiler+'% identical</li>').join('')||'<li class="hint">none</li>';
   $('a-loss').innerHTML=S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.loss)+' L</li>').join('')||'<li class="hint">none</li>';
   $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';
@@ -450,6 +500,10 @@ function renderSoundings(v){var box=$('sndhist');if(!box)return;
   sv.forEach(function(s){var varc=s.variance_l==null?0:+s.variance_l,cls=Math.abs(varc)>500?'hot':Math.abs(varc)>200?'warn':'ok';
     h+='<tr><td>'+new Date(s.sounded_at).toLocaleString()+'</td><td>'+lit(s.sounded_rob)+' L</td><td>'+(s.reported_rob==null?'—':lit(s.reported_rob)+' L')+'</td><td><span class="pill '+cls+'">'+(varc>0?'+':'')+lit(varc)+' L</span></td><td>'+(s.sounded_by||'—')+'</td></tr>';});
   box.innerHTML=h+'</tbody></table>';}
+function agoTxt(ts){var ms=Date.now()-new Date(ts);if(ms<0)ms=0;var h=ms/36e5;if(h<1)return Math.max(1,Math.round(ms/6e4))+'m ago';if(h<48)return Math.round(h)+'h ago';return Math.round(h/24)+'d ago';} // ported from boss updateJul1
+function curCharter(v){var t=new Date().toISOString().slice(0,10),best=null;CHARTERS.forEach(function(c){if(c.vessel!==v)return;if(c.start_date>t)return;if(c.end_date&&c.end_date<t)return;if(!best||c.start_date>best.start_date)best=c;});return best;}
+function fleetHire(r){var cc=curCharter(r.vessel);return cc?cc.status:r.hire_status;}
+function fleetCharterer(r){var cc=curCharter(r.vessel);return cc?(cc.charterer||cc.note||null):r.charterer;}
 function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.value;
   var list=(ALLVESSELS&&ALLVESSELS.length)?ALLVESSELS:Object.keys(g).map(function(n){return {name:n};});
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
@@ -459,14 +513,14 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
-    withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
-      hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+new Date(r.report_ts).toLocaleString()+'</div></div>';});
+    withData.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
+      hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});
     if(noData.length)hm+='<div class="fc-meta" style="margin-top:8px;line-height:1.8"><b>No data yet:</b> '+noData.map(function(v){return v.name;}).join(', ')+'</div>';
     $('tFleet').innerHTML=hm;return;}
-  var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
-  withData.forEach(function(r){var hc=(r.hire_status==='off_hire'||r.hire_status==='idle')?'warn':r.hire_status==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
-    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(r.hire_status||'—')+'</span></td><td>'+(r.voyage||'—')+'</td><td>'+new Date(r.report_ts).toLocaleString()+'</td></tr>';});
-  if(noData.length)h+='<tr><td colspan="6" style="text-align:left;color:#98a2b3;font-size:12px;padding:8px 0">'+noData.length+' vessel'+(noData.length>1?'s':'')+' not yet reporting (hidden until first report)</td></tr>';
+  var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Charterer</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
+  withData.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
+    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(hs||'—')+'</span></td><td>'+(fleetCharterer(r)||'—')+'</td><td>'+(r.voyage||'—')+'</td><td title="'+new Date(r.report_ts).toLocaleString()+'">'+agoTxt(r.report_ts)+'</td></tr>';});
+  if(noData.length)h+='<tr><td colspan="7" style="text-align:left;color:#98a2b3;font-size:12px;padding:8px 0">'+noData.length+' vessel'+(noData.length>1?'s':'')+' not yet reporting (hidden until first report)</td></tr>';
   $('tFleet').innerHTML=h+'</tbody></table>';}
 var GSEG=[];
 function renderGantt(){var all=filtered();if(!all.length){$('gantt').innerHTML='';GSEG=[];return;}
@@ -527,7 +581,7 @@ async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURICompone
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(buildCockpit,350);}}catch(e){gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();}catch(e){gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
@@ -598,3 +652,5 @@ async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=do
   var mx=Math.max.apply(null,d.map(function(x){return +new Date(x.created_at||x.report_ts);}));
   if(window._maxSeen&&mx>window._maxSeen){load();}window._maxSeen=Math.max(window._maxSeen||0,mx);}catch(e){}}
 setInterval(poll,60000); // ponytail: poll only full-reloads when data changed; was double-polling (poll 180s + blanket load 60s)
+function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
+try{document.querySelectorAll('.pweye').forEach(function(b){b.innerHTML=SVG_EYE;});if(window.caStrength)caStrength();}catch(e){} // init eye icons + signup strength meter

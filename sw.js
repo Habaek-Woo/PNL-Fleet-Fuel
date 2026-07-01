@@ -1,7 +1,7 @@
 // PNL Fleet Fuel service worker. App shell cached for offline + instant repeat loads.
 // Live data (Supabase) is NEVER cached — always hits network so fuel figures stay current.
-// ponytail: bump CACHE on any shell change to invalidate; cache-first shell, network-only API.
-const CACHE = 'pnl-v1';
+// ponytail: network-first for own shell (no more stale code), cache-first for versioned CDN libs, network-only API.
+const CACHE = 'pnl-v5'; // ponytail: bump only to purge old offline cache — shell no longer needs a bump per edit
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'js/app.js', 'asset/pnl-logo.png',
   'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js',
@@ -26,16 +26,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;                       // POST/PATCH/DELETE: untouched
   const u = new URL(req.url);
   if (u.hostname.endsWith('supabase.co')) return;          // live data: always network
-  e.respondWith(
-    caches.match(req).then(cached => {
-      if (cached) return cached;                           // shell: cache-first
-      return fetch(req).then(res => {
-        if (res.ok && u.origin === location.origin) {      // runtime-cache same-origin only
-          const cp = res.clone();
-          caches.open(CACHE).then(c => c.put(req, cp));
-        }
+  if (u.origin === location.origin) {                      // own shell: network-first so code edits land immediately
+    e.respondWith(
+      fetch(req).then(res => {
+        const cp = res.clone();
+        caches.open(CACHE).then(c => c.put(req, cp));       // refresh offline copy
         return res;
-      }).catch(() => req.mode === 'navigate' ? caches.match('index.html') : undefined);
-    })
-  );
+      }).catch(() => caches.match(req).then(c =>            // offline: fall back to cache
+        c || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
+    );
+    return;
+  }
+  e.respondWith(caches.match(req).then(c => c || fetch(req))); // versioned CDN libs: cache-first (immutable)
 });
