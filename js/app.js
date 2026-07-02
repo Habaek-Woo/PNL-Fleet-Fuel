@@ -248,8 +248,8 @@ function createAccount(){
    .then(function(r){return r.json().then(function(d){return {ok:r.ok,status:r.status,d:d};});})
    .then(function(res){
      if(!res.ok){m.style.color='#b42318';m.textContent=(res.status===429?'Too many attempts — wait a minute':(res.d.msg||res.d.error_description||res.d.error||'Sign-up failed'));setTimeout(function(){b.disabled=false;},3000);return;}
-     document.getElementById('caModal').remove();
-     window.alert('Account created. Check '+email+' for the confirmation link, then log in.');
+     var mo=document.getElementById('caModal');if(mo)mo.remove();else authMode(false); // ponytail: signup lives in the sliding auth panel now; caModal only exists in the legacy popup
+     m.textContent='';window.alert('Account created. Check '+email+' for the confirmation link, then log in.');b.disabled=false;
    }).catch(function(){m.style.color='#b42318';m.textContent='Network error';b.disabled=false;});
 }
 function authEmailAction(path,extra,okMsg){ // ponytail: forgot-pw + resend are email-account actions; prompt is fine for rare flows, Supabase rate-limits server-side
