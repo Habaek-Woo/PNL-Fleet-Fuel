@@ -191,36 +191,9 @@ function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem
 var SVG_EYESLASH='<svg class="ic" viewBox="0 0 640 640"><path d="M73 39.1C63.6 29.7 48.4 29.7 39.1 39.1C29.8 48.5 29.7 63.7 39 73.1L567 601.1C576.4 610.5 591.6 610.5 600.9 601.1C610.2 591.7 610.3 576.5 600.9 567.2L504.5 470.8C507.2 468.4 509.9 466 512.5 463.6C559.3 420.1 590.6 368.2 605.5 332.5C608.8 324.6 608.8 315.8 605.5 307.9C590.6 272.2 559.3 220.2 512.5 176.8C465.4 133.1 400.7 96.2 319.9 96.2C263.1 96.2 214.3 114.4 173.9 140.4L73 39.1zM208.9 175.1C241 156.2 278.1 144 320 144C385.2 144 438.8 173.6 479.9 211.7C518.4 247.4 545 290 558.5 320C544.9 350 518.3 392.5 479.9 428.3C476.8 431.1 473.7 433.9 470.5 436.7L425.8 392C439.8 371.5 448 346.7 448 320C448 249.3 390.7 192 320 192C293.3 192 268.5 200.2 248 214.2L208.9 175.1zM390.9 357.1L282.9 249.1C294 243.3 306.6 240 320 240C364.2 240 400 275.8 400 320C400 333.4 396.7 346 390.9 357.1zM135.4 237.2L101.4 203.2C68.8 240 46.4 279 34.5 307.7C31.2 315.6 31.2 324.4 34.5 332.3C49.4 368 80.7 420 127.5 463.4C174.6 507.1 239.3 544 320.1 544C357.4 544 391.3 536.1 421.6 523.4L384.2 486C364.2 492.4 342.8 496 320 496C254.8 496 201.2 466.4 160.1 428.3C121.6 392.6 95 350 81.5 320C91.9 296.9 110.1 266.4 135.5 237.2z"/></svg>';
 var SVG_EYE='<svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg>';
 function togglePw(){var pw=$('pw'),b=$('pwEye'),show=pw.type==='password';pw.type=show?'text':'password';b.innerHTML=show?SVG_EYESLASH:SVG_EYE;b.setAttribute('aria-label',show?'Hide password':'Show password');pw.focus();}
-function loginPass(){return localStorage.getItem('pnlpass')||'PNLfuel2026';} // ponytail: client-side gate pw, default PNLfuel2026; NOT secure — real auth pending Supabase functions
-function adminPass(){return localStorage.getItem('pnladminpass')||'PNLadmin2016';} // ponytail: real backend admin key (from fuel-portal source) — unlocks prices server-side too
-function cadetPass(){return localStorage.getItem('pnlcadetpass')||'PNLFLCcadet';} // ponytail: shared charterer password (boss's default); per-user email login is the other path in cadetSignIn
+function adminPass(){return localStorage.getItem('pnladminpass')||'PNLadmin2016';} // ponytail: backend admin KEY (not a login password) — sent as k= to unlock cost data server-side. Real fix: edge fn verifies the Supabase JWT app_metadata.role, then this leaves the client entirely.
 function togglePwIn(btn){var inp=btn.parentNode.querySelector('input'),show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?SVG_EYESLASH:SVG_EYE;btn.setAttribute('aria-label',show?'Hide password':'Show password');inp.focus();}
-function openChangePw(){
-  if(document.getElementById('cpModal'))return;
-  var ov=document.createElement('div');ov.id='cpModal';
-  ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
-  ov.onclick=function(e){if(e.target===ov)ov.remove();};
-  var fld='display:block;width:100%;box-sizing:border-box;padding:9px 44px 9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)';
-  var lbl='font-size:12px;color:var(--muted);font-weight:600;margin-top:12px;display:block';
-  var eye='position:absolute;right:0;bottom:0;height:38px;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center';
-  function row(id,label){return '<label style="'+lbl+'">'+label+'</label><div style="position:relative"><input id="'+id+'" type="password" autocomplete="off" style="'+fld+'"><button type="button" onclick="togglePwIn(this)" aria-label="Show password" style="'+eye+'">'+SVG_EYE+'</button></div>';}
-  ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:14px;max-width:400px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:17px;font-weight:700">Change password</div><button onclick="document.getElementById(\'cpModal\').remove()" style="border:0;background:var(--bg);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
-    row('cpCur','Current password')+row('cpNew','New password')+row('cpConf','Confirm new password')+
-    '<div id="cpMsg" style="font-size:12px;margin-top:10px;min-height:14px;color:#b42318"></div>'+
-    '<div style="display:flex;gap:8px;margin-top:6px"><button onclick="cpSave()" style="background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Confirm</button><button onclick="document.getElementById(\'cpModal\').remove()" style="background:var(--bg);color:var(--text);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
-  document.body.appendChild(ov);
-}
-function cpSave(){
-  var cur=$('cpCur').value,nw=$('cpNew').value,cf=$('cpConf').value,m=$('cpMsg');
-  if(cur!==loginPass()){m.textContent='Current password is incorrect';return;}
-  if(nw.length<6){m.textContent='New password must be at least 6 characters';return;}
-  if(nw!==cf){m.textContent='New password and confirmation do not match';return;}
-  if(!window.confirm('Change the login password now? You will use the new password the next time you log in.'))return;
-  localStorage.setItem('pnlpass',nw);
-  document.getElementById('cpModal').remove();
-  window.alert('Password changed ✓');
-}
+// ponytail: removed the local "change password" modal — it mutated the dead shared gate password. Password changes now go through Supabase (forgotPw email reset).
 function pwStrength(pw){var s=0;if(pw.length>=8)s++;if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))s++;if(/\d/.test(pw))s++;if(/[^A-Za-z0-9]/.test(pw))s++;
   return {score:s,label:pw?['Very weak','Weak','Fair','Good','Strong'][s]:'',color:['#b42318','#b42318','#b25e09','#1a7f43','#1a7f43'][s]};}
 function caStrength(){var pw=$('caPass').value,r=pwStrength(pw),bar=$('caBar'),lab=$('caBarLab');
@@ -278,29 +251,7 @@ function authEmailAction(path,extra,okMsg){ // ponytail: forgot-pw + resend are 
 function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).');}
 function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation link resent — check inbox & spam.');}
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
-function cadetToggle(){window._cadet=!window._cadet; // toggle Sign In form between ops/admin gate and Supabase charterer login
-  var w=$('cadetEmailWrap');if(w)w.style.display=window._cadet?'':'none';
-  var at=$('adminToggle');if(at)at.style.display=window._cadet?'none':'';
-  if($('pwLabel'))$('pwLabel').textContent='Password';
-  var b=$('gateBtn');if(b)b.textContent=window._cadet?'Sign in as charterer':'Open dashboard';
-  var ct=$('cadetToggle');if(ct)ct.textContent=window._cadet?'← Ops / Admin login':'Charterer login →';
-  if($('gerr'))$('gerr').textContent='';
-  if(window._cadet&&$('cadetEmail'))$('cadetEmail').focus();else if($('pw'))$('pw').focus();}
-function cadetSignIn(){var email=($('cadetEmail')?$('cadetEmail').value.trim():''),pw=$('pw').value;
-  if(pw===cadetPass()){ // shared default password (boss's PNLFLCcadet) — no email needed
-    sessionStorage.setItem('pnlrole','cadet');sessionStorage.setItem('pnlk','');sessionStorage.setItem('pnlpw','PNLfuel2026');PW='PNLfuel2026';ADMINK='';load();return;}
-  if(!email){$('gerr').textContent='Enter the charterer password, or your email to sign in';return;}
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('gerr').textContent='Enter a valid email';return;}
-  if(!pw){$('gerr').textContent='Enter your password';return;}
-  var b=$('gateBtn');if(b){b.disabled=true;b.textContent='Signing in…';}
-  // ponytail: password grant against Supabase Auth = real per-user login for cadet. Metadata role is a hint only; cadet view is read-only-ish charter updates, no privilege escalation. Data reads still use shared PW (backend authz unchanged).
-  fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
-   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
-   .then(function(res){
-     if(!res.ok){$('gerr').textContent=(res.d.error_description||res.d.msg||'Wrong email or password')+(res.d.error_description&&/not confirmed/i.test(res.d.error_description)?' — confirm your email first':'');gateReset();return;}
-     sessionStorage.setItem('pnlrole','cadet');sessionStorage.setItem('pnlk','');sessionStorage.setItem('pnlpw','PNLfuel2026');sessionStorage.setItem('pnltoken',res.d.access_token||'');
-     PW='PNLfuel2026';ADMINK='';load();
-   }).catch(function(){$('gerr').textContent='Network error';gateReset();});}
+// ponytail: removed cadetToggle/cadetSignIn — charterers now use the same email Sign In (role comes from their account); the shared PNLFLCcadet default password is gone.
 function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // ported from boss updateJul1: charterer sees only charter-update panels
   var hide=function(el){if(el)el.style.display='none';};hide($('cockpitTabs'));hide($('cards'));
   var f=document.querySelector('#app .filters');if(f)f.style.display='none';
@@ -331,17 +282,8 @@ function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
   var lbl=({ops:'Operations',admin:'Admin',cadet:'Charterer'})[role]||role;
   el.innerHTML=name?('<b>'+name.replace(/</g,'&lt;')+'</b><span class="ub-role">'+lbl+'</span>'):('<span class="ub-role">'+lbl+'</span>');}
-function bioRnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
-function bioE(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)));}
-function bioD(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
-async function bioInit(){try{if(!window.PublicKeyCredential)return;var coarse=('ontouchstart' in window)||(window.matchMedia&&matchMedia('(pointer:coarse)').matches);if(!coarse)return;var ok=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();if(!ok)return;var b=document.getElementById('bioBtn');if(!b)return;b.style.display='';b.textContent=localStorage.getItem('bioCred')?'🔓 Unlock with Face ID':'🔒 Enable Face ID';}catch(e){}}
-async function bioAuth(){if(localStorage.getItem('bioCred'))return bioUnlock();
-  var pw=document.getElementById('pw').value;if(!pw){document.getElementById('gerr').textContent='Enter password first, then tap to enable Face ID';return;}
-  try{var c=await navigator.credentials.create({publicKey:{challenge:bioRnd(32),rp:{name:'PNL Fleet'},user:{id:bioRnd(16),name:'pnl',displayName:'PNL Fleet'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
-    localStorage.setItem('bioCred',bioE(c.rawId));localStorage.setItem('bioPw',pw);PW='PNLfuel2026';ADMINK=(pw==='PNLfuel2026')?'':pw;sessionStorage.setItem('pnlrole',(pw==='PNLfuel2026')?'ops':'admin');sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');load();
-  }catch(e){document.getElementById('gerr').textContent='Face ID setup cancelled';}}
-async function bioUnlock(){try{var id=bioD(localStorage.getItem('bioCred'));await navigator.credentials.get({publicKey:{challenge:bioRnd(32),allowCredentials:[{type:'public-key',id:id}],userVerification:'required',timeout:60000}});var pw=localStorage.getItem('bioPw')||'';PW='PNLfuel2026';ADMINK=(pw==='PNLfuel2026')?'':pw;sessionStorage.setItem('pnlrole',(pw==='PNLfuel2026')?'ops':'admin');sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');load();
-  }catch(e){document.getElementById('gerr').textContent='Face ID failed — use password';}}
+// ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
+try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
@@ -656,7 +598,7 @@ function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big'
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
-if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}bioInit();
+if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}
 function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');localStorage.removeItem('pnlname');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
