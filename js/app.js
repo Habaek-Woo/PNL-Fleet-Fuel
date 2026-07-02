@@ -286,7 +286,7 @@ function enter(){ // real Supabase email login for everyone; role/name come from
      if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlname',name);localStorage.setItem('pnlrefresh',res.d.refresh_token||'');}
      else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}
      saveSession(res.d); // after the remember decision so the localStorage copy stays in sync
-     load();
+     showLoader(true);load();
    }).catch(function(){g.textContent='Network error';gateReset();});}
 function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
@@ -297,6 +297,7 @@ function renderUserBadge(){var el=$('userBadge');if(!el)return;
 // ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
+function showLoader(on){var l=$('loader');if(l)l.style.display=on?'flex':'none';}
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
   return ROWS.filter(r=>(!co||r.company===co)&&(!ve||r.vessel===ve)&&(!fu||r.fuel_type===fu)&&(!pd||+new Date(r.report_ts)>=cut));}
@@ -328,7 +329,8 @@ function maxBurnLph(v){var s=VSPEC[v];if(!s)return 0;return (+s.me||0)+(+s.aux_s
 function expStandbyLph(v){var s=VSPEC[v];if(!s||s.aux_port==null)return null;return +s.aux_port||0;}
 function expSailLph(v){var s=VSPEC[v];if(!s)return null;return (+s.me||0)+(+s.aux_sea||0);}
 function refTag(actual,exp){if(exp==null)return '';var over=actual!=null&&exp>0&&actual>exp*1.6;return ' <span class="hint" style="'+(over?'color:#b54708;font-weight:600':'')+'">exp ~'+exp+'</span>';}
-function scanAnomalies(rs){var g=byVessel(rs),ev=[];
+var _scanMemo={rs:null,ev:null}; // ponytail: render() fans out to 6 panels that each rescanned the whole fleet; same filtered() array per render → memo by reference
+function scanAnomalies(rs){if(_scanMemo.rs===rs)return _scanMemo.ev;var g=byVessel(rs),ev=[];
   for(var v in g){var rr=g[v],byf={};rr.forEach(function(r){(byf[r.fuel_type]=byf[r.fuel_type]||[]).push(r);});
     var sail=[];for(var f in byf){var a=byf[f];for(var i=1;i<a.length;i++){var h=(new Date(a[i].report_ts)-new Date(a[i-1].report_ts))/36e5,dr=a[i-1].rob-a[i].rob;if(h>0&&h<48&&a[i].leg_status==='sea'&&dr>0)sail.push(dr/h);}}
     sail.sort(function(x,y){return x-y;});var med=sail.length?sail[Math.floor(sail.length/2)]:0;
@@ -342,7 +344,7 @@ function scanAnomalies(rs){var g=byVessel(rs),ev=[];
       if(!standby&&med>0&&perH>med*2&&dr2>800)ev.push({v:v,ts:c.report_ts,t:'Excess burn at sea',d:Math.round(perH)+' L/hr vs ~'+Math.round(med)+' L/hr normal — possible loss en route',s:3,loc:c.location,id:c.id,rob:c.rob,prob:p.rob,lph:(dr2>0?Math.round(dr2/h2):null),hrs:Math.round(h2*10)/10});
     }}}
   ev=ev.concat(scanGpsMismatch(rs)).concat(scanAiConcerns(rs));
-  return ev.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});}
+  ev.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});_scanMemo.rs=rs;_scanMemo.ev=ev;return ev;}
 function scanAiConcerns(rs){var ev=[],g=byVessel(rs),M={me_idle_waste:['Main engine while idle',3],status_mismatch:['Status mismatch (AI)',2],possible_transfer:['Possible transfer',3]};
   for(var v in g){var a=g[v];for(var i=0;i<a.length;i++){var r=a[i],cc=r.ai_concern;if(!cc||cc==='none'||cc==='data_error'||cc==='high_burn')continue;var m=M[cc];if(!m)continue;ev.push({v:v,ts:r.report_ts,t:m[0],d:(r.ai_summary||cc)+(r.ai_confidence!=null?' (AI '+Math.round(r.ai_confidence*100)+'%)':''),s:m[1],loc:r.location,id:r.id,rob:r.rob,prob:(a[i-1]?a[i-1].rob:null),lph:null,hrs:null,ai:1});}}return ev;}
 function idleColor(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'#d92d20':(x.idlePct>=45?'#e8a33b':'#3b7de8');}
@@ -528,7 +530,7 @@ function loadRules(){if(!$('ruleList'))return;fetch(INTERPRETAPI+'?pw='+encodeUR
 function teachRule(){var el=$('ruleInput');if(!el)return;var t=el.value.trim();if(!t){return;}var m=$('ruleMsg');m.style.color='#6b7686';m.textContent='Saving…';fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addRule:t})}).then(function(r){return r.json();}).then(function(){el.value='';m.style.color='#1a7f43';m.textContent='Added ✓ — every new report now follows this';loadRules();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadRules();});}
 async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)); // JWT decides admin server-side
-  if(res.status===401){gateReset();$('gerr').textContent='Wrong password';return;}
+  if(res.status===401){showLoader(false);gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
   document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';renderUserBadge();
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
@@ -551,7 +553,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURICom
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();}catch(e){gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
@@ -610,7 +612,7 @@ function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big'
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
-if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';load();} // token restored via localStorage pnlrefresh in freshToken()
+if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';showLoader(true);load();} // token restored via localStorage pnlrefresh in freshToken()
 function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
