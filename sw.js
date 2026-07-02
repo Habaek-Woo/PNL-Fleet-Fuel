@@ -1,7 +1,7 @@
 // PNL Fleet Fuel service worker. App shell cached for offline + instant repeat loads.
 // Live data (Supabase) is NEVER cached — always hits network so fuel figures stay current.
 // ponytail: network-first for own shell (no more stale code), cache-first for versioned CDN libs, network-only API.
-const CACHE = 'pnl-v6'; // ponytail: bump only to purge old offline cache — shell no longer needs a bump per edit
+const CACHE = 'pnl-v7'; // ponytail: bump only to purge old offline cache — shell no longer needs a bump per edit
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'js/app.js', 'asset/pnl-logo.png',
   'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js',
