@@ -24,10 +24,17 @@ var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIM
 function setMode(m){colorMode=m;drill();}
 function loadPrices(){if(!IS_ADMIN)return;authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
 function loadCharters(){fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderCharters).catch(function(){});}
-function renderCharters(rows){var box=$('charterHist');if(!box)return;CHARTERS=rows||[];if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
+var _charterFilter=''; // persists across re-renders so an edit doesn't lose the active vessel filter
+function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CHARTERS=rows; // rows only on fresh fetch; filter-change re-render passes nothing
+  if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
   var lbl={on_hire:'On hire',off_hire:'Off hire',idle:'Idle',drydock:'Drydock'};
-  var h='<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Start</th><th>End</th><th>Note</th><th></th></tr></thead><tbody>';
-  CHARTERS.forEach(function(c){h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
+  var vessels=Array.from(new Set(CHARTERS.map(function(c){return c.vessel;}))).sort();
+  if(_charterFilter&&vessels.indexOf(_charterFilter)<0)_charterFilter=''; // vessel gone → reset filter
+  var rowsF=CHARTERS.filter(function(c){return !_charterFilter||c.vessel===_charterFilter;})
+    .slice().sort(function(a,b){return (a.start_date<b.start_date?-1:a.start_date>b.start_date?1:0)||(a.vessel<b.vessel?-1:1);}); // ascending by start date, then vessel
+  var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
+  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Start</th><th>End</th><th>Note</th><th></th></tr></thead><tbody>';
+  rowsF.forEach(function(c){h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>';}
 function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,msg=$('cMsg');
   if(!v||!s){msg.style.color='#b42318';msg.textContent='Vessel and start date are required';return;}
