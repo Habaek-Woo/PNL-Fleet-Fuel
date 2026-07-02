@@ -26,8 +26,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:8px;border:2px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:var(--muted2)}
 .card .lab{font-size:11px;text-transform:uppercase;color:var(--muted2)}.card .val{font-size:21px;font-weight:650;margin-top:4px}.card .val.small{font-size:15px}.card .val.hot{color:var(--danger-fg);background:none;padding:0} /* ponytail: cancel the bare .hot pill bg bleeding onto card values */
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 26px;margin-bottom:22px}
-/* ponytail: skip render of offscreen text/table panels (big log table was the cost); canvas/map panels excluded so charts still measure */
-.panel:not(:has(canvas)):not(:has(#map)){content-visibility:auto;contain-intrinsic-size:auto 320px}
+/* ponytail: dropped content-visibility:auto here — it clamped tall table panels to contain-intrinsic-size and clipped their bottom padding ("no space"). The log table it was optimizing is now paginated (25/page), so the DOM is small and the optimization is redundant. */
 .panel h2{font-size:15px;margin:0 0 7px;letter-spacing:-.01em}.panel .note{font-size:11.5px;line-height:1.5;color:var(--muted2);margin:0 0 18px}
 .attn{border:1px solid var(--attn-bd);background:var(--attn-bg)}.attn h2{color:var(--danger-fg)}
 .attngrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.attngrid h3{font-size:12px;margin:0 0 6px}.attngrid ul{margin:0;padding-left:16px;font-size:12.5px;line-height:1.7}
