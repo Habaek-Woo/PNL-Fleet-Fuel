@@ -8,11 +8,21 @@ const SB_PUBKEY='sb_publishable_B9WXXUPqt9vYi1W5Qt57_w_Og23iJZx'; // publishable
 const API='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-data';
 const PRICEAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-prices';
 const CHARTERAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/charters';
-var CHARTERS=[],EDITCH=null,ALLVESSELS=[],IS_ADMIN=false,ADMINK='',OFFMAP={};
+var CHARTERS=[],EDITCH=null,ALLVESSELS=[],IS_ADMIN=false,OFFMAP={};
+// --- Supabase session: the edge functions verify this JWT; admin comes from app_metadata server-side (no admin key in the client anymore) ---
+function saveSession(d){sessionStorage.setItem('pnltoken',d.access_token||'');sessionStorage.setItem('pnlrefresh',d.refresh_token||'');sessionStorage.setItem('pnlexp',String(Date.now()+((d.expires_in||3600)*1000)));
+  if(localStorage.getItem('pnlrefresh')!=null)localStorage.setItem('pnlrefresh',d.refresh_token||'');} // keep "stay logged in" copy current (refresh tokens rotate)
+async function freshToken(){var t=sessionStorage.getItem('pnltoken'),exp=+(sessionStorage.getItem('pnlexp')||0),rf=sessionStorage.getItem('pnlrefresh')||localStorage.getItem('pnlrefresh');
+  if(t&&Date.now()<exp-60000)return t;
+  if(!rf)return t||'';
+  try{var r=await fetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:rf})});var d=await r.json();
+    if(r.ok&&d.access_token){saveSession(d);return d.access_token;}}catch(e){}
+  return t||'';} // ponytail: concurrent refreshes can race; Supabase's reuse-interval absorbs it — serialize if it ever bites
+async function authFetch(url,opts){opts=opts||{};var t=await freshToken();if(t)opts.headers=Object.assign({},opts.headers,{Authorization:'Bearer '+t});return fetch(url,opts);}
 const GPSAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/swift-processor'; // ponytail: tracksolid-gps deployed under auto-slug 'swift-processor' on new
 var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIMER=null,PLAYMARK=null,TRAVELED=null;
 function setMode(m){colorMode=m;drill();}
-function loadPrices(){if(!IS_ADMIN)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
+function loadPrices(){if(!IS_ADMIN)return;authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
 function loadCharters(){fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderCharters).catch(function(){});}
 function renderCharters(rows){var box=$('charterHist');if(!box)return;CHARTERS=rows||[];if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
   var lbl={on_hire:'On hire',off_hire:'Off hire',idle:'Idle',drydock:'Drydock'};
@@ -49,11 +59,11 @@ function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===S
     if(isNaN(+vv)||+vv<0){m.style.color='#b42318';m.textContent='Enter a valid ROB number';return;}
     var body={set:'correct',id:id,rob:+vv,location:document.getElementById('fxLoc').value,reported_by:document.getElementById('fxBy').value,by:(sessionStorage.getItem('pnlrole')==='admin'?'admin':'ops')};
     m.style.color='#6b7686';m.textContent='Saving…';
-    fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}ov.remove();load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});
+    authFetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}ov.remove();load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});
   };}
 function highlightLog(id){if(window.showTab)showTab('log');setTimeout(function(){var tr=document.querySelector('#logTable tr[data-id="'+id+'"]');if(!tr)return;tr.scrollIntoView({behavior:'smooth',block:'center'});tr.classList.add('loghi');setTimeout(function(){tr.classList.remove('loghi');},3500);},160);}
 function assignOfficer(){var v=$('oaVessel').value,o=$('oaName').value,m=$('oaMsg');if(!v){return;}m.style.color='#6b7686';m.textContent='Saving…';
-  fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:'officer',vessel:v,officer:o})}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}m.style.color='#1a7f43';m.textContent='Assigned ✓';$('oaName').value='';load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
+  authFetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:'officer',vessel:v,officer:o})}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}m.style.color='#1a7f43';m.textContent='Assigned ✓';$('oaName').value='';load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function renderOfficerList(){var box=$('oaList');if(!box)return;var rows=ALLVESSELS.filter(function(v){return v.ops_officer;});box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th></tr></thead><tbody>'+rows.map(function(v){return '<tr><td>'+v.name+'</td><td>'+v.ops_officer+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No officers assigned yet.</div>';}
 function renderRepeatOffenders(rs){var box=$('repeatOff');if(!box)return;var ev=scanAnomalies(rs),g={}; // ported from boss updateJul1: group by vessel+flag type, show recurring flag + last seen
   ev.forEach(function(e){var k=e.v+'||'+e.t;if(!g[k])g[k]={v:e.v,t:e.t,n:0,last:0,s:e.s};g[k].n++;var ts=+new Date(e.ts);if(ts>g[k].last)g[k].last=ts;});
@@ -175,9 +185,9 @@ function renderPrices(rows){var box=$('priceHist');if(!box)return;if(!rows||!row
 function submitPrice(){var ft=$('pFuel').value,price=$('pPrice').value,from=$('pFrom').value,src=$('pSrc').value,msg=$('pMsg');
   if(!price||!from){msg.style.color='#b42318';msg.textContent='Price and effective date are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
-  fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fuel_type:ft,price:+price,effective_from:from,source:src||'manual'})})
+  authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fuel_type:ft,price:+price,effective_from:from,source:src||'manual'})})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Added ✓ recalculating costs…';$('pPrice').value='';$('pSrc').value='';loadPrices();load();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
-function delPrice(id){if(!id)return;fetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK)+'&id='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadPrices();load();});}
+function delPrice(id){if(!id)return;authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&id='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadPrices();load();});}
 function refresh(){const b=$('refreshBtn');if(b){b.textContent='Refreshing…';b.disabled=true;}Promise.resolve(load()).finally(function(){if(b){b.textContent='↻ Refresh';b.disabled=false;}});}
 function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('sRob').value,by=$('sBy').value,fuel=$('sFuel').value,msg=$('sMsg');
   if(!v||!when||!rob){msg.style.color='#b42318';msg.textContent='Vessel, date and ROB are required';return;}
@@ -187,11 +197,10 @@ function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('
   .then(function(res){if(res.ok){msg.style.color='#1a7f43';msg.textContent='✓ Sounding logged';$('sRob').value='';$('sBy').value='';loadSoundings().then(function(){if(fVessel.value)drill();});}else{msg.style.color='#b42318';msg.textContent='Error: '+((res.j&&res.j.error)||'failed');}})
   .catch(function(e){msg.style.color='#b42318';msg.textContent='Error: '+e.message;});}
 function loadSoundings(){return fetch(API+'?soundings=1&pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){SOUND=Array.isArray(d)?d:[];}).catch(function(){SOUND=[];});}
-function logout(){sessionStorage.removeItem('pnlrole');sessionStorage.removeItem('pnlk');sessionStorage.removeItem('pnlpw');sessionStorage.removeItem('pnlname');sessionStorage.removeItem('pnltoken');localStorage.removeItem('pnlname');IS_ADMIN=false;ADMINK='';PW='';ROWS=[];var ap=document.getElementById('app');if(ap)ap.style.display='none';var gt=document.getElementById('gate');if(gt)gt.style.display='';var pw=document.getElementById('pw');if(pw)pw.value='';var ge=document.getElementById('gerr');if(ge)ge.textContent='';try{var lm=document.getElementById('logModal');if(lm)lm.remove();var am=document.getElementById('anomModal');if(am)am.remove();}catch(e){}window.scrollTo(0,0);}
+// ponytail: removed a duplicate logout() that was shadowed by the real one near the bottom of the file
 var SVG_EYESLASH='<svg class="ic" viewBox="0 0 640 640"><path d="M73 39.1C63.6 29.7 48.4 29.7 39.1 39.1C29.8 48.5 29.7 63.7 39 73.1L567 601.1C576.4 610.5 591.6 610.5 600.9 601.1C610.2 591.7 610.3 576.5 600.9 567.2L504.5 470.8C507.2 468.4 509.9 466 512.5 463.6C559.3 420.1 590.6 368.2 605.5 332.5C608.8 324.6 608.8 315.8 605.5 307.9C590.6 272.2 559.3 220.2 512.5 176.8C465.4 133.1 400.7 96.2 319.9 96.2C263.1 96.2 214.3 114.4 173.9 140.4L73 39.1zM208.9 175.1C241 156.2 278.1 144 320 144C385.2 144 438.8 173.6 479.9 211.7C518.4 247.4 545 290 558.5 320C544.9 350 518.3 392.5 479.9 428.3C476.8 431.1 473.7 433.9 470.5 436.7L425.8 392C439.8 371.5 448 346.7 448 320C448 249.3 390.7 192 320 192C293.3 192 268.5 200.2 248 214.2L208.9 175.1zM390.9 357.1L282.9 249.1C294 243.3 306.6 240 320 240C364.2 240 400 275.8 400 320C400 333.4 396.7 346 390.9 357.1zM135.4 237.2L101.4 203.2C68.8 240 46.4 279 34.5 307.7C31.2 315.6 31.2 324.4 34.5 332.3C49.4 368 80.7 420 127.5 463.4C174.6 507.1 239.3 544 320.1 544C357.4 544 391.3 536.1 421.6 523.4L384.2 486C364.2 492.4 342.8 496 320 496C254.8 496 201.2 466.4 160.1 428.3C121.6 392.6 95 350 81.5 320C91.9 296.9 110.1 266.4 135.5 237.2z"/></svg>';
 var SVG_EYE='<svg class="ic" viewBox="0 0 640 640"><path d="M320 144C254.8 144 201.2 173.6 160.1 211.7C121.6 247.5 95 290 81.4 320C95 350 121.6 392.5 160.1 428.3C201.2 466.4 254.8 496 320 496C385.2 496 438.8 466.4 479.9 428.3C518.4 392.5 545 350 558.6 320C545 290 518.4 247.5 479.9 211.7C438.8 173.6 385.2 144 320 144zM127.4 176.6C174.5 132.8 239.2 96 320 96C400.8 96 465.5 132.8 512.6 176.6C559.4 220.1 590.7 272 605.6 307.7C608.9 315.6 608.9 324.4 605.6 332.3C590.7 368 559.4 420 512.6 463.4C465.5 507.1 400.8 544 320 544C239.2 544 174.5 507.2 127.4 463.4C80.6 419.9 49.3 368 34.4 332.3C31.1 324.4 31.1 315.6 34.4 307.7C49.3 272 80.6 220 127.4 176.6zM320 400C364.2 400 400 364.2 400 320C400 290.4 383.9 264.5 360 250.7C358.6 310.4 310.4 358.6 250.7 360C264.5 383.9 290.4 400 320 400z"/></svg>';
 function togglePw(){var pw=$('pw'),b=$('pwEye'),show=pw.type==='password';pw.type=show?'text':'password';b.innerHTML=show?SVG_EYESLASH:SVG_EYE;b.setAttribute('aria-label',show?'Hide password':'Show password');pw.focus();}
-function adminPass(){return localStorage.getItem('pnladminpass')||'PNLadmin2016';} // ponytail: backend admin KEY (not a login password) — sent as k= to unlock cost data server-side. Real fix: edge fn verifies the Supabase JWT app_metadata.role, then this leaves the client entirely.
 function togglePwIn(btn){var inp=btn.parentNode.querySelector('input'),show=inp.type==='password';inp.type=show?'text':'password';btn.innerHTML=show?SVG_EYESLASH:SVG_EYE;btn.setAttribute('aria-label',show?'Hide password':'Show password');inp.focus();}
 // ponytail: removed the local "change password" modal — it mutated the dead shared gate password. Password changes now go through Supabase (forgotPw email reset).
 function pwStrength(pw){var s=0;if(pw.length>=8)s++;if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))s++;if(/\d/.test(pw))s++;if(/[^A-Za-z0-9]/.test(pw))s++;
@@ -272,16 +281,19 @@ function enter(){ // real Supabase email login for everyone; role/name come from
      // so it's trusted only for the non-privileged ops/charterer views — a self-claimed "admin" there is ignored (downgraded to ops).
      var srole=meta.role||'ops',role=app.role==='admin'?'admin':(srole==='admin'?'ops':srole);
      var name=meta.full_name||((meta.first_name||'')+' '+(meta.last_name||'')).trim()||email.split('@')[0];
-     ADMINK=role==='admin'?adminPass():'';PW='PNLfuel2026';
-     sessionStorage.setItem('pnlrole',role);sessionStorage.setItem('pnlname',name);sessionStorage.setItem('pnlk',ADMINK);sessionStorage.setItem('pnlpw','PNLfuel2026');sessionStorage.setItem('pnltoken',res.d.access_token||'');
-     if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlk',ADMINK);localStorage.setItem('pnlname',name);}
-     else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');localStorage.removeItem('pnlname');}
+     PW='PNLfuel2026';
+     sessionStorage.setItem('pnlrole',role);sessionStorage.setItem('pnlname',name);sessionStorage.setItem('pnlpw','PNLfuel2026');
+     if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlname',name);localStorage.setItem('pnlrefresh',res.d.refresh_token||'');}
+     else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}
+     saveSession(res.d); // after the remember decision so the localStorage copy stays in sync
      load();
    }).catch(function(){g.textContent='Network error';gateReset();});}
 function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
   var lbl=({ops:'Operations',admin:'Admin',cadet:'Charterer'})[role]||role;
-  el.innerHTML=name?('<b>'+name.replace(/</g,'&lt;')+'</b><span class="ub-role">'+lbl+'</span>'):('<span class="ub-role">'+lbl+'</span>');}
+  var initials=(name.match(/\b[A-Za-z]/g)||['P']).slice(0,2).join('').toUpperCase(); // avatar = initials circle, codepen-profile-card style
+  var esc=name.replace(/</g,'&lt;');
+  el.innerHTML='<span class="ub-av">'+initials+'</span>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
 // ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
@@ -515,7 +527,7 @@ const INTERPRETAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/interp
 function loadRules(){if(!$('ruleList'))return;fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&rules=1').then(function(r){return r.json();}).then(function(rs){if(!Array.isArray(rs))return;$('ruleList').innerHTML='<div class="hint" style="margin:6px 0 4px">Current rulebook ('+rs.length+') — read on every interpretation:</div>'+rs.map(function(x){return '<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #f0f1f4">• '+x.rule+' <a href="#" onclick="delRule(\''+x.id+'\');return false;" style="color:#b42318;font-weight:600;margin-left:4px">remove</a></div>';}).join('');}).catch(function(){});}
 function teachRule(){var el=$('ruleInput');if(!el)return;var t=el.value.trim();if(!t){return;}var m=$('ruleMsg');m.style.color='#6b7686';m.textContent='Saving…';fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addRule:t})}).then(function(r){return r.json();}).then(function(){el.value='';m.style.color='#1a7f43';m.textContent='Added ✓ — every new report now follows this';loadRules();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadRules();});}
-async function load(){try{const res=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||''));
+async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)); // JWT decides admin server-side
   if(res.status===401){gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
   document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';renderUserBadge();
@@ -598,14 +610,14 @@ function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big'
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
-if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlk',localStorage.getItem('pnlk')||'');sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';ADMINK=sessionStorage.getItem('pnlk')||'';load();}
-function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlk');localStorage.removeItem('pnlname');}catch(e){}location.reload();}
+if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';load();} // token restored via localStorage pnlrefresh in freshToken()
+function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
 window.addEventListener('scroll',throttle(resetIdle,1000),{passive:true});resetIdle(); // ponytail: throttle scroll, fires per-pixel otherwise
 var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
 async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=document.getElementById('app');if(!ap||ap.style.display==='none')return;
-  var d=await fetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&k='+encodeURIComponent(ADMINK||'')).then(function(r){return r.json();});
+  var d=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();});
   if(!Array.isArray(d)||!d.length)return;
   var mx=Math.max.apply(null,d.map(function(x){return +new Date(x.created_at||x.report_ts);}));
   if(window._maxSeen&&mx>window._maxSeen){load();}window._maxSeen=Math.max(window._maxSeen||0,mx);}catch(e){}}

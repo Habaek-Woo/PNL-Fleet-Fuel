@@ -7,9 +7,10 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ari
 .wrap{max-width:1080px;margin:0 auto;padding:20px}
 h1{font-size:20px;margin:0 0 2px}.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.dot.on{background:#1a7f43}.dot.off{background:#b6bdc8}
-.userbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:4px 10px;white-space:nowrap;max-width:38vw;overflow:hidden}
+.userbadge{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:3px 10px 3px 3px;white-space:nowrap;max-width:38vw;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .userbadge b{font-weight:650;text-overflow:ellipsis;overflow:hidden}.userbadge .ub-role{color:var(--accent-fg);background:var(--accent);border-radius:12px;padding:1px 8px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
-@media(max-width:680px){.userbadge b{display:none}.userbadge{padding:4px 8px}}
+.ub-av{width:26px;height:26px;border-radius:50%;flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 55%,#3882F6 100%);color:#FFFFF5;font-size:10.5px;font-weight:700;letter-spacing:.04em}
+@media(max-width:680px){.userbadge b{display:none}.userbadge{padding:3px 8px 3px 3px}}
 .filters{display:flex;flex-wrap:wrap;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;align-items:center}
 .filters label{font-size:11px;color:var(--muted2);text-transform:uppercase;margin-right:4px}
 .filters select{font-size:13px;padding:6px 8px;border:1px solid var(--border2);border-radius:7px;background:var(--surface);color:var(--text)}
@@ -80,12 +81,17 @@ tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
   .glabel{width:60px;flex:0 0 60px;font-size:10px}
   .seg{margin-bottom:4px}
   #playSlider{min-width:120px!important}
-  #cockpitTabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));gap:2px;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -2px 14px rgba(0,0,0,.09);z-index:200;flex-wrap:nowrap;overflow:visible;justify-content:space-around}
-  .ctab{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border:0;background:none!important;color:var(--muted);min-height:0;font-weight:600}
+  /* animated dock: frosted bar, active icon springs up with a dot indicator */
+  #cockpitTabs{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;margin:0;padding:8px 6px;gap:2px;background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:22px;box-shadow:0 8px 28px rgba(15,23,42,.22);z-index:200;flex-wrap:nowrap;overflow:visible;justify-content:space-around}
+  .ctab{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border:0;background:none!important;color:var(--muted);min-height:0;font-weight:600;position:relative}
   .ctab.on{color:var(--text);border:0}
-  .ctab .ti{margin:0;font-size:21px;line-height:1.1}
-  .ctab .tl{font-size:10px;line-height:1}
-  .wrap{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+  .ctab .ti{margin:0;font-size:21px;line-height:1.1;transition:transform .35s cubic-bezier(.34,1.56,.64,1)} /* springy overshoot */
+  .ctab.on .ti{transform:translateY(-5px) scale(1.28)}
+  .ctab:active .ti{transform:translateY(-2px) scale(.92)}
+  .ctab.on::after{content:'';position:absolute;bottom:1px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+  .ctab .tl{font-size:10px;line-height:1;transition:opacity .25s}
+  .ctab.on .tl{opacity:0} /* icon pops, label yields — dock look */
+  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))} /* clear the floating dock */
   .btn,.seg,.ctab{min-height:42px}
   input,select,textarea,.fin,.filters select{font-size:16px!important;min-height:42px}
   body{font-size:14px}
