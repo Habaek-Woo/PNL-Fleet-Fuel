@@ -100,6 +100,14 @@ tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
   .gchip{font-size:12px;padding:5px 11px}
   h2{font-size:15px}
 }
+/* pill pagination */
+.pgbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:12px}
+.pgpill{min-width:32px;height:32px;padding:0 11px;border:1px solid var(--border2);border-radius:999px;background:var(--surface);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.pgpill:hover:not(:disabled){background:var(--hover);border-color:var(--accent)}
+.pgpill.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.pgpill:disabled{opacity:.4;cursor:default}
+.pgdots{color:var(--muted2);padding:0 2px}
+.pghint{color:var(--muted2);font-size:11px;margin-left:6px}
 /* loading screen — dark like the codepen reference regardless of theme */
 #loader{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:#171a1f}
 #loader .ship{animation:shipbob 2.4s ease-in-out infinite;transform-origin:110px 84px}

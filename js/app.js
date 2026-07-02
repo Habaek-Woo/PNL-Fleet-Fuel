@@ -32,10 +32,11 @@ function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CH
   if(_charterFilter&&vessels.indexOf(_charterFilter)<0)_charterFilter=''; // vessel gone → reset filter
   var rowsF=CHARTERS.filter(function(c){return !_charterFilter||c.vessel===_charterFilter;})
     .slice().sort(function(a,b){return (a.start_date<b.start_date?-1:a.start_date>b.start_date?1:0)||(a.vessel<b.vessel?-1:1);}); // ascending by start date, then vessel
-  var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
+  var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
+  var pg=pageWrap('charter',rowsF,15);
   var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Start</th><th>End</th><th>Note</th><th></th></tr></thead><tbody>';
-  rowsF.forEach(function(c){h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
-  box.innerHTML=h+'</tbody></table>';}
+  pg.rows.forEach(function(c){h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
+  box.innerHTML=h+'</tbody></table>'+pg.nav;}
 function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,msg=$('cMsg');
   if(!v||!s){msg.style.color='#b42318';msg.textContent='Vessel and start date are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
@@ -94,7 +95,8 @@ function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVes
     rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
   rows.sort(function(a,b){return b.hrs-a.hrs;});
   var stat=function(h){return h>24?'<span class="pill hot">silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">late '+Math.round(h)+'h</span>':'<span class="pill ok">on track</span>';};
-  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No data.</div>';}
+  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,15);
+  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
 function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
   ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
   var vs=Array.from(new Set(rs.map(function(r){return r.vessel;})));
@@ -274,7 +276,7 @@ function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // p
   var f=document.querySelector('#app .filters');if(f)f.style.display='none';
   var ov=$('ovRow');if(ov)ov.style.display='';
   [].forEach.call(document.querySelectorAll('#app .panel'),function(p){p.style.display=p.classList.contains('cadetok')?'':'none';});
-  var h1=document.querySelector('#app h1');if(h1&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px;margin-left:8px';tag.textContent='Charterer — charter updates only';h1.appendChild(tag);}}
+  var h1=document.querySelector('#app h1');if(h1&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px;margin-left:8px';tag.textContent='Cadet — charter updates only';h1.appendChild(tag);}}
 function enter(){ // real Supabase email login for everyone; role/name come from the account
   var email=($('signinEmail')?$('signinEmail').value.trim():''),pw=$('pw').value,g=$('gerr');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){g.textContent='Enter a valid email';return;}
@@ -298,7 +300,7 @@ function enter(){ // real Supabase email login for everyone; role/name come from
    }).catch(function(){g.textContent='Network error';gateReset();});}
 function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
-  var lbl=({ops:'Operations',admin:'Admin',cadet:'Charterer'})[role]||role;
+  var lbl=({ops:'Operations',admin:'Admin',cadet:'Cadet'})[role]||role;
   var initials=(name.match(/\b[A-Za-z]/g)||['P']).slice(0,2).join('').toUpperCase(); // avatar = initials circle, codepen-profile-card style
   var esc=name.replace(/</g,'&lt;');
   el.innerHTML='<span class="ub-av">'+initials+'</span>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
@@ -306,6 +308,15 @@ function renderUserBadge(){var el=$('userBadge');if(!el)return;
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
 function showLoader(on){var l=$('loader');if(l)l.style.display=on?'flex':'none';}
+// pill pagination — one helper for every long table. _pg holds the current page per table key.
+var _pg={};
+function pageWrap(key,arr,per){per=per||20;var pages=Math.max(1,Math.ceil(arr.length/per));var n=Math.min(_pg[key]||1,pages);_pg[key]=n;return {rows:arr.slice((n-1)*per,n*per),nav:pgNav(key,n,pages,arr.length)};}
+function pgNav(key,n,pages,total){if(pages<=1)return '';var nums=[],add=function(p){if(p>=1&&p<=pages&&nums.indexOf(p)<0)nums.push(p);};
+  add(1);add(2);add(n-1);add(n);add(n+1);add(pages-1);add(pages);nums.sort(function(a,b){return a-b;});
+  var s='<div class="pgbar"><button class="pgpill" '+(n<=1?'disabled':'onclick="goPage(\''+key+'\','+(n-1)+')"')+'>‹</button>',last=0;
+  nums.forEach(function(p){if(last&&p-last>1)s+='<span class="pgdots">…</span>';s+='<button class="pgpill'+(p===n?' on':'')+'" onclick="goPage(\''+key+'\','+p+')">'+p+'</button>';last=p;});
+  return s+'<button class="pgpill" '+(n>=pages?'disabled':'onclick="goPage(\''+key+'\','+(n+1)+')"')+'>›</button><span class="pghint">'+total+' total</span></div>';}
+function goPage(key,n){_pg[key]=n;var f={charter:renderCharters,log:renderLog,compliance:function(){renderCompliance(filtered());},fleet:renderFleet};if(f[key])f[key]();}
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
   return ROWS.filter(r=>(!co||r.company===co)&&(!ve||r.vessel===ve)&&(!fu||r.fuel_type===fu)&&(!pd||+new Date(r.report_ts)>=cut));}
@@ -438,11 +449,12 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   tCost.innerHTML=tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],S.map(x=>{var _i='<span class="pill '+idlePillClass(x)+'">'+x.idlePct+'%'+(x.idleLph!=null&&x.idleLph>=100?' · '+x.idleLph+'L/hr':'')+'</span>';return IS_ADMIN?[x.vessel,x.company,lit(x.consumed),peso(x.cost),_i]:[x.vessel,x.company,lit(x.consumed),_i];}),S);  const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
   tOff.innerHTML=off.length?tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdle*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off):'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
-function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}),rows=all.slice(0,300); // ponytail: was 100000 — rebuilt the whole DOM table every render; cap the visible rows
+function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}); // ponytail: paginated now (25/page), so no DOM-cost cap needed — only a page renders at a time
+  var pg=pageWrap('log',all,25);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
-  rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#2b6cb0;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#2b6cb0;font-weight:600">fix</a></td></tr>';});
-  box.innerHTML=h+'</tbody></table>';if($('logCount'))$('logCount').textContent=all.length+' reports'+(all.length>300?' (showing latest 300)':'');}
+  pg.rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#2b6cb0;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#2b6cb0;font-weight:600">fix</a></td></tr>';});
+  box.innerHTML=h+'</tbody></table>'+pg.nav;if($('logCount'))$('logCount').textContent=all.length+' reports';}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
@@ -499,16 +511,18 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
+  var pg=pageWrap('fleet',withData,12);
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
-    withData.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
+    pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
       hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});
+    hm+=pg.nav;
     if(noData.length)hm+='<div class="fc-meta" style="margin-top:8px;line-height:1.8"><b>No data yet:</b> '+noData.map(function(v){return v.name;}).join(', ')+'</div>';
     $('tFleet').innerHTML=hm;return;}
   var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Charterer</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
-  withData.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
+  pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
     h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(hs||'—')+'</span></td><td>'+(fleetCharterer(r)||'—')+'</td><td>'+(r.voyage||'—')+'</td><td title="'+new Date(r.report_ts).toLocaleString()+'">'+agoTxt(r.report_ts)+'</td></tr>';});
   if(noData.length)h+='<tr><td colspan="7" style="text-align:left;color:#98a2b3;font-size:12px;padding:8px 0">'+noData.length+' vessel'+(noData.length>1?'s':'')+' not yet reporting (hidden until first report)</td></tr>';
-  $('tFleet').innerHTML=h+'</tbody></table>';}
+  $('tFleet').innerHTML=h+'</tbody></table>'+pg.nav;}
 var GSEG=[];
 function renderGantt(){var all=filtered();if(!all.length){$('gantt').innerHTML='';GSEG=[];return;}
   var g=byVessel(all),t0=Math.min.apply(null,all.map(function(r){return +new Date(r.report_ts);})),t1=Math.max.apply(null,all.map(function(r){return +new Date(r.report_ts);})),span=(t1-t0)||1;
@@ -625,7 +639,7 @@ function playToggle(){if(PLAYTIMER){playStop();return;}if(!TRACK.length)return;i
 function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b=$('playBtn');if(b)b.textContent='▶ Play';}
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
-document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0)_drender();});
+document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0){_pg={};_drender();}}); // reset table pages on filter change
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
 if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';showLoader(true);load();} // token restored via localStorage pnlrefresh in freshToken()
 function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}catch(e){}location.reload();}
