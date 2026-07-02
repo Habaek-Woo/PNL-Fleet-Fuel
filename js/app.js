@@ -262,6 +262,7 @@ function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation 
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
 // ponytail: removed cadetToggle/cadetSignIn — charterers now use the same email Sign In (role comes from their account); the shared PNLFLCcadet default password is gone.
 function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // ported from boss updateJul1: charterer sees only charter-update panels
+  document.body.classList.add('cadet'); // ponytail: drops the dock-reserved bottom gap (cadet has no dock)
   var hide=function(el){if(el)el.style.display='none';};hide($('cockpitTabs'));hide($('cards'));
   var f=document.querySelector('#app .filters');if(f)f.style.display='none';
   var ov=$('ovRow');if(ov)ov.style.display='';

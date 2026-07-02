@@ -81,8 +81,8 @@ tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
   .glabel{width:60px;flex:0 0 60px;font-size:10px}
   .seg{margin-bottom:4px}
   #playSlider{min-width:120px!important}
-  /* animated dock: frosted bar, active icon springs up with a dot indicator */
-  #cockpitTabs{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;margin:0;padding:8px 6px;gap:2px;background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:22px;box-shadow:0 8px 28px rgba(15,23,42,.22);z-index:200;flex-wrap:nowrap;overflow:visible;justify-content:space-around}
+  /* animated dock: glassmorphism bar — translucent, blurred, light top edge; active icon springs up with a dot indicator */
+  #cockpitTabs{position:fixed;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom,0px));top:auto;margin:0;padding:7px 6px;gap:2px;background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);border-radius:26px;box-shadow:0 12px 36px rgba(15,23,42,.28),inset 0 1px 0 rgba(255,255,255,.22);z-index:200;flex-wrap:nowrap;overflow:visible;justify-content:space-around}
   .ctab{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border:0;background:none!important;color:var(--muted);min-height:0;font-weight:600;position:relative}
   .ctab.on{color:var(--text);border:0}
   .ctab .ti{margin:0;font-size:21px;line-height:1.1;transition:transform .35s cubic-bezier(.34,1.56,.64,1)} /* springy overshoot */
@@ -92,6 +92,7 @@ tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
   .ctab .tl{font-size:10px;line-height:1;transition:opacity .25s}
   .ctab.on .tl{opacity:0} /* icon pops, label yields — dock look */
   .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))} /* clear the floating dock */
+  body.cadet .wrap{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))} /* cadet has no dock — drop the reserved gap */
   .btn,.seg,.ctab{min-height:42px}
   input,select,textarea,.fin,.filters select{font-size:16px!important;min-height:42px}
   body{font-size:14px}
