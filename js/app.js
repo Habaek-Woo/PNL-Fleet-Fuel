@@ -34,13 +34,13 @@ function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CH
     .slice().sort(function(a,b){return (a.start_date<b.start_date?-1:a.start_date>b.start_date?1:0)||(a.vessel<b.vessel?-1:1);}); // ascending by start date, then vessel
   var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
   var pg=pageWrap('charter',rowsF,15);
-  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Start</th><th>End</th><th>Note</th><th></th></tr></thead><tbody>';
-  pg.rows.forEach(function(c){h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
+  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Start</th><th>End</th><th>Note</th><th>Last edit</th><th></th></tr></thead><tbody>';
+  pg.rows.forEach(function(c){var when=c.updated_at||c.created_at,av=c.updated_avatar?'<img class="edit-av" src="'+c.updated_avatar+'" alt="">':(c.updated_by?'<span class="edit-av edit-av-i">'+initialsOf(c.updated_by)+'</span>':''),edit=when?'<div class="editcell">'+av+'<span class="hint">'+(c.updated_by||'—')+'<br>'+new Date(when).toLocaleString()+'</span></div>':'<span class="hint">—</span>';h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||c.charterer||'—')+'</td><td>'+edit+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;}
 function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,msg=$('cMsg');
   if(!v||!s){msg.style.color='#b42318';msg.textContent='Vessel and start date are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
-  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,note:n},method='POST';
+  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,note:n,updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
   if(EDITCH){body.id=EDITCH;method='PATCH';}
   fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Saved ✓ updating dashboard…';cancelCharterEdit();loadCharters();load();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
@@ -59,13 +59,14 @@ function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===S
     '<label style="'+lbl+'">ROB (litres)</label><input id="fxRob" type="text" value="'+esc(r.rob)+'" style="'+fld+'">'+
     '<label style="'+lbl+'">Location (as it should read)</label><input id="fxLoc" type="text" value="'+esc(r.location)+'" style="'+fld+'">'+
     '<label style="'+lbl+'">Reported by</label><input id="fxBy" type="text" value="'+esc(r.reported_by)+'" style="'+fld+'">'+
+    '<label style="'+lbl+'">Voyage no.</label><input id="fxVoy" type="text" value="'+esc(r.voyage_no||r.voyage||'')+'" placeholder="e.g. 42" style="'+fld+'">'+
     '<div id="fxMsg" style="font-size:12px;margin-top:10px;min-height:14px"></div>'+
     '<div style="display:flex;gap:8px;margin-top:6px"><button id="fxSave" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Save correction</button><button onclick="document.getElementById(\'fixModal\').remove()" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
   document.body.appendChild(ov);
   document.getElementById('fxSave').onclick=function(){
     var vv=String(document.getElementById('fxRob').value).replace(/[, ]/g,'');var m=document.getElementById('fxMsg');
     if(isNaN(+vv)||+vv<0){m.style.color='#b42318';m.textContent='Enter a valid ROB number';return;}
-    var body={set:'correct',id:id,rob:+vv,location:document.getElementById('fxLoc').value,reported_by:document.getElementById('fxBy').value,by:(sessionStorage.getItem('pnlrole')==='admin'?'admin':'ops')};
+    var body={set:'correct',id:id,rob:+vv,location:document.getElementById('fxLoc').value,reported_by:document.getElementById('fxBy').value,voyage:document.getElementById('fxVoy').value,by:(sessionStorage.getItem('pnlrole')==='admin'?'admin':'ops')};
     m.style.color='#6b7686';m.textContent='Saving…';
     authFetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}ov.remove();load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});
   };}
@@ -95,7 +96,7 @@ function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVes
     rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
   rows.sort(function(a,b){return b.hrs-a.hrs;});
   var stat=function(h){return h>24?'<span class="pill hot">silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">late '+Math.round(h)+'h</span>':'<span class="pill ok">on track</span>';};
-  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,15);
+  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,sessionStorage.getItem('pnlrole')==='cadet'?5:15); // cadet: 5/page
   box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
 function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
   ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
@@ -148,9 +149,10 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
     fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:8px;float:right';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
-  var tabs=[['overview','📊','Overview'],['vessel','🚢','Vessel'],['voyage','⛽','Voyages'],['kpi','🎯','KPI'],['analytics','📈','Analytics'],['log','🧾','Log'],['admin','⚙','Admin']];
+  var tabs=[['overview','overview-icon','Overview'],['vessel','ship-icon','Vessel'],['voyage','fuel-icon','Voyages'],['kpi','kpi-icon','KPI'],['analytics','analytics-icon','Analytics'],['log','log-icon','Log'],['admin','admin-icon','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
-  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti">'+t[1]+'</span><span class="tl">'+t[2]+'</span></button>';}).join('');
+  // perf: static 2KB transparent PNG posters as tab icons (was 9.2MB of gifs on every load). The animated gif is fetched only on hover — mobile/tablet never download it.
+  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti"><img src="asset/'+t[1]+'.png" data-gif="asset/'+t[1]+'.gif" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
   function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
     if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
@@ -172,7 +174,12 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   items.sort(function(a,b){return ordP(a)-ordP(b);});items.forEach(function(x){app.appendChild(x);});
   var eb=document.getElementById('errbox');if(eb)app.appendChild(eb);
   if(items[0])app.insertBefore(nav,items[0]);
-  showTab('overview');enablePanelDrag();}
+  showTab('overview');paintTabIcons();enablePanelDrag();}
+// icons are static transparent PNG posters (dark theme inverts via CSS). On hover, swap to the animated gif — fetched lazily, so touch devices never load it.
+function paintTabIcons(){var nav=$('cockpitTabs');if(!nav||nav._hov)return;nav._hov=true;
+  nav.querySelectorAll('.ctab .ti img').forEach(function(img){img.dataset.png=img.getAttribute('src');});
+  nav.addEventListener('mouseover',function(e){var b=e.target.closest&&e.target.closest('.ctab');if(!b)return;var img=b.querySelector('.ti img');if(img&&img.dataset.gif)img.src=img.dataset.gif;});
+  nav.addEventListener('mouseout',function(e){var b=e.target.closest&&e.target.closest('.ctab');if(!b)return;var img=b.querySelector('.ti img');if(img&&img.dataset.png)img.src=img.dataset.png;});}
 function showTab(name){if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
@@ -293,17 +300,63 @@ function enter(){ // real Supabase email login for everyone; role/name come from
      var name=meta.full_name||((meta.first_name||'')+' '+(meta.last_name||'')).trim()||email.split('@')[0];
      PW='PNLfuel2026';
      sessionStorage.setItem('pnlrole',role);sessionStorage.setItem('pnlname',name);sessionStorage.setItem('pnlpw','PNLfuel2026');
+     if(meta.avatar)localStorage.setItem('pnlavatar',meta.avatar);else localStorage.removeItem('pnlavatar'); // hydrate profile photo from account (cross-device)
      if($('remember')&&$('remember').checked){localStorage.setItem('pnlrole',role);localStorage.setItem('pnlname',name);localStorage.setItem('pnlrefresh',res.d.refresh_token||'');}
      else{localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}
      saveSession(res.d); // after the remember decision so the localStorage copy stays in sync
      showLoader(true);load();
    }).catch(function(){g.textContent='Network error';gateReset();});}
+function myAvatar(){return localStorage.getItem('pnlavatar')||'';}
+function initialsOf(name){return ((name||'').match(/\b[A-Za-z]/g)||['P']).slice(0,2).join('').toUpperCase();}
 function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
   var lbl=({ops:'Operations',admin:'Admin',cadet:'Cadet'})[role]||role;
-  var initials=(name.match(/\b[A-Za-z]/g)||['P']).slice(0,2).join('').toUpperCase(); // avatar = initials circle, codepen-profile-card style
-  var esc=name.replace(/</g,'&lt;');
-  el.innerHTML='<span class="ub-av">'+initials+'</span>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
+  var esc=name.replace(/</g,'&lt;'),av=myAvatar();
+  var avInner=av?'<img class="ub-av" src="'+av+'" alt="">':'<span class="ub-av">'+initialsOf(name)+'</span>';
+  el.innerHTML='<button class="ub-avbtn" onclick="openAvatarUpload()" title="Change photo" aria-label="Change profile photo">'+avInner+'</button>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
+// cover-crop to a 128px square JPEG data URL (few KB) — small enough for user_metadata + a denormalized copy per charter edit
+function resizeAvatar(file,cb){var img=new Image();img.onload=function(){var s=128,c=document.createElement('canvas');c.width=c.height=s;var x=c.getContext('2d');var m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);cb(c.toDataURL('image/jpeg',0.82));};img.onerror=function(){cb(null);};var fr=new FileReader();fr.onload=function(){img.src=fr.result;};fr.onerror=function(){cb(null);};fr.readAsDataURL(file);}
+function saveAvatar(dataUrl){localStorage.setItem('pnlavatar',dataUrl);renderUserBadge();
+  // persist to Supabase user_metadata so it follows the account to other devices. best-effort — local copy already shows.
+  authFetch(SB_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify({data:{avatar:dataUrl}})}).catch(function(){});}
+function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessionStorage.getItem('pnlname')||'';
+  var ov=document.createElement('div');ov.id='avModal';ov.className='avwrap';
+  ov.innerHTML='<div class="avcard"><div class="avhead"><div class="avtitle">Profile photo</div><button class="avx" onclick="document.getElementById(\'avModal\').remove()" aria-label="Close">×</button></div>'+
+    '<div class="avdrop" id="avDrop"><div class="avprev" id="avPrev">'+(cur?'<img src="'+cur+'" alt="">':'<span>'+initialsOf(name)+'</span>')+'</div>'+
+    '<div class="avhint">Drag a photo here, or <label class="avpick">browse<input id="avFile" type="file" accept="image/*" hidden></label></div>'+
+    '<div class="avnote">Square crop · saved to your account</div></div>'+
+    '<div id="avMsg" class="avmsg"></div>'+
+    '<div class="avactions"><button class="avbtn ghost" onclick="document.getElementById(\'avModal\').remove()">Cancel</button><button class="avbtn primary" id="avSave" disabled>Save photo</button></div></div>';
+  document.body.appendChild(ov);
+  ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  var pending=null,msg=function(t){$('avMsg').textContent=t||'';};
+  function handle(f){if(!f){return;}if(!/^image\//.test(f.type)){msg('Please pick an image file');return;}if(f.size>8e6){msg('Image too large (max 8 MB)');return;}msg('');resizeAvatar(f,function(d){if(!d){msg('Could not read that image');return;}pending=d;$('avPrev').innerHTML='<img src="'+d+'" alt="">';$('avSave').disabled=false;});}
+  $('avFile').onchange=function(e){handle(e.target.files[0]);};
+  var drop=$('avDrop');
+  drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+  drop.ondragleave=function(){drop.classList.remove('over');};
+  drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');handle(e.dataTransfer.files&&e.dataTransfer.files[0]);};
+  $('avSave').onclick=function(){if(!pending)return;saveAvatar(pending);ov.remove();};}
+// changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
+var UPDATES=[
+  {date:'2026-07-03',title:'Profile photos',roles:['all'],note:'Tap your badge to upload a photo — it shows on your account and beside your charter edits.'},
+  {date:'2026-07-03',title:'Charter “Last edit”',roles:['cadet','ops','admin'],note:'Every charter row now shows who last edited it, with their photo, date and time.'},
+  {date:'2026-07-03',title:'Deleted charters stay deleted',roles:['cadet'],note:'Removing a charter/status no longer comes back after a data sync.'},
+  {date:'2026-07-03',title:'5 per page',roles:['cadet'],note:'Fleet status and Reporting compliance now show 5 rows per page.'},
+  {date:'2026-07-03',title:'Voyage on report correction',roles:['ops','admin'],note:'When correcting a report you can now set the voyage number — it appears in Fleet status.'},
+  {date:'2026-07-03',title:'Costs are admin-only',roles:['admin'],note:'Peso prices and values are hidden from operations and cadet views (server + screen).'},
+  {date:'2026-07-02',title:'Fresh look',roles:['all'],note:'Animated tab icons, new dashboard font, and loading skeletons.'}
+];
+function visibleUpdates(){var role=sessionStorage.getItem('pnlrole')||'ops';
+  if(role==='admin')return UPDATES; // admin sees everything
+  return UPDATES.filter(function(u){return u.roles.indexOf('all')>=0||u.roles.indexOf(role)>=0;});}
+function openUpdates(){if($('upModal'))return;var list=visibleUpdates(),role=sessionStorage.getItem('pnlrole')||'ops';
+  var rlbl={cadet:'Cadet',ops:'Operations',admin:'Admin'}[role]||role;
+  var items=list.length?list.map(function(u){var tags=u.roles.indexOf('all')>=0?'<span class="uptag all">Everyone</span>':u.roles.map(function(r){return '<span class="uptag">'+({cadet:'Cadet',ops:'Ops',admin:'Admin'}[r]||r)+'</span>';}).join('');
+    return '<div class="upitem"><div class="uptop"><span class="uptitle">'+u.title+'</span><span class="update">'+new Date(u.date).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</span></div><div class="upnote">'+u.note+'</div><div class="uptags">'+(role==='admin'?tags:'')+'</div></div>';}).join(''):'<div class="hint" style="padding:8px 0">No updates for your view yet.</div>';
+  var ov=document.createElement('div');ov.id='upModal';ov.className='avwrap';
+  ov.innerHTML='<div class="avcard upcard"><div class="avhead"><div class="avtitle">✨ What’s new <span class="uphdr">— '+rlbl+' view</span></div><button class="avx" onclick="document.getElementById(\'upModal\').remove()" aria-label="Close">×</button></div><div class="uplist">'+items+'</div></div>';
+  document.body.appendChild(ov);ov.onclick=function(e){if(e.target===ov)ov.remove();};}
 // ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
@@ -511,7 +564,7 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
-  var pg=pageWrap('fleet',withData,12);
+  var pg=pageWrap('fleet',withData,sessionStorage.getItem('pnlrole')==='cadet'?5:12); // cadet: 5/page
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
     pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
       hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});

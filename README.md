@@ -21,6 +21,10 @@ the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross
 - **Login / accounts** — Create account (Supabase Auth + password strength meter & live rules), change password, forgot-password & resend-confirmation (inline), "stay logged in", show/hide password (eye icon), admin login.
 - **UX** — light/dark theme (animated sun/moon), PNL logo + favicon, footer (`v 0.001`), loading state on submit, mobile cockpit nav.
 - **Correctness/perf** — date-weighted fuel cost (price effective on each report's date), debounce/throttle on hot handlers, single-poll refresh, deferred CDN scripts.
+- **Profile photos** — upload from the user badge (drag/drop, cover-cropped to 128px); stored in `user_metadata` + shown beside charter edits.
+- **Charter audit** — every charter period records who last edited it (name + photo + timestamp), shown in a "Last edit" column. Deleted charters no longer resurrect (dropped `charter_periods` from the OLD→NEW sync).
+- **Role visibility** — peso prices/values hidden from operations & cadet (server + screen); role-gated ✨ Updates changelog (cadet/ops see their own, admin sees all); cadet Fleet-status & Reporting-compliance paginate 5/page.
+- **Icon perf** — tab icons are 2 KB transparent PNG posters (was **9.2 MB** of animated gifs loaded on every device); the gif is fetched only on hover, so phones/tablets never download it.
 
 ## Run locally
 
