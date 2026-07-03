@@ -2,7 +2,9 @@
   --danger-bg:#fdecec;--danger-fg:#b42318;--warn-bg:#fef6e7;--warn-fg:#b25e09;--ok-bg:#eafaf0;--ok-fg:#1a7f43;--info-bg:#eef4ff;--info-bd:#c7dbff;--attn-bg:#fffaf9;--attn-bd:#f3c6c0}
 html[data-theme=dark]{color-scheme:dark;--bg:#0F172A;--surface:#1E293B;--text:#FFFFF5;--muted:#94A3B8;--muted2:#64748B;--border:#293548;--border2:#3A4A63;--hover:#243049;--accent:#3882F6;--accent-fg:#FFFFF5;
   --danger-bg:rgba(248,113,113,.15);--danger-fg:#fca5a5;--warn-bg:rgba(251,191,36,.15);--warn-fg:#fcd34d;--ok-bg:rgba(52,211,153,.15);--ok-fg:#6ee7b7;--info-bg:rgba(96,165,250,.14);--info-bd:rgba(96,165,250,.32);--attn-bg:rgba(248,113,113,.07);--attn-bd:rgba(248,113,113,.3)}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* kill the grey box shown when tapping clickable table cells/headers on mobile */
+::selection{background:rgba(56,130,246,.22)}
+th{user-select:none} /* headers aren't data — stop double-tap selecting them */
 body{margin:0;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
 .wrap{max-width:1120px;margin:0 auto;padding:32px 28px}
 h1{font-size:20px;margin:0 0 2px}.sub{color:var(--muted);font-size:13px;margin-bottom:14px}

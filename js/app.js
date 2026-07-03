@@ -96,7 +96,7 @@ function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVes
     rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
   rows.sort(function(a,b){return b.hrs-a.hrs;});
   var stat=function(h){return h>24?'<span class="pill hot">silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">late '+Math.round(h)+'h</span>':'<span class="pill ok">on track</span>';};
-  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,sessionStorage.getItem('pnlrole')==='cadet'?5:15); // cadet: 5/page
+  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,5); // 5/page for everyone
   box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
 function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
   ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
@@ -339,10 +339,13 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
   $('avSave').onclick=function(){if(!pending)return;saveAvatar(pending);ov.remove();};}
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 var UPDATES=[
+  {date:'2026-07-03',title:'Much faster on every device',roles:['all'],note:'Tab icons are now tiny — the app loads far lighter on phone, tablet and PC (no more lag).'},
+  {date:'2026-07-03',title:'Fixed blank tab icons',roles:['all'],note:'Overview and Vessel tabs were missing their icons — restored.'},
+  {date:'2026-07-03',title:'Cleaner tables on mobile',roles:['all'],note:'No more grey highlight box when tapping a table header or row.'},
+  {date:'2026-07-03',title:'5 rows per page',roles:['all'],note:'Fleet status and Reporting compliance now page 5 at a time.'},
   {date:'2026-07-03',title:'Profile photos',roles:['all'],note:'Tap your badge to upload a photo — it shows on your account and beside your charter edits.'},
   {date:'2026-07-03',title:'Charter “Last edit”',roles:['cadet','ops','admin'],note:'Every charter row now shows who last edited it, with their photo, date and time.'},
   {date:'2026-07-03',title:'Deleted charters stay deleted',roles:['cadet'],note:'Removing a charter/status no longer comes back after a data sync.'},
-  {date:'2026-07-03',title:'5 per page',roles:['cadet'],note:'Fleet status and Reporting compliance now show 5 rows per page.'},
   {date:'2026-07-03',title:'Voyage on report correction',roles:['ops','admin'],note:'When correcting a report you can now set the voyage number — it appears in Fleet status.'},
   {date:'2026-07-03',title:'Costs are admin-only',roles:['admin'],note:'Peso prices and values are hidden from operations and cadet views (server + screen).'},
   {date:'2026-07-02',title:'Fresh look',roles:['all'],note:'Animated tab icons, new dashboard font, and loading skeletons.'}
@@ -564,7 +567,7 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
-  var pg=pageWrap('fleet',withData,sessionStorage.getItem('pnlrole')==='cadet'?5:12); // cadet: 5/page
+  var pg=pageWrap('fleet',withData,5); // 5/page for everyone
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
     pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
       hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});
