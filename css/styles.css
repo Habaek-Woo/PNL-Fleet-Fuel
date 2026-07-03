@@ -67,6 +67,11 @@ html[data-theme=dark] .ctab .ti img{filter:invert(1)} /* posters are black alpha
 .ovrow{display:flex;gap:16px;align-items:flex-start}
 .ovrow>.panel{margin-bottom:0}
 body.cadet #fleetPanel{margin-bottom:22px} /* cadet hides the map → fleet sits alone in .ovrow; restore the panel gap the rule above strips */
+/* Fleet status shares the overview row with the map (~620px), so the default table padding overflowed & clipped "Last update". Compact + left-aligned; only location/charterer wrap. */
+#fleetPanel table{font-size:12.5px}
+#fleetPanel th,#fleetPanel td{padding:10px 9px;text-align:left;white-space:nowrap}
+#fleetPanel th{font-size:10px;letter-spacing:.04em}
+#fleetPanel td:nth-child(3),#fleetPanel td:nth-child(5){white-space:normal} /* location + charterer may wrap */
 #fleetPanel{flex:1;min-width:0}
 #mapPanel{flex:0 0 40%;min-width:0}
 .mapPanelBig{position:fixed!important;inset:10px;z-index:9998;flex:none!important;margin:0!important;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.45)}
