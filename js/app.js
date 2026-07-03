@@ -645,8 +645,8 @@ function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_ln
 function matchRep(name,RG){var n=normName(name);if(!n)return null;for(var v in RG){var vn=normName(v);if(vn&&(n.indexOf(vn)>=0||vn.indexOf(n)>=0))return {v:v,g:RG[v]};}return null;}
 function initMap(){if(MAP)return;MAP=L.map('map',{scrollWheelZoom:true}).setView([12.6,122.5],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);GPSLAYER=L.layerGroup().addTo(MAP);ROUTELAYER=L.layerGroup().addTo(MAP);}
 function loadGPS(){try{initMap();}catch(e){return;}fetch(GPSAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){window._gps=d;renderMap(d);}).catch(function(){$('gpsMeta').textContent='— GPS feed unavailable';});}
-function focusVessel(imei){var m=GMARKERS[imei];if(m){MAP.setView(m.getLatLng(),12,{animate:true});m.openPopup();}}
-function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">—</option>';
+function focusVessel(imei){if(!imei){var all=Object.keys(GMARKERS).map(function(k){return GMARKERS[k].getLatLng();});if(MAP&&all.length)MAP.fitBounds(all,{padding:[40,40]});return;}var m=GMARKERS[imei];if(m){MAP.setView(m.getLatLng(),12,{animate:true});m.openPopup();}}
+function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">All vessels</option>';
   if(!ps.length){$('gpsMeta').textContent='— no trackers reporting yet';$('gpsList').textContent='';return;}
   ps.forEach(function(p){if(isNaN(p.lat)||isNaN(p.lng))return;
     var fix=p.gps_time?new Date(p.gps_time.replace(' ','T')+'Z'):null,ageH=fix?Math.round((now-fix.getTime())/3600000):null,stale=ageH!=null&&ageH>12,moving=p.speed>0.5,col=stale?'#e8a33b':(moving?'#1a7f43':'#2b6cb0');
@@ -663,12 +663,11 @@ function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(
     var mk=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'shipdiv',html:html,iconSize:[0,0],iconAnchor:[0,0]})});
     mk.bindPopup('<b>'+p.name+'</b> '+sym+'<br>'+p.lat.toFixed(5)+', '+p.lng.toFixed(5)+'<br>Status: '+(moving?'<b>moving '+p.speed+' kn</b>':'stopped')+'<br>Last fix: '+(p.gps_time||'—')+(ageH!=null?' ('+ageH+'h ago)':'')+'<br>Battery: '+(p.battery_pct!=null?p.battery_pct+'%':'—')+' · Sats: '+(p.gps_signal!=null?p.gps_signal:'—')+'<br>Accuracy vs report: <b>'+symTxt+'</b><br><a href="#" onclick="loadRoute(\''+p.imei+'\');return false;">▸ Show route</a>');
     mk.addTo(GPSLAYER);GMARKERS[p.imei]=mk;pts.push([p.lat,p.lng]);
-    opts+='<option value="'+p.imei+'">'+p.name+'</option>';
-    rows+='<span class="gchip" onclick="focusVessel(\''+p.imei+'\')"><span style="color:'+col+'">●</span> '+p.name+' '+sym+' — '+(moving?p.speed+' kn':'stopped')+'</span>';});
+    opts+='<option value="'+p.imei+'">'+p.name+' '+sym+' — '+(moving?p.speed+' kn':'stopped')+'</option>';});
   if($('gpsFind'))$('gpsFind').innerHTML=opts;
   if(pts.length===1)MAP.setView(pts[0],11);else if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40]});
   $('gpsMeta').textContent='— '+ps.length+' tracker'+(ps.length>1?'s':'')+' · updated '+new Date().toLocaleTimeString();
-  $('gpsList').innerHTML=rows;}
+  $('gpsList').innerHTML='<span class="hint">Pick a vessel from <b>List of vessels</b> to zoom to it · <b>All vessels</b> fits the whole fleet.</span>';}
 function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers();TRACK=[];var days=+($('gpsDays')?$('gpsDays').value:3);$('gpsMeta').textContent='— loading route…';
   fetch(GPSAPI+'?pw='+encodeURIComponent(PW)+'&route='+encodeURIComponent(imei)+'&days='+days).then(function(r){return r.json();}).then(function(d){
     TRACK=(d&&d.track)||[];if(!TRACK.length){$('gpsMeta').textContent='— no route data for that window';$('playbar').style.display='none';return;}
