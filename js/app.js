@@ -1,7 +1,8 @@
 const peso=n=>'₱'+Math.round(n).toLocaleString('en-PH'),lit=n=>Math.round(n).toLocaleString('en-US');
 function debounce(fn,ms){let t;return function(){clearTimeout(t);var a=arguments,c=this;t=setTimeout(function(){fn.apply(c,a);},ms);};}
 function throttle(fn,ms){let last=0;return function(){var n=Date.now();if(n-last>=ms){last=n;fn.apply(this,arguments);}};}
-if(window.Chart)Chart.defaults.animation=false; // ponytail: charts recreated on every render — animation was the main jank
+if(window.Chart){Chart.defaults.animation=false; // ponytail: charts recreated on every render — animation was the main jank
+  Chart.defaults.devicePixelRatio=Math.min(window.devicePixelRatio||1,1.5);} // cap canvas pixels — retina/phone/iPad rendered 4-9x the pixels (=lag) for no visible gain on bar/line charts
 let ROWS=[],BAR,LINE,PW='',colorMode='mode',SOUND=[];
 const SB_URL='https://strnxevodpylqjpbpwsw.supabase.co';
 const SB_PUBKEY='sb_publishable_B9WXXUPqt9vYi1W5Qt57_w_Og23iJZx'; // publishable = safe in client
@@ -376,7 +377,8 @@ function goPage(key,n){_pg[key]=n;var f={charter:renderCharters,log:renderLog,co
 function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,fu=fFuel.value;let cut=0;
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
   return ROWS.filter(r=>(!co||r.company===co)&&(!ve||r.vessel===ve)&&(!fu||r.fuel_type===fu)&&(!pd||+new Date(r.report_ts)>=cut));}
-function byVessel(rs){const m={};rs.forEach(r=>{(m[r.vessel]=m[r.vessel]||[]).push(r);});for(const k in m)m[k].sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));return m;}
+var _bvMemo={rs:null,m:null}; // ponytail: render() fans out to ~6 callers that each re-grouped+sorted the whole fleet; same filtered() array per render → memo by reference
+function byVessel(rs){if(_bvMemo.rs===rs)return _bvMemo.m;const m={};rs.forEach(r=>{(m[r.vessel]=m[r.vessel]||[]).push(r);});for(const k in m)m[k].sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));_bvMemo.rs=rs;_bvMemo.m=m;return m;}
 function normLoc(s){return (s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 function locTokens(s){return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(function(w){return w.length>=4&&['ANCHORAGE','BERTH','PORT','AREA','SHIPSIDE','TERMINAL','JETTY','PIER','WHARF','SHIPYARD','VICINITY','ISLAND','ISLANDS','POINT','BOUND','UNDERWAY'].indexOf(w)<0;});}
 function tokSame(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;var m=a.length,n=b.length,i=0,j=0,diff=0;while(i<m&&j<n){if(a[i]===b[j]){i++;j++;}else{diff++;if(diff>1)return false;if(m>n)i++;else if(n>m)j++;else{i++;j++;}}}return (diff+(m-i)+(n-j))<=1;}
