@@ -130,7 +130,8 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
       <span><label>Charter</label><br><select id="cType" class="fin"><option value="">—</option><option value="TC">Time charter</option><option value="VC">Voyage charter</option></select></span>
       <span><label>Start date</label><br><input id="cStart" type="date" class="fin"></span>
       <span><label>End (blank=ongoing)</label><br><input id="cEnd" type="date" class="fin"></span>
-      <span><label>Charterer / note</label><br><input id="cNote" type="text" class="fin" placeholder="optional"></span>
+      <span><label>Charterer</label><br><input id="cCharterer" type="text" class="fin" placeholder="e.g. Shell (optional)"></span>
+      <span><label>Note</label><br><input id="cNote" type="text" class="fin" placeholder="optional — stays out of Fleet status"></span>
       <button class="btn" id="cBtn" onclick="submitCharter()">Add period</button>
       <span id="cMsg" class="hint"></span>
     </div>
