@@ -105,7 +105,7 @@ function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVes
     rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
   rows.sort(function(a,b){return b.hrs-a.hrs;});
   var stat=function(h){return h>24?'<span class="pill hot">silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">late '+Math.round(h)+'h</span>':'<span class="pill ok">on track</span>';};
-  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg=pageWrap('compliance',rows,5); // 5/page for everyone
+  if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg={rows:rows,nav:''}; // ponytail: no pagination — small list, show all
   box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
 function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
   ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
@@ -161,7 +161,7 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var tabs=[['overview','overview-icon','Overview'],['vessel','ship-icon','Vessel'],['voyage','fuel-icon','Voyages'],['kpi','kpi-icon','KPI'],['analytics','analytics-icon','Analytics'],['log','log-icon','Log'],['admin','admin-icon','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
   // perf: static 2KB transparent PNG posters as tab icons (was 9.2MB of gifs on every load). The animated gif is fetched only on hover — mobile/tablet never download it.
-  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti"><img src="asset/'+t[1]+'.png" data-gif="asset/'+t[1]+'.gif" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
+  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
   function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
     if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
@@ -183,12 +183,8 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   items.sort(function(a,b){return ordP(a)-ordP(b);});items.forEach(function(x){app.appendChild(x);});
   var eb=document.getElementById('errbox');if(eb)app.appendChild(eb);
   if(items[0])app.insertBefore(nav,items[0]);
-  showTab('overview');paintTabIcons();enablePanelDrag();}
-// icons are static transparent PNG posters (dark theme inverts via CSS). On hover, swap to the animated gif — fetched lazily, so touch devices never load it.
-function paintTabIcons(){var nav=$('cockpitTabs');if(!nav||nav._hov)return;nav._hov=true;
-  nav.querySelectorAll('.ctab .ti img').forEach(function(img){img.dataset.png=img.getAttribute('src');});
-  nav.addEventListener('mouseover',function(e){var b=e.target.closest&&e.target.closest('.ctab');if(!b)return;var img=b.querySelector('.ti img');if(img&&img.dataset.gif)img.src=img.dataset.gif;});
-  nav.addEventListener('mouseout',function(e){var b=e.target.closest&&e.target.closest('.ctab');if(!b)return;var img=b.querySelector('.ti img');if(img&&img.dataset.png)img.src=img.dataset.png;});}
+  showTab('overview');enablePanelDrag();}
+// tab icons are static 2KB transparent PNG posters (dark theme inverts via CSS). ponytail: dropped the 9.3MB animated gifs + hover swap — dead weight on every Netlify deploy for a barely-visible desktop-only effect.
 function showTab(name){if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
@@ -348,6 +344,11 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
   $('avSave').onclick=function(){if(!pending)return;saveAvatar(pending);ov.remove();};}
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 var UPDATES=[
+  {date:'2026-07-04',title:'Live updates',roles:['all'],note:'The dashboard now refreshes the instant a new report arrives — no waiting, no manual refresh.'},
+  {date:'2026-07-04',title:'More accurate data',roles:['all'],note:'Removed duplicate reports and de-spiked the ROB trend so charts and totals reflect the true numbers.'},
+  {date:'2026-07-04',title:'Charter list improved',roles:['cadet','ops','admin'],note:'Newest entry shows on top, editing no longer reorders a row, and Notes stay out of Fleet status (separate Charterer and Note boxes). New entries no longer go missing after a refresh.'},
+  {date:'2026-07-04',title:'Fleet status shows all vessels',roles:['all'],note:'Removed paging on Fleet status — every vessel is visible at once.'},
+  {date:'2026-07-04',title:'Even lighter & faster',roles:['all'],note:'Trimmed heavy icon files — the app loads quicker and updates deploy faster.'},
   {date:'2026-07-04',title:'Fixed sticky tooltip',roles:['all'],note:'The hire-timeline hover tooltip no longer stays stuck on screen after you move away or click a bar.'},
   {date:'2026-07-03',title:'Much faster on every device',roles:['all'],note:'Tab icons are now tiny — the app loads far lighter on phone, tablet and PC (no more lag).'},
   {date:'2026-07-03',title:'Fixed blank tab icons',roles:['all'],note:'Overview and Vessel tabs were missing their icons — restored.'},
@@ -578,7 +579,7 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
   withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
-  var pg=pageWrap('fleet',withData,5); // 5/page for everyone
+  var pg={rows:withData,nav:''}; // ponytail: no pagination — only ~10 vessels, show them all
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
     pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
       hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});
