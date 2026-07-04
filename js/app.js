@@ -348,6 +348,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
   $('avSave').onclick=function(){if(!pending)return;saveAvatar(pending);ov.remove();};}
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 var UPDATES=[
+  {date:'2026-07-04',title:'Fixed sticky tooltip',roles:['all'],note:'The hire-timeline hover tooltip no longer stays stuck on screen after you move away or click a bar.'},
   {date:'2026-07-03',title:'Much faster on every device',roles:['all'],note:'Tab icons are now tiny — the app loads far lighter on phone, tablet and PC (no more lag).'},
   {date:'2026-07-03',title:'Fixed blank tab icons',roles:['all'],note:'Overview and Vessel tabs were missing their icons — restored.'},
   {date:'2026-07-03',title:'Cleaner tables on mobile',roles:['all'],note:'No more grey highlight box when tapping a table header or row.'},
