@@ -50,6 +50,9 @@ function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add
 function delCharter(id){if(!id)return;fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&id='+id,{method:'DELETE'}).then(function(){loadCharters();load();});}
 function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0]||{rob:rob};
   var esc=function(s){return String(s==null?'':s).replace(/"/g,'&quot;');};
+  // ported from boss updateJul4: attribute the correction to a named officer (assigned officers + Admin), not a generic role
+  var offs=Array.from(new Set(Object.values(OFFMAP||{}).filter(Boolean))).sort(),defOff=OFFMAP[r.vessel]||'';
+  var offOpts='<option value="">— who is making this correction —</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Admin">Admin</option>';
   var ov=document.createElement('div');ov.id='fixModal';ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function(e){if(e.target===ov)ov.remove();};
   var fld='display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px;margin-top:4px';
@@ -61,13 +64,15 @@ function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===S
     '<label style="'+lbl+'">Location (as it should read)</label><input id="fxLoc" type="text" value="'+esc(r.location)+'" style="'+fld+'">'+
     '<label style="'+lbl+'">Reported by</label><input id="fxBy" type="text" value="'+esc(r.reported_by)+'" style="'+fld+'">'+
     '<label style="'+lbl+'">Voyage no.</label><input id="fxVoy" type="text" value="'+esc(r.voyage_no||r.voyage||'')+'" placeholder="e.g. 42" style="'+fld+'">'+
+    '<label style="'+lbl+'">Corrected by (officer) *</label><select id="fxOfficer" style="'+fld+'">'+offOpts+'</select>'+
     '<div id="fxMsg" style="font-size:12px;margin-top:10px;min-height:14px"></div>'+
     '<div style="display:flex;gap:8px;margin-top:6px"><button id="fxSave" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Save correction</button><button onclick="document.getElementById(\'fixModal\').remove()" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
   document.body.appendChild(ov);
   document.getElementById('fxSave').onclick=function(){
     var vv=String(document.getElementById('fxRob').value).replace(/[, ]/g,'');var m=document.getElementById('fxMsg');
     if(isNaN(+vv)||+vv<0){m.style.color='#b42318';m.textContent='Enter a valid ROB number';return;}
-    var body={set:'correct',id:id,rob:+vv,location:document.getElementById('fxLoc').value,reported_by:document.getElementById('fxBy').value,voyage:document.getElementById('fxVoy').value,by:(sessionStorage.getItem('pnlrole')==='admin'?'admin':'ops')};
+    var who=document.getElementById('fxOfficer').value;if(!who){m.style.color='#b42318';m.textContent='Select who is making this correction';return;}
+    var body={set:'correct',id:id,rob:+vv,location:document.getElementById('fxLoc').value,reported_by:document.getElementById('fxBy').value,voyage:document.getElementById('fxVoy').value,by:who};
     m.style.color='#6b7686';m.textContent='Saving…';
     authFetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(d){if(d.error){m.style.color='#b42318';m.textContent=d.error;return;}ov.remove();load();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});
   };}
@@ -81,6 +86,9 @@ function renderRepeatOffenders(rs){var box=$('repeatOff');if(!box)return;var ev=
   box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Recurring flag</th><th>Times</th><th>Last seen</th></tr></thead><tbody>'+rows.map(function(x){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+x.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+x.v+'</td><td>'+flagPill(x)+'</td><td><span class="pill '+(x.n>=4?'hot':'warn')+'">'+x.n+'×</span></td><td>'+new Date(x.last).toLocaleDateString()+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No repeat patterns — issues aren\'t recurring ✓</div>';}
 function gpsDistBetween(v,t0,t1){var tr=GPSTRACK[v];if(!tr||tr.length<2)return null;var pts=tr.filter(function(p){return p.t>=t0&&p.t<=t1;});if(pts.length<2)return null;var m=0;for(var i=1;i<pts.length;i++)m+=hav(pts[i-1].lat,pts[i-1].lng,pts[i].lat,pts[i].lng);return m/1852;}
 function renderFuelVoyage(rs){var box=$('fuelVoyage');if(!box)return; // ported: fuel per vessel per voyage + GPS distance + L/nm
+  // ported from boss updateJul4: one-tap vessel focus chips above the chart
+  var vq=$('voyQuick');if(vq){var vs=Array.from(new Set(ROWS.map(function(r){return r.vessel;}))).filter(Boolean).sort(),cur=fVessel.value;
+    vq.innerHTML='<span class="hint" style="margin-right:2px">Vessel:</span><button class="seg'+(cur?'':' on')+'" onclick="fVessel.value=\'\';render();">All</button>'+vs.map(function(v){return '<button class="seg'+(v===cur?' on':'')+'" onclick="fVessel.value=\''+v.replace(/'/g,"\\'")+'\';render();">'+v+'</button>';}).join('');}
   var g={};rs.forEach(function(r){if(!r.voyage)return;(g[r.vessel+'|'+r.voyage]=g[r.vessel+'|'+r.voyage]||[]).push(r);});
   var rows=[];for(var k in g){var a=g[k].slice().sort(function(x,y){return new Date(x.report_ts)-new Date(y.report_ts);});var cons=0;for(var i=1;i<a.length;i++){var dr=a[i-1].rob-a[i].rob;if(dr>0)cons+=dr;}
     var dist=gpsDistBetween(a[0].vessel,+new Date(a[0].report_ts),+new Date(a[a.length-1].report_ts));
