@@ -655,7 +655,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURICom
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
@@ -724,6 +724,14 @@ async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=do
   if(!Array.isArray(d)||!d.length)return;
   var mx=Math.max.apply(null,d.map(function(x){return +new Date(x.created_at||x.report_ts);}));
   if(window._maxSeen&&mx>window._maxSeen){load();}window._maxSeen=Math.max(window._maxSeen||0,mx);}catch(e){}}
-setInterval(poll,60000); // ponytail: poll only full-reloads when data changed; was double-polling (poll 180s + blanket load 60s)
+setInterval(poll,60000); // ponytail: 60s poll kept as a fallback if the realtime socket drops; realtime is the instant path
+// Realtime "instant" refresh: the webhook broadcasts a content-free 'new report' ping (no row data → no price leak);
+// on it we re-fetch through the secure fuel-portal (which strips price for non-admins). Debounced so a backfill burst = one reload.
+var _rt=null;
+function initRealtime(){if(_rt||!window.supabase)return;
+  try{var sb=window.supabase.createClient(SB_URL,SB_PUBKEY);
+    var refetch=debounce(function(){var ap=document.getElementById('app');if(ap&&ap.style.display!=='none'&&sessionStorage.getItem('pnlrole'))load();},1200);
+    _rt=sb.channel('reports').on('broadcast',{event:'new'},refetch).subscribe();
+  }catch(e){_rt=null;}}
 function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
 try{document.querySelectorAll('.pweye').forEach(function(b){b.innerHTML=SVG_EYE;});if(window.caStrength)caStrength();}catch(e){} // init eye icons + signup strength meter
