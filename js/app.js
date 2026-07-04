@@ -387,7 +387,7 @@ function filtered(){const co=fCompany.value,ve=fVessel.value,pd=+fPeriod.value,f
   if(pd){const m=Math.max(...ROWS.map(r=>+new Date(r.report_ts)));cut=m-pd*864e5;}
   return ROWS.filter(r=>(!co||r.company===co)&&(!ve||r.vessel===ve)&&(!fu||r.fuel_type===fu)&&(!pd||+new Date(r.report_ts)>=cut));}
 var _bvMemo={rs:null,m:null}; // ponytail: render() fans out to ~6 callers that each re-grouped+sorted the whole fleet; same filtered() array per render → memo by reference
-function byVessel(rs){if(_bvMemo.rs===rs)return _bvMemo.m;const m={};rs.forEach(r=>{(m[r.vessel]=m[r.vessel]||[]).push(r);});for(const k in m)m[k].sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));_bvMemo.rs=rs;_bvMemo.m=m;return m;}
+function byVessel(rs){if(_bvMemo.rs===rs)return _bvMemo.m;const m={};rs.forEach(r=>{(m[r.vessel]=m[r.vessel]||[]).push(r);});for(const k in m)m[k].sort((a,b)=>(new Date(a.report_ts)-new Date(b.report_ts))||(new Date(a.created_at||0)-new Date(b.created_at||0)));_bvMemo.rs=rs;_bvMemo.m=m;return m;}
 function normLoc(s){return (s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 function locTokens(s){return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(function(w){return w.length>=4&&['ANCHORAGE','BERTH','PORT','AREA','SHIPSIDE','TERMINAL','JETTY','PIER','WHARF','SHIPYARD','VICINITY','ISLAND','ISLANDS','POINT','BOUND','UNDERWAY'].indexOf(w)<0;});}
 function tokSame(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;var m=a.length,n=b.length,i=0,j=0,diff=0;while(i<m&&j<n){if(a[i]===b[j]){i++;j++;}else{diff++;if(diff>1)return false;if(m>n)i++;else if(n>m)j++;else{i++;j++;}}}return (diff+(m-i)+(n-j))<=1;}
@@ -549,7 +549,7 @@ function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(
     '<div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><button onclick="document.getElementById(\'logModal\').remove();fixReport(\''+r.id+'\','+(r.rob!=null?r.rob:0)+')" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Fix this report</button><button onclick="document.getElementById(\'logModal\').remove();fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');" style="background:#fff;border:1px solid #d0d5dd;color:#1d2939;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
   document.body.appendChild(ov);window.scrollTo(0,0);}
 function drill(){const v=fVessel.value;if(!v){drillTitle.textContent='Vessel ROB trend';drillNote.textContent='Select a vessel to see its tank level over time.';if(LINE){LINE.destroy();LINE=null;}if($('sndhist'))$('sndhist').innerHTML='';return;}
-  const rr=filtered().filter(r=>r.vessel===v).sort((a,b)=>new Date(a.report_ts)-new Date(b.report_ts));drillTitle.textContent=v+' — ROB trend';
+  const rr=deOutlier(filtered().filter(r=>r.vessel===v).sort((a,b)=>(new Date(a.report_ts)-new Date(b.report_ts))||(new Date(a.created_at||0)-new Date(b.created_at||0))));drillTitle.textContent=v+' — ROB trend';
   if($('bMode'))$('bMode').className='seg'+(colorMode==='mode'?' on':'');if($('bHire'))$('bHire').className='seg'+(colorMode==='hire'?' on':'');
   const col=i=>{const r=rr[i];if(colorMode==='hire')return (r.hire_status==='off_hire'||r.hire_status==='drydock')?'#b42318':'#3b7de8';var mv=r.ai_status?(r.ai_status==='sailing'||r.ai_status==='maneuvering'):(i>0&&isSailing(rr[i-1].location,r.location,r.leg_status));return mv?'#1a7f43':'#e8a33b';};
   drillNote.textContent=colorMode==='hire'?'Red = off-hire / drydock (no charter). A drop while red = fuel burned with no client.':'Green = sailing (at sea). Amber = at port / anchor (standby). A drop while amber = fuel burned sitting still.';
@@ -634,6 +634,8 @@ async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURICom
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
   document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';renderUserBadge();
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
+  // precision: drop exact-duplicate reports (backfill produced x2 identical rows) that skewed report counts + the ROB trend
+  var _seen={};ROWS=ROWS.filter(function(r){var k=r.vessel+'|'+r.report_ts+'|'+r.fuel_type+'|'+r.rob;if(_seen[k])return false;_seen[k]=1;return true;});
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
   const cos=[...new Set(ALLVESSELS.map(v=>v.company).filter(Boolean))].sort(),ves=ALLVESSELS.map(v=>v.name).slice().sort();
