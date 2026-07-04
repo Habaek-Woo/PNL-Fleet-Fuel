@@ -606,12 +606,16 @@ function renderGantt(){var all=filtered();if(!all.length){$('gantt').innerHTML='
   $('gantt').innerHTML='<div style="position:relative;margin-left:96px;height:14px;margin-bottom:4px">'+axis+'</div><div style="position:relative"><div style="position:absolute;left:96px;right:0;top:0;bottom:0;pointer-events:none">'+grid+'</div>'+rows+'</div>';
   wireGantt();}
 function wireGantt(){var tip=$('gtip');if(!tip){tip=document.createElement('div');tip.id='gtip';tip.style.cssText='position:fixed;z-index:9999;display:none;background:#10151f;color:#fff;padding:9px 11px;border-radius:8px;font-size:11px;line-height:1.55;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none';document.body.appendChild(tip);}
+  tip.style.display='none'; // re-render safety: a hovered bar can be destroyed before its mouseleave fires, orphaning the tip open
+  if(!window._gtipGuard){window._gtipGuard=true; // root-cause guard: hide whenever pointer isn't over a gantt bar (covers orphaned element, fast exit, click→render)
+    document.addEventListener('mouseover',function(e){if(tip.style.display!=='none'&&!(e.target.closest&&e.target.closest('.gseg')))tip.style.display='none';});
+    window.addEventListener('scroll',function(){tip.style.display='none';},{passive:true});}
   var D=function(ms){return new Date(ms).toLocaleDateString([],{month:'short',day:'numeric'});};
   var DT=function(ms){return new Date(ms).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});};
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   Array.prototype.forEach.call(document.querySelectorAll('#gantt .gseg'),function(el){
     el.style.cursor='pointer';
-    el.onclick=function(){var vv=el.getAttribute('data-v');if(vv){fVessel.value=vv;render();if(window.showTab)showTab('vessel');var dt=$('drillTitle');if(dt)dt.scrollIntoView({behavior:'smooth',block:'center'});}};
+    el.onclick=function(){tip.style.display='none';var vv=el.getAttribute('data-v');if(vv){fVessel.value=vv;render();if(window.showTab)showTab('vessel');var dt=$('drillTitle');if(dt)dt.scrollIntoView({behavior:'smooth',block:'center'});}};
     el.onmouseenter=function(){var d=GSEG[+el.getAttribute('data-si')];if(!d)return;var s=d.s,locs=[],voys=[];
       s.rows.forEach(function(r){if(r.location&&locs.indexOf(r.location)<0)locs.push(r.location);if(r.voyage&&voys.indexOf(r.voyage)<0)voys.push(r.voyage);});
       var rep=s.rows.slice(-6).map(function(r){return '&nbsp;&nbsp;'+DT(r.report_ts)+' — '+(doing[r.leg_status]||r.leg_status||'?')+(r.location?' @ '+r.location:'');}).join('<br>');
