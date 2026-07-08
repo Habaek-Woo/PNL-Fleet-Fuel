@@ -24,35 +24,45 @@ const GPSAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/swift-proces
 var MAP=null,GPSLAYER=null,ROUTELAYER=null,GMARKERS={},TRACK=[],TRACKI=0,PLAYTIMER=null,PLAYMARK=null,TRAVELED=null;
 function setMode(m){colorMode=m;drill();}
 function loadPrices(){if(!IS_ADMIN)return;authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderPrices).catch(function(){});}
-function loadCharters(){fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(renderCharters).catch(function(){});}
+function loadCharters(){fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(renderCharters).catch(function(){});} // no-store + cache-buster: charters GET had no cache-control, so post-edit refetch served a stale list (old last-edit/author)
 var _charterFilter=''; // persists across re-renders so an edit doesn't lose the active vessel filter
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');} // HTML-escape user/bot text before it hits innerHTML (stored-XSS guard)
+var HIRELBL={on_hire:'On Hire',off_hire:'Off Hire',idle:'Idle',drydock:'Dry Dock'};
+var ICON_EDIT='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+var ICON_DEL='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>'; // single source of the human hire labels (fleet pills + charter list)
 function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CHARTERS=rows; // rows only on fresh fetch; filter-change re-render passes nothing
   if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
-  var lbl={on_hire:'On hire',off_hire:'Off hire',idle:'Idle',drydock:'Drydock'};
+  var lbl=HIRELBL;
   var vessels=Array.from(new Set(CHARTERS.map(function(c){return c.vessel;}))).sort();
   if(_charterFilter&&vessels.indexOf(_charterFilter)<0)_charterFilter=''; // vessel gone → reset filter
   var rowsF=CHARTERS.filter(function(c){return !_charterFilter||c.vessel===_charterFilter;})
     .slice().sort(function(a,b){var ac=+new Date(a.created_at||a.start_date+'T00:00:00Z'),bc=+new Date(b.created_at||b.start_date+'T00:00:00Z');return (bc-ac)||((b.id||0)-(a.id||0));}); // newest submission on top; created_at is preserved on edit so editing never reorders a row
   var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
   var pg=pageWrap('charter',rowsF,15);
-  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Charterer</th><th>Start</th><th>End</th><th>Note</th><th>Last edit</th><th></th></tr></thead><tbody>';
-  pg.rows.forEach(function(c){var when=c.updated_at||c.created_at,av=c.updated_avatar?'<img class="edit-av" src="'+c.updated_avatar+'" alt="">':(c.updated_by?'<span class="edit-av edit-av-i">'+initialsOf(c.updated_by)+'</span>':''),edit=when?'<div class="editcell">'+av+'<span class="hint">'+(c.updated_by||'—')+'<br>'+new Date(when).toLocaleString()+'</span></div>':'<span class="hint">—</span>';h+='<tr><td>'+c.vessel+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+(c.charterer||'—')+'</td><td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+(c.note||'—')+'</td><td>'+edit+'</td><td><a href="#" onclick="editCharter('+c.id+');return false;">edit</a> · <a href="#" style="color:#b42318" onclick="delCharter('+c.id+');return false;">remove</a></td></tr>';});
+  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th>'+(IS_ADMIN?'<th>Charterer</th>':'')+'<th>Start</th><th>End</th><th>Note</th><th>Created</th><th>Last edit</th><th></th></tr></thead><tbody>';
+  pg.rows.forEach(function(c){var when=c.updated_at,av=c.updated_avatar?'<img class="edit-av" src="'+c.updated_avatar+'" alt="">':(c.updated_by?'<span class="edit-av edit-av-i">'+initialsOf(c.updated_by)+'</span>':''),edit=when?'<div class="editcell">'+av+'<span class="hint">'+esc(c.updated_by||'—')+'<br>'+new Date(when).toLocaleString()+'</span></div>':'<span class="hint">—</span>';h+='<tr><td>'+esc(c.vessel)+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td>'+(IS_ADMIN?'<td>'+((c.charterer&&c.charterer!==c.note)?esc(c.charterer):'—')+'</td>':'')+'<td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+esc(c.note||'—')+'</td><td class="hint">'+(c.created_at?new Date(c.created_at).toLocaleDateString():'—')+'</td><td>'+edit+'</td><td>'+(c.remarks?'<span title="'+String(c.remarks).replace(/</g,'&lt;').replace(/"/g,'&quot;')+'" onclick="showRemarks()" style="cursor:pointer;margin-right:8px" aria-label="View all remarks">📝</span>':'')+'<a class="rowbtn" href="#" onclick="editCharter('+c.id+');return false;">'+ICON_EDIT+'Edit</a><a class="rowbtn danger" href="#" onclick="delCharter('+c.id+');return false;">'+ICON_DEL+'Remove</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;}
-function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,ch=($('cCharterer')?$('cCharterer').value:''),msg=$('cMsg');
+function showRemarks(){var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
+  var rows=(CHARTERS||[]).filter(function(c){return c.remarks;});
+  var items=rows.length?rows.map(function(c){return '<div style="padding:11px 0;border-bottom:1px solid var(--border)"><div style="font-weight:600">'+esc(c.vessel)+' <span class="hint" style="font-weight:400">· '+(HIRELBL[c.status]||c.status)+' · '+esc(c.start_date)+'</span></div><div style="margin-top:4px;white-space:pre-wrap">'+esc(c.remarks)+'</div></div>';}).join(''):'<div class="hint" style="padding:8px 0">No remarks yet.</div>';
+  var ov=document.createElement('div');ov.className='avwrap';ov.id='remModal';ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  ov.innerHTML='<div class="avcard"><div class="avhead"><div class="avtitle">📝 Charter remarks</div><button class="avx" onclick="document.getElementById(\'remModal\').remove()" aria-label="Close">×</button></div><div style="max-height:60vh;overflow:auto">'+items+'</div></div>';
+  document.body.appendChild(ov);}
+function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,rm=($('cRemarks')?$('cRemarks').value:''),ch=($('cCharterer')?$('cCharterer').value:''),msg=$('cMsg');
   if(!v||!s){msg.style.color='#b42318';msg.textContent='Vessel and start date are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
-  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,charterer:ch,note:n,updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
+  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,charterer:ch,note:n,remarks:rm,updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
   if(EDITCH){body.id=EDITCH;method='PATCH';}
   fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-   .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Saved ✓ updating dashboard…';cancelCharterEdit();loadCharters();load();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
-function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';$('cStart').value=c.start_date;$('cEnd').value=c.end_date||'';if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
-function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';if($('cStart'))$('cStart').value='';if($('cEnd'))$('cEnd').value='';if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';}
-function delCharter(id){if(!id)return;fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&id='+id,{method:'DELETE'}).then(function(){loadCharters();load();});}
+   .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Saved ✓ updating dashboard…';cancelCharterEdit();loadCharters();load();rtPing();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
+function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';$('cStart').value=c.start_date;$('cEnd').value=c.end_date||'';if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';if($('cRemarks'))$('cRemarks').value=c.remarks||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
+function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';if($('cStart'))$('cStart').value='';if($('cEnd'))$('cEnd').value='';if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';}
+function delCharter(id){if(!id)return;fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&id='+id,{method:'DELETE'}).then(function(){loadCharters();load();rtPing();});}
 function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0]||{rob:rob};
   var esc=function(s){return String(s==null?'':s).replace(/"/g,'&quot;');};
   // ported from boss updateJul4: attribute the correction to a named officer (assigned officers + Admin), not a generic role
   var offs=Array.from(new Set(Object.values(OFFMAP||{}).filter(Boolean))).sort(),defOff=OFFMAP[r.vessel]||'';
-  var offOpts='<option value="">— who is making this correction —</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Admin">Admin</option>';
+  var offOpts='<option value="">— who is making this correction —</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Cadet">Cadet</option><option value="Admin">Admin</option>';
   var ov=document.createElement('div');ov.id='fixModal';ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function(e){if(e.target===ov)ov.remove();};
   var fld='display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px;margin-top:4px';
@@ -66,7 +76,7 @@ function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===S
     '<label style="'+lbl+'">Voyage no.</label><input id="fxVoy" type="text" value="'+esc(r.voyage_no||r.voyage||'')+'" placeholder="e.g. 42" style="'+fld+'">'+
     '<label style="'+lbl+'">Corrected by (officer) *</label><select id="fxOfficer" style="'+fld+'">'+offOpts+'</select>'+
     '<div id="fxMsg" style="font-size:12px;margin-top:10px;min-height:14px"></div>'+
-    '<div style="display:flex;gap:8px;margin-top:6px"><button id="fxSave" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Save correction</button><button onclick="document.getElementById(\'fixModal\').remove()" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
+    '<div style="display:flex;gap:8px;margin-top:6px"><button id="fxSave" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Save correction</button><button onclick="document.getElementById(\'fixModal\').remove()" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
   document.body.appendChild(ov);
   document.getElementById('fxSave').onclick=function(){
     var vv=String(document.getElementById('fxRob').value).replace(/[, ]/g,'');var m=document.getElementById('fxMsg');
@@ -88,17 +98,19 @@ function gpsDistBetween(v,t0,t1){var tr=GPSTRACK[v];if(!tr||tr.length<2)return n
 function renderFuelVoyage(rs){var box=$('fuelVoyage');if(!box)return; // ported: fuel per vessel per voyage + GPS distance + L/nm
   // ported from boss updateJul4: one-tap vessel focus chips above the chart
   var vq=$('voyQuick');if(vq){var vs=Array.from(new Set(ROWS.map(function(r){return r.vessel;}))).filter(Boolean).sort(),cur=fVessel.value;
-    vq.innerHTML='<span class="hint" style="margin-right:2px">Vessel:</span><button class="seg'+(cur?'':' on')+'" onclick="fVessel.value=\'\';render();">All</button>'+vs.map(function(v){return '<button class="seg'+(v===cur?' on':'')+'" onclick="fVessel.value=\''+v.replace(/'/g,"\\'")+'\';render();">'+v+'</button>';}).join('');}
+    vq.innerHTML='<span class="hint" style="margin-right:2px">Vessel:</span><button class="seg'+(cur?'':' on')+'" onclick="fVessel.value=\'\';render();">All</button>'+vs.map(function(v){return '<button class="seg'+(v===cur?' on':'')+'" onclick="fVessel.value=\''+v.replace(/'/g,"\\'")+'\';render();"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+vesselColor(v)+';margin-right:6px;vertical-align:middle"></span>'+v+'</button>';}).join('');}
   var g={};rs.forEach(function(r){if(!r.voyage)return;(g[r.vessel+'|'+r.voyage]=g[r.vessel+'|'+r.voyage]||[]).push(r);});
   var rows=[];for(var k in g){var a=g[k].slice().sort(function(x,y){return new Date(x.report_ts)-new Date(y.report_ts);});var cons=0;for(var i=1;i<a.length;i++){var dr=a[i-1].rob-a[i].rob;if(dr>0)cons+=dr;}
     var dist=gpsDistBetween(a[0].vessel,+new Date(a[0].report_ts),+new Date(a[a.length-1].report_ts));
     rows.push({v:a[0].vessel,voy:a[0].voyage,cons:Math.round(cons),dist:dist,lpn:(dist&&cons)?+(cons/dist).toFixed(1):null});}
   rows=rows.filter(function(r){return r.cons>0;}).sort(function(a,b){return b.cons-a.cons;});
-  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Voyage</th><th>Fuel (L)</th><th>Distance (nm)</th><th>L/nm</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td>'+r.v+'</td><td>'+r.voy+'</td><td>'+lit(r.cons)+'</td><td>'+(r.dist?Math.round(r.dist):'—')+'</td><td>'+(r.lpn!=null?r.lpn:'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No voyage data (reports need a voyage number).</div>';
+  box.innerHTML=rows.length?'<table><thead><tr><th>Vessel</th><th>Voyage</th><th>Fuel (L)</th><th>Distance (nm)</th><th>L/nm</th></tr></thead><tbody>'+rows.map(function(r){return '<tr onclick="fVessel.value=\''+r.v+'\';render()"><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+vesselColor(r.v)+';margin-right:7px;vertical-align:middle"></span>'+r.v+'</td><td>'+r.voy+'</td><td>'+lit(r.cons)+'</td><td>'+(r.dist?Math.round(r.dist):'—')+'</td><td>'+(r.lpn!=null?r.lpn:'—')+'</td></tr>';}).join('')+'</tbody></table>':'<div class="hint">No voyage data (reports need a voyage number).</div>';
   var cv=$('voyBar');if(cv&&window.Chart){var arr=rows.slice(0,24),oneV=(new Set(arr.map(function(x){return x.v;}))).size<=1; // ported: bar chart of top voyages by fuel
     var labels=arr.map(function(x){return oneV?('Voy '+x.voy):(x.v+' · '+x.voy);}),data=arr.map(function(x){return x.cons;});
     if(window.VOYBAR)window.VOYBAR.destroy();
-    try{window.VOYBAR=new Chart(cv,{type:'bar',data:{labels:labels,datasets:[{label:'Fuel used (L)',data:data,backgroundColor:'#3b7de8'}]},options:{responsive:true,maintainAspectRatio:false,onClick:function(e,els){if(els.length){var xx=arr[els[0].index];if(xx){fVessel.value=xx.v;render();}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return lit(c.parsed.y)+' L';}}}},scales:{y:{ticks:{callback:function(v){return (v/1000)+'k';}}},x:{ticks:{maxRotation:60,autoSkip:false,font:{size:10}}}}}});}catch(e){}}}
+    var vcol=arr.map(function(x){return vesselColor(x.v);});
+    function _vg(ctx){var base=vcol[ctx.dataIndex]||'#0071e3',a=ctx.chart.chartArea;if(!a)return base;var g=ctx.chart.ctx.createLinearGradient(0,a.bottom,0,a.top);g.addColorStop(0,base);g.addColorStop(1,shade(base,34));return g;}
+    try{window.VOYBAR=new Chart(cv,{type:'bar',data:{labels:labels,datasets:[{label:'Fuel used (L)',data:data,backgroundColor:_vg,hoverBackgroundColor:function(ctx){return shade(vcol[ctx.dataIndex]||'#0071e3',-14);},borderRadius:7,borderSkipped:false,maxBarThickness:34}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:20}},onClick:function(e,els){if(els.length){var xx=arr[els[0].index];if(xx){fVessel.value=xx.v;render();}}},plugins:{legend:{display:false},tooltip:{padding:10,displayColors:false,callbacks:{title:function(items){return arr[items[0].dataIndex].v;},label:function(c){var xx=arr[c.dataIndex];return ' '+lit(c.parsed.y)+' L'+(xx&&xx.voy?'  ·  Voy '+xx.voy:'');}}}},scales:{y:{border:{display:false},grid:{color:'rgba(120,130,150,.12)'},ticks:{callback:function(v){return (v/1000)+'k';},font:{size:11}}},x:{border:{display:false},grid:{display:false},ticks:{maxRotation:60,autoSkip:false,font:{size:10}}}}},plugins:[_barShadow,_barLabels(data)]});}catch(e){}}}
 function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVessel(rs),now=Date.now(),H=36e5,rows=[]; // ported from boss updateJul1: hours-since-last + usual gap + status
   for(var v in g){var a=g[v];if(!a.length)continue;var last=a[a.length-1];var hrs=(now-+new Date(last.report_ts))/H;
     var gaps=[];for(var i=1;i<a.length;i++){var d=(new Date(a[i].report_ts)-new Date(a[i-1].report_ts))/H;if(d>0&&d<72)gaps.push(d);}gaps.sort(function(x,y){return x-y;});var med=gaps.length?gaps[Math.floor(gaps.length/2)]:null;
@@ -135,8 +147,10 @@ function renderEditMonitor(){if(!IS_ADMIN)return;var box=$('editMonitor');if(!bo
   var rows=ROWS.filter(function(r){return r.corrected_by;}).sort(function(a,b){return new Date(b.corrected_at||0)-new Date(a.corrected_at||0);});
   if(!rows.length){box.innerHTML='<div class="hint">No corrections yet.</div>';return;}
   box.innerHTML='<table><thead><tr><th>Vessel</th><th>Corrected by</th><th>When</th><th>ROB (L)</th><th>Location</th></tr></thead><tbody>'+
-    rows.map(function(r){return '<tr onclick="fVessel.value=\''+(r.vessel||'')+'\';render()"><td>'+(r.vessel||'')+'</td><td>'+r.corrected_by+'</td><td>'+(r.corrected_at?new Date(r.corrected_at).toLocaleString():'—')+'</td><td>'+(r.rob!=null?lit(r.rob):'—')+'</td><td>'+(r.location||'—')+'</td></tr>';}).join('')+'</tbody></table>';}
-function toggleTheme(){var dark=document.documentElement.getAttribute('data-theme')==='dark';var next=dark?'light':'dark';document.documentElement.setAttribute('data-theme',next);try{localStorage.setItem('pnltheme',next);}catch(e){}} // icon swap handled by CSS [data-theme]
+    rows.map(function(r){return '<tr onclick="fVessel.value=\''+(r.vessel||'')+'\';render()"><td>'+(r.vessel||'')+'</td><td>'+esc(r.corrected_by)+'</td><td>'+(r.corrected_at?new Date(r.corrected_at).toLocaleString():'—')+'</td><td>'+(r.rob!=null?lit(r.rob):'—')+'</td><td>'+esc(r.location||'—')+'</td></tr>';}).join('')+'</tbody></table>';}
+function toggleTheme(){setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');}
+function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('pnltheme',t);}catch(e){}syncThemeSeg();} // icon swap handled by CSS [data-theme]
+function syncThemeSeg(){var cur=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';document.querySelectorAll('.sbtheme .thopt').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur);});}
 function enableDrag(){var panels=[].slice.call(document.querySelectorAll('#app .panel'));if(!panels.length)return;var app=panels[0].parentNode;
   panels.forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
   try{var ord=JSON.parse(localStorage.getItem('panelOrder')||'[]');ord.forEach(function(k){var el=app.querySelector('.panel[data-k="'+k+'"]');if(el)app.appendChild(el);});}catch(e){}
@@ -161,7 +175,14 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var tabs=[['overview','overview-icon','Overview'],['vessel','ship-icon','Vessel'],['voyage','fuel-icon','Voyages'],['kpi','kpi-icon','KPI'],['analytics','analytics-icon','Analytics'],['log','log-icon','Log'],['admin','admin-icon','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
   // perf: static 2KB transparent PNG posters as tab icons (was 9.2MB of gifs on every load). The animated gif is fetched only on hover — mobile/tablet never download it.
-  nav.innerHTML=tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
+  nav.innerHTML='<button class="sbtoggle" onclick="toggleSidebar()" aria-label="Collapse sidebar" title="Collapse">‹</button>'+
+    '<div class="sbtheme"><button class="thopt" data-th="light" onclick="setTheme(\'light\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Light</button><button class="thopt" data-th="dark" onclick="setTheme(\'dark\')"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>Dark</button></div>'+
+    tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')" title="'+t[2]+'"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
+  try{if(localStorage.getItem('sbcol'))document.body.classList.add('sbcol');}catch(e){}
+  // updates + log out live in the sidebar foot (desktop rail). on mobile the foot is hidden in the 3-tab dock and revealed inside the "More" sheet.
+  var foot=document.createElement('div');foot.className='sbfoot';
+  [document.querySelector('#app h1 button[onclick*="openUpdates"]'),document.querySelector('#app h1 button[onclick*="logout"]')].forEach(function(n){if(n)foot.appendChild(n);});
+  nav.appendChild(foot);syncThemeSeg();
   var anchor=document.getElementById('ovRow')||fleetPanel||first;anchor.parentNode.insertBefore(nav,anchor);
   function ordP(p){if(p.id==='ovRow')return 1;var h2=p.querySelector('h2'),h=(h2?h2.textContent:'').toLowerCase();
     if(p.classList.contains('attn')&&h.indexOf('needs attention')>=0)return 0;
@@ -185,7 +206,8 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   if(items[0])app.insertBefore(nav,items[0]);
   showTab('overview');enablePanelDrag();}
 // tab icons are static 2KB transparent PNG posters (dark theme inverts via CSS). ponytail: dropped the 9.3MB animated gifs + hover swap — dead weight on every Netlify deploy for a barely-visible desktop-only effect.
-function showTab(name){if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
+function toggleSidebar(){var c=document.body.classList.toggle('sbcol');try{localStorage.setItem('sbcol',c?'1':'');}catch(e){}setTimeout(function(){try{if(MAP)MAP.invalidateSize();}catch(_){}},220);}
+function showTab(name){document.body.classList.remove('navopen');if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
   var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';try{window.scrollTo(0,0);}catch(e){}
@@ -284,11 +306,41 @@ function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Op
 // ponytail: removed cadetToggle/cadetSignIn — charterers now use the same email Sign In (role comes from their account); the shared PNLFLCcadet default password is gone.
 function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // ported from boss updateJul1: charterer sees only charter-update panels
   document.body.classList.add('cadet'); // ponytail: drops the dock-reserved bottom gap (cadet has no dock)
-  var hide=function(el){if(el)el.style.display='none';};hide($('cockpitTabs'));hide($('cards'));
+  var hide=function(el){if(el)el.style.display='none';};hide($('cards'));hide($('mapPanel'));buildCadetNav();
   var f=document.querySelector('#app .filters');if(f)f.style.display='none';
   var ov=$('ovRow');if(ov)ov.style.display='';
-  [].forEach.call(document.querySelectorAll('#app .panel'),function(p){p.style.display=p.classList.contains('cadetok')?'':'none';});
-  var h1=document.querySelector('#app h1');if(h1&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px;margin-left:8px';tag.textContent='Cadet — charter updates only';h1.appendChild(tag);}}
+  [].forEach.call(document.querySelectorAll('#app .panel'),function(p){if(!p.classList.contains('cadetok'))p.style.display='none';});showCadetTab(window._ctab||'fleet');
+  var foot=document.querySelector('#app footer');if(foot&&!$('cadetTag')){var tag=document.createElement('span');tag.id='cadetTag';tag.style.cssText='font-size:12px;font-weight:600;color:#6d28d9;background:#ede9fe;padding:3px 10px;border-radius:8px';tag.textContent='Cadet — charter updates only';foot.insertBefore(tag,foot.firstChild);foot.style.cssText+=';display:flex;justify-content:space-between;align-items:center;text-align:left;gap:12px;flex-wrap:wrap';}}
+var _cadetNav=false,CADET_PANELS=null;
+// cadet gets the same sidebar chrome (theme seg / profile / updates / collapse), but the tab set = the 4 cadet sections. reuse the nav built by buildCockpit; just swap the .ctab buttons.
+function buildCadetNav(){
+  var pOf=function(id){var e=$(id);return e?e.closest('.panel'):null;};
+  CADET_PANELS={fleet:$('ovRow')||pOf('tFleet'),log:pOf('logTable'),compliance:pOf('compliance'),charter:pOf('cVessel')};
+  if(_cadetNav)return;var nav=$('cockpitTabs');if(!nav)return;
+  [].forEach.call(nav.querySelectorAll('.ctab'),function(b){b.remove();});
+  var ct=[['fleet','ship-icon','Fleet'],['log','log-icon','Report log'],['compliance','kpi-icon','Compliance'],['charter','admin-icon','Charter']];
+  var html=ct.map(function(t){return '<button class="ctab primary" data-t="'+t[0]+'" onclick="showCadetTab(\''+t[0]+'\')" title="'+t[2]+'"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
+  var foot=nav.querySelector('.sbfoot');if(foot)foot.insertAdjacentHTML('beforebegin',html);else nav.insertAdjacentHTML('beforeend',html);
+  _cadetNav=true;
+}
+function showCadetTab(key){document.body.classList.remove('navopen');window._ctab=key;var P=CADET_PANELS||{};
+  Object.keys(P).forEach(function(k){if(P[k])P[k].style.display=(k===key)?'':'none';});
+  var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===key);}
+// mobile-only premium account drawer (tap badge). reuses openUpdates()/logout() — no node moving, desktop rail keeps its own.
+function mNav(t){var b=document.querySelector('#cockpitTabs .ctab[data-t="'+t+'"]');if(b)b.click();closeMobileMenu();} // reuse the dock button's showTab/showCadetTab handler
+function mDrawerHTML(){var role=sessionStorage.getItem('pnlrole')||'ops',name=(sessionStorage.getItem('pnlname')||'').replace(/</g,'&lt;');
+  var lbl=({ops:'Operations',admin:'Admin',cadet:'Cadet'})[role]||role,av=myAvatar();
+  var avI=av?'<img src="'+av+'" alt="">':'<span>'+initialsOf(name)+'</span>';
+  var items=[].slice.call(document.querySelectorAll('#cockpitTabs .ctab')).map(function(b){var t=b.dataset.t,tl=b.querySelector('.tl'),label=tl?tl.textContent:t,img=b.querySelector('.ti img'),icon=img?'<img src="'+img.src+'" alt="">':'';
+    return '<button class="mdrawer-nav'+(b.classList.contains('on')?' on':'')+'" onclick="mNav(\''+t+'\')"><span class="mnav-ic">'+icon+'</span>'+label+'</button>';}).join('');
+  return '<div class="mdrawer-scrim" onclick="closeMobileMenu()"></div>'+
+    '<aside class="mdrawer-panel" role="dialog" aria-label="Menu">'+
+      '<div class="mdrawer-head"><div class="mdrawer-prof"><span class="mdrawer-av">'+avI+'</span><div><div class="mdrawer-name">'+(name||'PNL user')+'</div><span class="mdrawer-role">'+lbl+'</span></div></div><button class="mdrawer-x" onclick="closeMobileMenu()" aria-label="Close">×</button></div>'+
+      '<nav class="mdrawer-list">'+items+'</nav>'+
+      '<div class="mdrawer-actions"><button class="mdrawer-primary" onclick="logout()">Log out</button><button class="mdrawer-link" onclick="closeMobileMenu();openUpdates()"><img src="asset/update.png" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;filter:invert(1)">What’s new</button></div>'+
+    '</aside>';}
+function openMobileMenu(){var d=document.getElementById('mDrawer');if(!d){d=document.createElement('div');d.id='mDrawer';document.body.appendChild(d);}d.innerHTML=mDrawerHTML();requestAnimationFrame(function(){document.body.classList.add('mdrawer-open');});}
+function closeMobileMenu(){document.body.classList.remove('mdrawer-open');}
 function enter(){ // real Supabase email login for everyone; role/name come from the account
   var email=($('signinEmail')?$('signinEmail').value.trim():''),pw=$('pw').value,g=$('gerr');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){g.textContent='Enter a valid email';return;}
@@ -316,9 +368,10 @@ function initialsOf(name){return ((name||'').match(/\b[A-Za-z]/g)||['P']).slice(
 function renderUserBadge(){var el=$('userBadge');if(!el)return;
   var role=sessionStorage.getItem('pnlrole')||'ops',name=sessionStorage.getItem('pnlname')||'';
   var lbl=({ops:'Operations',admin:'Admin',cadet:'Cadet'})[role]||role;
+  el.onclick=function(){if(window.matchMedia&&matchMedia('(max-width:680px)').matches)openMobileMenu();}; // mobile: tap badge → account drawer
   var esc=name.replace(/</g,'&lt;'),av=myAvatar();
   var avInner=av?'<img class="ub-av" src="'+av+'" alt="">':'<span class="ub-av">'+initialsOf(name)+'</span>';
-  el.innerHTML='<button class="ub-avbtn" onclick="openAvatarUpload()" title="Change photo" aria-label="Change profile photo">'+avInner+'</button>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
+  el.innerHTML='<button class="ub-avbtn" onclick="event.stopPropagation();openAvatarUpload()" title="Change photo" aria-label="Change profile photo">'+avInner+'</button>'+(name?'<b>'+esc+'</b>':'')+'<span class="ub-role">'+lbl+'</span>';}
 // cover-crop to a 128px square JPEG data URL (few KB) — small enough for user_metadata + a denormalized copy per charter edit
 function resizeAvatar(file,cb){var img=new Image();img.onload=function(){var s=128,c=document.createElement('canvas');c.width=c.height=s;var x=c.getContext('2d');var m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);cb(c.toDataURL('image/jpeg',0.82));};img.onerror=function(){cb(null);};var fr=new FileReader();fr.onload=function(){img.src=fr.result;};fr.onerror=function(){cb(null);};fr.readAsDataURL(file);}
 function saveAvatar(dataUrl){localStorage.setItem('pnlavatar',dataUrl);renderUserBadge();
@@ -343,34 +396,64 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
   drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');handle(e.dataTransfer.files&&e.dataTransfer.files[0]);};
   $('avSave').onclick=function(){if(!pending)return;saveAvatar(pending);ov.remove();};}
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
+// t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
-  {date:'2026-07-04',title:'Live updates',roles:['all'],note:'The dashboard now refreshes the instant a new report arrives — no waiting, no manual refresh.'},
-  {date:'2026-07-04',title:'More accurate data',roles:['all'],note:'Removed duplicate reports and de-spiked the ROB trend so charts and totals reflect the true numbers.'},
-  {date:'2026-07-04',title:'Charter list improved',roles:['cadet','ops','admin'],note:'Newest entry shows on top, editing no longer reorders a row, and Notes stay out of Fleet status (separate Charterer and Note boxes). New entries no longer go missing after a refresh.'},
-  {date:'2026-07-04',title:'Fleet status shows all vessels',roles:['all'],note:'Removed paging on Fleet status — every vessel is visible at once.'},
-  {date:'2026-07-04',title:'Even lighter & faster',roles:['all'],note:'Trimmed heavy icon files — the app loads quicker and updates deploy faster.'},
-  {date:'2026-07-04',title:'Fixed sticky tooltip',roles:['all'],note:'The hire-timeline hover tooltip no longer stays stuck on screen after you move away or click a bar.'},
-  {date:'2026-07-03',title:'Much faster on every device',roles:['all'],note:'Tab icons are now tiny — the app loads far lighter on phone, tablet and PC (no more lag).'},
-  {date:'2026-07-03',title:'Fixed blank tab icons',roles:['all'],note:'Overview and Vessel tabs were missing their icons — restored.'},
-  {date:'2026-07-03',title:'Cleaner tables on mobile',roles:['all'],note:'No more grey highlight box when tapping a table header or row.'},
-  {date:'2026-07-03',title:'5 rows per page',roles:['all'],note:'Fleet status and Reporting compliance now page 5 at a time.'},
-  {date:'2026-07-03',title:'Profile photos',roles:['all'],note:'Tap your badge to upload a photo — it shows on your account and beside your charter edits.'},
-  {date:'2026-07-03',title:'Charter “Last edit”',roles:['cadet','ops','admin'],note:'Every charter row now shows who last edited it, with their photo, date and time.'},
-  {date:'2026-07-03',title:'Deleted charters stay deleted',roles:['cadet'],note:'Removing a charter/status no longer comes back after a data sync.'},
-  {date:'2026-07-03',title:'Voyage on report correction',roles:['ops','admin'],note:'When correcting a report you can now set the voyage number — it appears in Fleet status.'},
-  {date:'2026-07-03',title:'Costs are admin-only',roles:['admin'],note:'Peso prices and values are hidden from operations and cadet views (server + screen).'},
-  {date:'2026-07-02',title:'Fresh look',roles:['all'],note:'Animated tab icons, new dashboard font, and loading skeletons.'}
+  {date:'2026-07-07',t:'fix',title:'Security hardening',roles:['all'],note:'Any text you type (notes, remarks, names, locations) is now safely displayed everywhere — closed a script-injection hole in the tables.'},
+  {date:'2026-07-07',t:'up',title:'Snappier dashboard',roles:['all'],note:'Fleet status no longer re-crunches the whole fleet per row — quicker renders.'},
+  {date:'2026-07-07',t:'up',title:'Premium fuel charts',roles:['all'],note:'The fuel charts got gradient bars, clear value labels and click-to-focus. On the per-voyage chart each vessel now has its own colour (matched on the chips + table) so it’s easy to read.'},
+  {date:'2026-07-07',t:'up',title:'Polished hire timeline',roles:['all'],note:'The Gantt hire timeline now has rounded bars, subtle depth and cleaner date labels.'},
+  {date:'2026-07-07',t:'up',title:'Off-hire burn table',roles:['all'],note:'Sorted smallest-first and given a cleaner premium look.'},
+  {date:'2026-07-07',t:'new',title:'Charter table upgrades',roles:['ops','admin','cadet'],note:'Added a Created date, premium Edit/Remove buttons, and a 📝 you can click to read every remark.'},
+  {date:'2026-07-07',t:'fix',title:'Voyage shows right away',roles:['ops','admin'],note:'A voyage number you set now appears in Fleet status immediately.'},
+  {date:'2026-07-07',t:'fix',title:'Fleet & bot times match',roles:['all'],note:'Fleet status “last update” now uses the same clock as the “latest report via bot” banner.'},
+  {date:'2026-07-07',t:'up',title:'Cleaner, more premium look',roles:['all'],note:'Refreshed the whole dashboard — calmer colours, rounded cards, a single blue accent and subtle motion.'},
+  {date:'2026-07-07',t:'new',title:'Charterer hidden from non-admins',roles:['admin'],note:'The charterer/client name in the charter table now shows only to admins.'},
+  {date:'2026-07-07',t:'new',title:'Charter remarks (internal)',roles:['ops','admin','cadet'],note:'New private Remarks field on a charter period — for internal notes. Shows a 📝 on the row (hover to read); never printed in the table.'},
+  {date:'2026-07-07',t:'fix',title:'Charter “Last edit”',roles:['ops','admin','cadet'],note:'Editing a charter now shows today’s date and your name right away (it was serving a cached old value).'},
+  {date:'2026-07-07',t:'fix',title:'Report log going blank',roles:['all'],note:'The report log no longer turns blank while scrolling.'},
+  {date:'2026-07-07',t:'up',title:'Clearer status names',roles:['all'],note:'Hire statuses now read “On Hire”, “Off Hire”, “Idle” and “Dry Dock”.'},
+  {date:'2026-07-07',t:'new',title:'Mobile navigation',roles:['all'],note:'On phones the menu is now a clean slide-in drawer with your profile, updates and log out; tap your badge or the ☰ button.'},
+  {date:'2026-07-06',t:'new',title:'Profile, theme & log out in the sidebar',roles:['all'],note:'Your photo + name, the light/dark switch, Updates and Log out now sit together at the bottom of the sidebar. Cadet view gets the same sidebar too.'},
+  {date:'2026-07-06',t:'fix',title:'Cut-off name',roles:['all'],note:'Your name now shows in full next to your photo — it was being clipped to just the initials.'},
+  {date:'2026-07-06',t:'new',title:'Side navigation',roles:['all'],note:'On desktop the section tabs now sit in a left sidebar for quicker jumping between views; on phone they stay along the top.'},
+  {date:'2026-07-06',t:'up',title:'Smoother performance',roles:['all'],note:'Hover tooltips and scrolling are rate-limited so the dashboard stays smooth even with a large fleet.'},
+  {date:'2026-07-06',t:'fix',title:'Dark mode fixes',roles:['all'],note:'Report details are now readable in dark mode (the values used to wash out), and the “Back to log” button is clearly visible.'},
+  {date:'2026-07-06',t:'up',title:'Frosted loading screen',roles:['all'],note:'The startup screen now uses a glass look that matches your light or dark theme.'},
+  {date:'2026-07-06',t:'fix',title:'Cleaner “Last edit”',roles:['cadet','ops','admin'],note:'Charter rows only show an editor once they’ve actually been edited — no more misleading dates on untouched rows.'},
+  {date:'2026-07-06',t:'new',title:'Cadet corrections',roles:['ops','admin'],note:'“Corrected by” now includes Cadet, so cadet corrections are attributed correctly.'},
+  {date:'2026-07-06',t:'fix',title:'Voyage no. sticks',roles:['ops','admin'],note:'Adding a voyage number to a corrected report no longer disappears after a refresh.'},
+  {date:'2026-07-04',t:'new',title:'Live updates',roles:['all'],note:'The dashboard now refreshes the instant a new report arrives — no waiting, no manual refresh.'},
+  {date:'2026-07-04',t:'fix',title:'More accurate data',roles:['all'],note:'Removed duplicate reports and de-spiked the ROB trend so charts and totals reflect the true numbers.'},
+  {date:'2026-07-04',t:'up',title:'Charter list improved',roles:['cadet','ops','admin'],note:'Newest entry shows on top, editing no longer reorders a row, and Notes stay out of Fleet status (separate Charterer and Note boxes). New entries no longer go missing after a refresh.'},
+  {date:'2026-07-04',t:'up',title:'Fleet status shows all vessels',roles:['all'],note:'Removed paging on Fleet status — every vessel is visible at once.'},
+  {date:'2026-07-04',t:'up',title:'Even lighter & faster',roles:['all'],note:'Trimmed heavy icon files — the app loads quicker and updates deploy faster.'},
+  {date:'2026-07-04',t:'fix',title:'Sticky tooltip',roles:['all'],note:'The hire-timeline hover tooltip no longer stays stuck on screen after you move away or click a bar.'},
+  {date:'2026-07-03',t:'up',title:'Much faster on every device',roles:['all'],note:'Tab icons are now tiny — the app loads far lighter on phone, tablet and PC (no more lag).'},
+  {date:'2026-07-03',t:'fix',title:'Blank tab icons',roles:['all'],note:'Overview and Vessel tabs were missing their icons — restored.'},
+  {date:'2026-07-03',t:'up',title:'Cleaner tables on mobile',roles:['all'],note:'No more grey highlight box when tapping a table header or row.'},
+  {date:'2026-07-03',t:'up',title:'5 rows per page',roles:['all'],note:'Fleet status and Reporting compliance now page 5 at a time.'},
+  {date:'2026-07-03',t:'new',title:'Profile photos',roles:['all'],note:'Tap your badge to upload a photo — it shows on your account and beside your charter edits.'},
+  {date:'2026-07-03',t:'new',title:'Charter “Last edit”',roles:['cadet','ops','admin'],note:'Every charter row now shows who last edited it, with their photo, date and time.'},
+  {date:'2026-07-03',t:'fix',title:'Deleted charters stay deleted',roles:['cadet'],note:'Removing a charter/status no longer comes back after a data sync.'},
+  {date:'2026-07-03',t:'new',title:'Voyage on report correction',roles:['ops','admin'],note:'When correcting a report you can now set the voyage number — it appears in Fleet status.'},
+  {date:'2026-07-03',t:'new',title:'Costs are admin-only',roles:['admin'],note:'Peso prices and values are hidden from operations and cadet views (server + screen).'},
+  {date:'2026-07-02',t:'up',title:'Fresh look',roles:['all'],note:'Animated tab icons, new dashboard font, and loading skeletons.'}
 ];
+var UPTYPE={new:'New',fix:'Fixed',up:'Improved'};
 function visibleUpdates(){var role=sessionStorage.getItem('pnlrole')||'ops';
   if(role==='admin')return UPDATES; // admin sees everything
   return UPDATES.filter(function(u){return u.roles.indexOf('all')>=0||u.roles.indexOf(role)>=0;});}
 function openUpdates(){if($('upModal'))return;var list=visibleUpdates(),role=sessionStorage.getItem('pnlrole')||'ops';
   var rlbl={cadet:'Cadet',ops:'Operations',admin:'Admin'}[role]||role;
   var items=list.length?list.map(function(u){var tags=u.roles.indexOf('all')>=0?'<span class="uptag all">Everyone</span>':u.roles.map(function(r){return '<span class="uptag">'+({cadet:'Cadet',ops:'Ops',admin:'Admin'}[r]||r)+'</span>';}).join('');
-    return '<div class="upitem"><div class="uptop"><span class="uptitle">'+u.title+'</span><span class="update">'+new Date(u.date).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</span></div><div class="upnote">'+u.note+'</div><div class="uptags">'+(role==='admin'?tags:'')+'</div></div>';}).join(''):'<div class="hint" style="padding:8px 0">No updates for your view yet.</div>';
+    return '<div class="upitem" data-d="'+u.date+'"><div class="uptop"><span class="uptitle"><span class="uptype '+(u.t||'up')+'">'+(UPTYPE[u.t]||'Improved')+'</span>'+u.title+'</span><span class="update">'+new Date(u.date).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</span></div><div class="upnote">'+u.note+'</div><div class="uptags">'+(role==='admin'?tags:'')+'</div></div>';}).join(''):'<div class="hint" style="padding:8px 0">No updates for your view yet.</div>';
+  // date filter chips — reuse .gchip; lets employees jump to what changed on a given day
+  var dates=list.map(function(u){return u.date;}).filter(function(d,i,a){return a.indexOf(d)===i;});
+  var chips='<div class="upchips" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px"><span class="gchip on" onclick="upFilter(this,\'\')">All</span>'+dates.map(function(d){return '<span class="gchip" onclick="upFilter(this,\''+d+'\')">'+new Date(d).toLocaleDateString([],{month:'short',day:'numeric'})+'</span>';}).join('')+'</div>';
   var ov=document.createElement('div');ov.id='upModal';ov.className='avwrap';
-  ov.innerHTML='<div class="avcard upcard"><div class="avhead"><div class="avtitle">✨ What’s new <span class="uphdr">— '+rlbl+' view</span></div><button class="avx" onclick="document.getElementById(\'upModal\').remove()" aria-label="Close">×</button></div><div class="uplist">'+items+'</div></div>';
+  ov.innerHTML='<div class="avcard upcard"><div class="avhead"><div class="avtitle"><img src="asset/update.png" class="upd-ico" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px">What’s new <span class="uphdr">— '+rlbl+' view</span></div><button class="avx" onclick="document.getElementById(\'upModal\').remove()" aria-label="Close">×</button></div>'+chips+'<div class="uplist">'+items+'</div></div>';
   document.body.appendChild(ov);ov.onclick=function(e){if(e.target===ov)ov.remove();};}
+function upFilter(el,d){var m=document.getElementById('upModal');if(!m)return;m.querySelectorAll('.upchips .gchip').forEach(function(c){c.classList.remove('on');});el.classList.add('on');m.querySelectorAll('.upitem').forEach(function(it){it.style.display=(!d||it.dataset.d===d)?'':'none';});}
 // ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
 function $(id){return document.getElementById(id);}
@@ -441,7 +524,7 @@ function scanAnomalies(rs){if(_scanMemo.rs===rs)return _scanMemo.ev;var g=byVess
   ev.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});_scanMemo.rs=rs;_scanMemo.ev=ev;return ev;}
 function scanAiConcerns(rs){var ev=[],g=byVessel(rs),M={me_idle_waste:['Main engine while idle',3],status_mismatch:['Status mismatch (AI)',2],possible_transfer:['Possible transfer',3]};
   for(var v in g){var a=g[v];for(var i=0;i<a.length;i++){var r=a[i],cc=r.ai_concern;if(!cc||cc==='none'||cc==='data_error'||cc==='high_burn')continue;var m=M[cc];if(!m)continue;ev.push({v:v,ts:r.report_ts,t:m[0],d:(r.ai_summary||cc)+(r.ai_confidence!=null?' (AI '+Math.round(r.ai_confidence*100)+'%)':''),s:m[1],loc:r.location,id:r.id,rob:r.rob,prob:(a[i-1]?a[i-1].rob:null),lph:null,hrs:null,ai:1});}}return ev;}
-function idleColor(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'#d92d20':(x.idlePct>=45?'#e8a33b':'#3b7de8');}
+function idleColor(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'#d92d20':(x.idlePct>=45?'#e8a33b':'#0071e3');}
 function idlePillClass(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'hot':(x.idlePct>=45?'warn':'ok');}
 var ANOMEV=[];
 function flagPill(e){var sc={3:'hot',2:'warn',1:'ok'};if(e.t==='Report ≠ GPS')return '<span class="pill" style="background:#ede9fe;color:#6d28d9">'+e.t+'</span>';if(e.t==='Impossible burn')return '<span class="pill" style="background:#1d2939;color:#fff">'+e.t+'</span>';if(e.ai)return '<span class="pill" style="background:#cffafe;color:#0e7490">'+e.t+'</span>';return '<span class="pill '+(sc[e.s]||'warn')+'">'+e.t+'</span>';}
@@ -466,7 +549,7 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;var doing={sea:'Sailing',a
   var lo=Math.max(0,ci-5),hi=Math.min(ser.length-1,ci+5),win=ser.slice(lo,hi+1),hit=ci-lo;
   var labels=win.map(function(r){return new Date(r.report_ts).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});});
   var data=win.map(function(r){return r.rob;});
-  var pcol=win.map(function(r,i){return i===hit?'#b42318':'#2b6cb0';}),prad=win.map(function(r,i){return i===hit?6:3;});
+  var pcol=win.map(function(r,i){return i===hit?'#b42318':'#0071e3';}),prad=win.map(function(r,i){return i===hit?6:3;});
   var sc={3:'hot',2:'warn',1:'ok'};
   var cur=win[hit]||{},prev=win[hit-1]||{};
   var rowsHtml='';function add(k,val){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td style="padding:4px 12px 4px 0;color:#667085;white-space:nowrap;vertical-align:top">'+k+'</td><td style="padding:4px 0;font-weight:600">'+val+'</td></tr>';}
@@ -486,7 +569,7 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;var doing={sea:'Sailing',a
     '<div style="height:220px;margin:12px 0"><canvas id="anomChart"></canvas></div>'+
     '<table style="width:100%;border-collapse:collapse;font-size:14px"><tbody>'+rowsHtml+'</tbody></table>'+
     '<div style="margin-top:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px"><div style="font-weight:700;color:#9a3412;font-size:13px;margin-bottom:4px">WHAT TO DO NEXT</div><div style="font-size:13px;color:#7c2d12;line-height:1.5">'+(ANOMACT[e.t]||'Investigate this report against GPS and the vessel log.')+'</div></div>'+
-    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button onclick="document.getElementById(\'anomModal\').remove();fixReport(\''+(cur.id||e.id)+'\','+(cur.rob!=null?cur.rob:0)+')" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Fix this entry</button>'+
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button onclick="document.getElementById(\'anomModal\').remove();fixReport(\''+(cur.id||e.id)+'\','+(cur.rob!=null?cur.rob:0)+')" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Fix this entry</button>'+
     '<button onclick="document.getElementById(\'anomModal\').remove();viewLog(\''+(cur.id||e.id)+'\')" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">View full report</button>'+
     '<button onclick="document.getElementById(\'anomModal\').remove();fVessel.value=\''+e.v+'\';render();if(window.showTab)showTab(\'vessel\');" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
   document.body.appendChild(ov);
@@ -511,28 +594,28 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   $('a-loss').innerHTML=S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.loss)+' L</li>').join('')||'<li class="hint">none</li>';
   $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';
   $('a-off').innerHTML=S.filter(x=>x.offhireIdle>500).sort((a,b)=>b.offhireIdle-a.offhireIdle).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.offhireIdle)+' L<span class="hint">'+(x.offhireSail>500?' (+'+lit(x.offhireSail)+' L sailing)':'')+'</span></li>').join('')||'<li class="hint">none</li>';
-  if(BAR)BAR.destroy();BAR=new Chart(bar,{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>idleColor(x))}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();}}}});
-  if($('bar2')){if(window.BAR2)window.BAR2.destroy();window.BAR2=new Chart($('bar2'),{type:'bar',data:{labels:S.map(x=>x.vessel),datasets:[{data:S.map(x=>x.consumed),backgroundColor:S.map(x=>idleColor(x))}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}},onClick:(e,el)=>{if(el.length){fVessel.value=S[el[0].index].vessel;render();if(window.showTab)showTab('vessel');}}}});}
+  if(BAR)BAR.destroy();BAR=fuelBar(bar,S,function(e,el){if(el.length){fVessel.value=S[el[0].index].vessel;render();}});
+  if($('bar2')){if(window.BAR2)window.BAR2.destroy();window.BAR2=fuelBar($('bar2'),S,function(e,el){if(el.length){fVessel.value=S[el[0].index].vessel;render();if(window.showTab)showTab('vessel');}});}
   tEnd.innerHTML=tbl(['Vessel','Latest ROB (L)','Avg/day (L)','L/hr at standby','L/hr sailing','Days left'],S.map(x=>[x.vessel,lit(x.lastRob),lit(x.perDay),x.idleLph==null?'—':'<span class="pill '+(x.idleLph>=100?'hot':x.idleLph>=60?'warn':'ok')+'">'+x.idleLph+'</span>'+refTag(x.idleLph,expStandbyLph(x.vessel)),x.moveLph==null?'—':x.moveLph+refTag(x.moveLph,expSailLph(x.vessel)),x.endur==null?'—':'<span class="pill '+(x.endur<7?'hot':x.endur<14?'warn':'ok')+'">'+x.endur.toFixed(1)+'</span>']),S);
-  tCost.innerHTML=tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],S.map(x=>{var _i='<span class="pill '+idlePillClass(x)+'">'+x.idlePct+'%'+(x.idleLph!=null&&x.idleLph>=100?' · '+x.idleLph+'L/hr':'')+'</span>';return IS_ADMIN?[x.vessel,x.company,lit(x.consumed),peso(x.cost),_i]:[x.vessel,x.company,lit(x.consumed),_i];}),S);  const off=S.filter(x=>x.offhire>0).sort((a,b)=>b.offhire-a.offhire);
-  tOff.innerHTML=off.length?tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdle*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off):'<div class="hint">No off-hire burn in this view.</div>';
+  tCost.innerHTML=tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],S.map(x=>{var _i='<span class="pill '+idlePillClass(x)+'">'+x.idlePct+'%'+(x.idleLph!=null&&x.idleLph>=100?' · '+x.idleLph+'L/hr':'')+'</span>';return IS_ADMIN?[x.vessel,x.company,lit(x.consumed),peso(x.cost),_i]:[x.vessel,x.company,lit(x.consumed),_i];}),S);  const off=S.filter(x=>x.offhire>0).sort((a,b)=>a.offhire-b.offhire); // ascending: smallest off-hire burn first
+  tOff.innerHTML=off.length?'<div class="lux">'+tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdle*(x.consumed?x.cost/x.consumed:0)),_p]:[x.vessel,lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off)+'</div>':'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
 function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}); // ponytail: paginated now (25/page), so no DOM-cost cap needed — only a page renders at a time
   var pg=pageWrap('log',all,25);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
-  pg.rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+r.vessel+'</td><td>'+(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#2b6cb0;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#2b6cb0;font-weight:600">fix</a></td></tr>';});
+  pg.rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+esc(r.vessel)+'</td><td>'+esc(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+esc(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#0071e3;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#0071e3;font-weight:600">fix</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;if($('logCount'))$('logCount').textContent=all.length+' reports';}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
-  var rowsHtml='';function add(k,val,hi){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td style="padding:9px 14px 9px 0;color:#667085;white-space:nowrap;vertical-align:top;border-bottom:1px solid #f0f1f4">'+k+'</td><td style="padding:9px 0;font-weight:600;word-break:break-word;border-bottom:1px solid #f0f1f4'+(hi?';color:#b42318':'')+'">'+val+'</td></tr>';}
+  var rowsHtml='';function add(k,val,hi){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td style="padding:9px 14px 9px 0;color:#667085;white-space:nowrap;vertical-align:top;border-bottom:1px solid #f0f1f4">'+k+'</td><td style="padding:9px 0;font-weight:600;word-break:break-word;border-bottom:1px solid #f0f1f4'+(hi?';color:#b42318':'')+'">'+esc(val)+'</td></tr>';}
   add('Vessel',r.vessel);add('Company',r.company);
   add('Report time',new Date(r.report_ts).toLocaleString());
   add('ROB (litres)',lit(r.rob));
   add('Location',r.location);
   add('Status',(doing[r.leg_status]||r.leg_status||''));
-  add('Hire status',r.hire_status);add('Voyage',r.voyage_no||r.voyage);
+  add('Hire status',HIRELBL[r.hire_status]||r.hire_status);add('Voyage',r.voyage_no||r.voyage);
   add('Reported by',r.reported_by);
   if(IS_ADMIN){add('Price / litre',r.price?peso(r.price):'');add('Fuel value',r.price&&r.rob?peso(r.price*r.rob):'');}
   add('Logged into system',r.created_at?new Date(r.created_at).toLocaleString():'');
@@ -541,21 +624,21 @@ function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(
   var raw=r.raw_text||'';
   var rawBlock=raw?'<pre style="white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5;margin:0;overflow:auto">'+esc(raw)+'</pre>'+(r.raw_sender?'<div style="color:#98a2b3;font-size:12px;margin-top:6px">Telegram sender: '+esc(r.raw_sender)+'</div>':'')
     :'<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:14px;color:#7c2d12;font-size:13px;line-height:1.5">The original message text isn’t stored for this report — it was imported in bulk from your earlier Telegram export, so only the extracted fields were kept. Every <b>new</b> report the bot receives from now on stores its full message, which will show here.</div>';
-  var ov=document.createElement('div');ov.id='logModal';ov.style.cssText='position:fixed;inset:0;background:#f4f5f7;z-index:9999;overflow:auto';
-  ov.innerHTML='<div style="position:sticky;top:0;background:#fff;border-bottom:1px solid #e4e7ec;padding:14px 18px;display:flex;align-items:center;gap:14px;z-index:2"><button onclick="document.getElementById(\'logModal\').remove()" style="border:0;background:#f2f4f7;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px">← Back to log</button><div style="font-size:16px;font-weight:700">'+r.vessel+' — report detail</div></div>'+
+  var ov=document.createElement('div');ov.id='logModal';ov.style.cssText='position:fixed;inset:0;background:#f4f5f7;color:#1d2939;z-index:9999;overflow:auto';
+  ov.innerHTML='<div style="position:sticky;top:0;background:#fff;border-bottom:1px solid #e4e7ec;padding:14px 18px;display:flex;align-items:center;gap:14px;z-index:2"><button onclick="document.getElementById(\'logModal\').remove()" style="border:1px solid #d0d5dd;background:#f2f4f7;color:#1d2939;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px">← Back to log</button><div style="font-size:16px;font-weight:700">'+esc(r.vessel)+' — report detail</div></div>'+
     '<div style="max-width:760px;margin:0 auto;padding:22px 18px 60px">'+
     '<div style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.04em;margin-bottom:8px">ORIGINAL TELEGRAM MESSAGE</div>'+rawBlock+
     '<div style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.04em;margin:26px 0 4px">DATA EXTRACTED FROM THIS MESSAGE</div>'+
     '<table style="width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:4px 14px"><tbody>'+rowsHtml+'</tbody></table>'+
-    '<div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><button onclick="document.getElementById(\'logModal\').remove();fixReport(\''+r.id+'\','+(r.rob!=null?r.rob:0)+')" style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Fix this report</button><button onclick="document.getElementById(\'logModal\').remove();fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');" style="background:#fff;border:1px solid #d0d5dd;color:#1d2939;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
+    '<div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><button onclick="document.getElementById(\'logModal\').remove();fixReport(\''+r.id+'\','+(r.rob!=null?r.rob:0)+')" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Fix this report</button><button onclick="document.getElementById(\'logModal\').remove();fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');" style="background:#fff;border:1px solid #d0d5dd;color:#1d2939;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
   document.body.appendChild(ov);window.scrollTo(0,0);}
 function drill(){const v=fVessel.value;if(!v){drillTitle.textContent='Vessel ROB trend';drillNote.textContent='Select a vessel to see its tank level over time.';if(LINE){LINE.destroy();LINE=null;}if($('sndhist'))$('sndhist').innerHTML='';return;}
   const rr=deOutlier(filtered().filter(r=>r.vessel===v).sort((a,b)=>(new Date(a.report_ts)-new Date(b.report_ts))||(new Date(a.created_at||0)-new Date(b.created_at||0))));drillTitle.textContent=v+' — ROB trend';
   if($('bMode'))$('bMode').className='seg'+(colorMode==='mode'?' on':'');if($('bHire'))$('bHire').className='seg'+(colorMode==='hire'?' on':'');
-  const col=i=>{const r=rr[i];if(colorMode==='hire')return (r.hire_status==='off_hire'||r.hire_status==='drydock')?'#b42318':'#3b7de8';var mv=r.ai_status?(r.ai_status==='sailing'||r.ai_status==='maneuvering'):(i>0&&isSailing(rr[i-1].location,r.location,r.leg_status));return mv?'#1a7f43':'#e8a33b';};
+  const col=i=>{const r=rr[i];if(colorMode==='hire')return (r.hire_status==='off_hire'||r.hire_status==='drydock')?'#b42318':'#0071e3';var mv=r.ai_status?(r.ai_status==='sailing'||r.ai_status==='maneuvering'):(i>0&&isSailing(rr[i-1].location,r.location,r.leg_status));return mv?'#1a7f43':'#e8a33b';};
   drillNote.textContent=colorMode==='hire'?'Red = off-hire / drydock (no charter). A drop while red = fuel burned with no client.':'Green = sailing (at sea). Amber = at port / anchor (standby). A drop while amber = fuel burned sitting still.';
   const fmt=function(ts){var d=new Date(ts);return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+String(d.getHours()).padStart(2,'0')+':00';};
-  if(LINE)LINE.destroy();LINE=new Chart(line,{type:'line',data:{labels:rr.map(r=>fmt(r.report_ts)),datasets:[{label:'ROB',data:rr.map(r=>r.rob),borderColor:'#3b7de8',backgroundColor:'rgba(59,125,232,.08)',fill:true,pointRadius:2,pointBackgroundColor:rr.map((r,i)=>col(i)),segment:{borderColor:ctx=>col(ctx.p1DataIndex)},tension:.2}]},options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length){var _r=rr[els[0].index];if(_r&&_r.id)highlightLog(_r.id);}},interaction:{mode:'index',intersect:false},hover:{mode:'index',intersect:false},plugins:{legend:{display:false},zoom:{pan:{enabled:true,mode:'x'},zoom:{wheel:{enabled:true},pinch:{enabled:true},drag:{enabled:true,modifierKey:'shift',backgroundColor:'rgba(59,125,232,.15)'},mode:'x'}},tooltip:{callbacks:{title:items=>items[0].label,afterBody:items=>{const i=items[0].dataIndex,r=rr[i],prev=i>0?rr[i-1].rob:null,burn=(prev!=null&&prev>r.rob)?Math.round(prev-r.rob):0;const out=['Voyage: '+(r.voyage||'—')+(r.charter_type?'  ('+r.charter_type+')':''),'Location: '+(r.location||'—'),'Mode: '+(r.leg_status||'—')+'  |  '+(r.hire_status||'—')];if(burn){out.push('Burned since last: '+burn.toLocaleString()+' L');var _h=i>0?(new Date(r.report_ts)-new Date(rr[i-1].report_ts))/36e5:0;if(_h>0){var _mv=isSailing(rr[i-1].location,r.location,r.leg_status);out.push('Consumption: '+Math.round(burn/_h).toLocaleString()+' L/hr  ('+(_mv?'sailing':'standby')+', over '+(Math.round(_h*10)/10)+' h)');}}return out;}}}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}},x:{ticks:{autoSkip:true,maxTicksLimit:8,maxRotation:0,minRotation:0,font:{size:10}}}}}});
+  if(LINE)LINE.destroy();LINE=new Chart(line,{type:'line',data:{labels:rr.map(r=>fmt(r.report_ts)),datasets:[{label:'ROB',data:rr.map(r=>r.rob),borderColor:'#0071e3',backgroundColor:'rgba(59,125,232,.08)',fill:true,pointRadius:2,pointBackgroundColor:rr.map((r,i)=>col(i)),segment:{borderColor:ctx=>col(ctx.p1DataIndex)},tension:.2}]},options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length){var _r=rr[els[0].index];if(_r&&_r.id)highlightLog(_r.id);}},interaction:{mode:'index',intersect:false},hover:{mode:'index',intersect:false},plugins:{legend:{display:false},zoom:{pan:{enabled:true,mode:'x'},zoom:{wheel:{enabled:true},pinch:{enabled:true},drag:{enabled:true,modifierKey:'shift',backgroundColor:'rgba(59,125,232,.15)'},mode:'x'}},tooltip:{callbacks:{title:items=>items[0].label,afterBody:items=>{const i=items[0].dataIndex,r=rr[i],prev=i>0?rr[i-1].rob:null,burn=(prev!=null&&prev>r.rob)?Math.round(prev-r.rob):0;const out=['Voyage: '+(r.voyage||'—')+(r.charter_type?'  ('+r.charter_type+')':''),'Location: '+esc(r.location||'—'),'Mode: '+(r.leg_status||'—')+'  |  '+(r.hire_status||'—')];if(burn){out.push('Burned since last: '+burn.toLocaleString()+' L');var _h=i>0?(new Date(r.report_ts)-new Date(rr[i-1].report_ts))/36e5:0;if(_h>0){var _mv=isSailing(rr[i-1].location,r.location,r.leg_status);out.push('Consumption: '+Math.round(burn/_h).toLocaleString()+' L/hr  ('+(_mv?'sailing':'standby')+', over '+(Math.round(_h*10)/10)+' h)');}}return out;}}}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}},x:{ticks:{autoSkip:true,maxTicksLimit:8,maxRotation:0,minRotation:0,font:{size:10}}}}}});
   renderSoundings(v);}
 function renderSoundings(v){var box=$('sndhist');if(!box)return;
   var sv=SOUND.filter(function(s){return s.vessel===v;}).sort(function(a,b){return new Date(b.sounded_at)-new Date(a.sounded_at);});
@@ -565,45 +648,57 @@ function renderSoundings(v){var box=$('sndhist');if(!box)return;
   }else{hdr+='<div style="font-size:12px;margin-bottom:8px"><span class="pill hot">No physical sounding yet — overdue</span></div>';box.innerHTML=hdr;return;}
   var h=hdr+'<table><thead><tr><th>Sounded</th><th>Actual ROB</th><th>Reported ROB</th><th>Variance</th><th>By</th></tr></thead><tbody>';
   sv.forEach(function(s){var varc=s.variance_l==null?0:+s.variance_l,cls=Math.abs(varc)>500?'hot':Math.abs(varc)>200?'warn':'ok';
-    h+='<tr><td>'+new Date(s.sounded_at).toLocaleString()+'</td><td>'+lit(s.sounded_rob)+' L</td><td>'+(s.reported_rob==null?'—':lit(s.reported_rob)+' L')+'</td><td><span class="pill '+cls+'">'+(varc>0?'+':'')+lit(varc)+' L</span></td><td>'+(s.sounded_by||'—')+'</td></tr>';});
+    h+='<tr><td>'+new Date(s.sounded_at).toLocaleString()+'</td><td>'+lit(s.sounded_rob)+' L</td><td>'+(s.reported_rob==null?'—':lit(s.reported_rob)+' L')+'</td><td><span class="pill '+cls+'">'+(varc>0?'+':'')+lit(varc)+' L</span></td><td>'+esc(s.sounded_by||'—')+'</td></tr>';});
   box.innerHTML=h+'</tbody></table>';}
 function agoTxt(ts){var ms=Date.now()-new Date(ts);if(ms<0)ms=0;var h=ms/36e5;if(h<1)return Math.max(1,Math.round(ms/6e4))+'m ago';if(h<48)return Math.round(h)+'h ago';return Math.round(h/24)+'d ago';} // ported from boss updateJul1
-function curCharter(v){var t=new Date().toISOString().slice(0,10),best=null;CHARTERS.forEach(function(c){if(c.vessel!==v)return;if(c.start_date>t)return;if(c.end_date&&c.end_date<t)return;if(!best||c.start_date>best.start_date)best=c;});return best;}
+function curCharter(v){var t=new Date().toISOString().slice(0,10),best=null,bt=-1;CHARTERS.forEach(function(c){if(c.vessel!==v)return;if(c.start_date>t)return;if(c.end_date&&c.end_date<t)return;var k=+new Date(c.updated_at||c.created_at||c.start_date+'T00:00:00Z');if(!best||k>bt){best=c;bt=k;}});return best;} // pick the most-recently-edited active period (was latest start_date, so a just-set charterer on a same-start period never surfaced)
 function fleetHire(r){var cc=curCharter(r.vessel);return cc?cc.status:r.hire_status;}
 function fleetCharterer(r){var cc=curCharter(r.vessel);return cc?(cc.charterer||null):r.charterer;} // note no longer leaks into Fleet status — charterer only
+function latestVoyage(a){if(a)for(var i=a.length-1;i>=0;i--){if(a[i].voyage!=null&&a[i].voyage!=='')return a[i].voyage;}return null;} // vessel's most-recent non-empty voyage; caller passes the already-grouped array (was re-grouping the whole fleet per row)
 function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.value;
   var list=(ALLVESSELS&&ALLVESSELS.length)?ALLVESSELS:Object.keys(g).map(function(n){return {name:n};});
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var withData=[],noData=[];
   list.forEach(function(vv){var name=vv.name;if(fv&&name!==fv)return;if(fc&&vv.company&&vv.company!==fc)return;
     var a=g[name];if(a&&a.length)withData.push(a[a.length-1]);else noData.push(vv);});
-  withData.sort(function(a,b){return new Date(b.report_ts)-new Date(a.report_ts);});
+  withData.sort(function(a,b){return new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);}); // received clock, matches the "latest via bot" banner
   noData.sort(function(a,b){return a.name<b.name?-1:1;});
   var pg={rows:withData,nav:''}; // ponytail: no pagination — only ~10 vessels, show them all
   if(window.matchMedia&&matchMedia('(max-width:680px)').matches){var hm='';
-    pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
-      hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+r.vessel+'</span><span class="pill '+hc+'">'+(hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+fleetCharterer(r)+' · ':'')+(r.voyage?'Voy '+r.voyage+' · ':'')+'updated '+agoTxt(r.report_ts)+'</div></div>';});
+    pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea',voy=latestVoyage(g[r.vessel]);
+      hm+='<div class="fcard" data-v="'+r.vessel+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><div class="fc-top"><span class="fc-v">'+esc(r.vessel)+'</span><span class="pill '+hc+'">'+(HIRELBL[hs]||hs||'—')+'</span></div><div class="fc-sub">'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+' · '+esc(r.location||'—')+'</div><div class="fc-meta">'+(fleetCharterer(r)?'👤 '+esc(fleetCharterer(r))+' · ':'')+(voy?'Voy '+voy+' · ':'')+'updated '+agoTxt(r.created_at||r.report_ts)+'</div></div>';});
     hm+=pg.nav;
     if(noData.length)hm+='<div class="fc-meta" style="margin-top:8px;line-height:1.8"><b>No data yet:</b> '+noData.map(function(v){return v.name;}).join(', ')+'</div>';
     $('tFleet').innerHTML=hm;return;}
   var h='<table><thead><tr><th>Vessel</th><th>Doing</th><th>Location</th><th>Hire</th><th>Charterer</th><th>Voy</th><th>Last update</th></tr></thead><tbody>';
-  pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea';
-    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+r.vessel+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(hs||'—')+'</span></td><td>'+(fleetCharterer(r)||'—')+'</td><td>'+(r.voyage||'—')+'</td><td title="'+new Date(r.report_ts).toLocaleString()+'">'+agoTxt(r.report_ts)+'</td></tr>';});
+  pg.rows.forEach(function(r){var hs=fleetHire(r),hc=(hs==='off_hire'||hs==='idle')?'warn':hs==='drydock'?'hot':'ok',mv=r.leg_status==='sea',voy=latestVoyage(g[r.vessel]);
+    h+='<tr data-v="'+r.vessel+'" style="cursor:pointer" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');"><td>'+esc(r.vessel)+'</td><td>'+(mv?'<b>':'')+(doing[r.leg_status]||r.leg_status||'—')+(mv?'</b>':'')+'</td><td>'+esc(r.location||'—')+'</td><td><span class="pill '+hc+'">'+(HIRELBL[hs]||hs||'—')+'</span></td><td>'+esc(fleetCharterer(r)||'—')+'</td><td>'+(voy||'—')+'</td><td title="'+new Date(r.created_at||r.report_ts).toLocaleString()+'">'+agoTxt(r.created_at||r.report_ts)+'</td></tr>';});
   if(noData.length)h+='<tr><td colspan="7" style="text-align:left;color:#98a2b3;font-size:12px;padding:8px 0">'+noData.length+' vessel'+(noData.length>1?'s':'')+' not yet reporting (hidden until first report)</td></tr>';
   $('tFleet').innerHTML=h+'</tbody></table>'+pg.nav;}
 var GSEG=[];
+function shade(hex,amt){var c=String(hex).replace('#','');if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];var n=parseInt(c,16),r=Math.max(0,Math.min(255,(n>>16)+amt)),g=Math.max(0,Math.min(255,((n>>8)&255)+amt)),b=Math.max(0,Math.min(255,(n&255)+amt));return 'rgb('+r+','+g+','+b+')';}
+var VPAL=['#0071e3','#1a7f43','#e8a33b','#b4468f','#0ca5b0','#d0453b','#6d5ae0','#c9821f','#2bb673','#3a7bd5','#e0629b','#7a8ca0','#8e44ad','#00a3a3','#e2711d','#4b6584']; // 16 distinct premium hues
+var _vcMap=null;
+function vesselColor(v){var src=(ALLVESSELS&&ALLVESSELS.length)?ALLVESSELS.map(function(x){return x.name;}):Array.from(new Set((typeof ROWS!=='undefined'?ROWS:[]).map(function(r){return r.vessel;})));src=src.filter(Boolean);
+  if(!_vcMap||_vcMap._n!==src.length){_vcMap={_n:src.length};src.slice().sort().forEach(function(n,i){_vcMap[n]=VPAL[i%VPAL.length];});} // index-based → unique per vessel (no hash collisions) for the ~fleet size
+  if(_vcMap[v])return _vcMap[v];var s=0,x=String(v||'');for(var j=0;j<x.length;j++)s=(s*31+x.charCodeAt(j))>>>0;return VPAL[s%VPAL.length];} // fallback for a vessel not in the fleet list
+var _barShadow={id:'barShadow',beforeDatasetDraw:function(c){c.ctx.save();c.ctx.shadowColor='rgba(16,24,40,.25)';c.ctx.shadowBlur=12;c.ctx.shadowOffsetY=5;},afterDatasetDraw:function(c){c.ctx.restore();}}; // soft depth under bars (premium feel, no data-distorting 3D)
+function _barLabels(vals){return {id:'barLabels',afterDatasetsDraw:function(c){var ctx=c.ctx,m=c.getDatasetMeta(0);ctx.save();ctx.font='600 11px Inter,sans-serif';ctx.fillStyle=(getComputedStyle(document.documentElement).getPropertyValue('--muted')||'#6e6e73').trim();ctx.textAlign='center';m.data.forEach(function(bar,i){var v=vals[i];if(v==null)return;ctx.fillText(v>=1000?Math.round(v/1000)+'k':v,bar.x,bar.y-7);});ctx.restore();}};}
+function fuelBar(cv,S,onClick){var vals=S.map(function(x){return x.consumed;}),cols=S.map(function(x){return idleColor(x);});
+  function grad(ctx){var base=cols[ctx.dataIndex]||'#0071e3',a=ctx.chart.chartArea;if(!a)return base;var g=ctx.chart.ctx.createLinearGradient(0,a.bottom,0,a.top);g.addColorStop(0,base);g.addColorStop(1,shade(base,34));return g;}
+  return new Chart(cv,{type:'bar',data:{labels:S.map(function(x){return x.vessel;}),datasets:[{data:vals,backgroundColor:grad,hoverBackgroundColor:function(ctx){return shade(cols[ctx.dataIndex]||'#0071e3',-14);},borderRadius:8,borderSkipped:false,maxBarThickness:54}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{padding:10,displayColors:false,callbacks:{label:function(i){return ' '+i.raw.toLocaleString()+' L';}}}},scales:{y:{border:{display:false},grid:{color:'rgba(120,130,150,.12)'},ticks:{callback:function(v){return v.toLocaleString();},font:{size:11}}},x:{border:{display:false},grid:{display:false},ticks:{font:{size:11},autoSkip:false,maxRotation:0}}},onClick:onClick},plugins:[_barShadow,_barLabels(vals)]});}
 function renderGantt(){var all=filtered();if(!all.length){$('gantt').innerHTML='';GSEG=[];return;}
   var g=byVessel(all),t0=Math.min.apply(null,all.map(function(r){return +new Date(r.report_ts);})),t1=Math.max.apply(null,all.map(function(r){return +new Date(r.report_ts);})),span=(t1-t0)||1;
   var color={on_hire:'#1a7f43',off_hire:'#e8a33b',drydock:'#9aa3af',idle:'#cf5c36'},names=Object.keys(g).sort();GSEG=[];
   var D=function(ms){return new Date(ms).toLocaleDateString([],{month:'short',day:'numeric'});};
   var ticks=6,axis='',grid='';for(var i=0;i<=ticks;i++){var pct=100*i/ticks,tms=t0+span*i/ticks;
-    axis+='<span style="position:absolute;left:'+pct+'%;transform:translateX(-50%);font-size:10px;color:#8b95a3;white-space:nowrap">'+D(tms)+'</span>';
-    grid+='<div style="position:absolute;left:'+pct+'%;top:0;bottom:0;width:1px;background:#eef1f4"></div>';}
+    axis+='<span style="position:absolute;left:'+pct+'%;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap">'+D(tms)+'</span>';
+    grid+='<div style="position:absolute;left:'+pct+'%;top:0;bottom:0;width:1px;background:var(--border)"></div>';}
   var rows='';
   names.forEach(function(v){var a=g[v],segs=[],cur=null;
     a.forEach(function(r){var st=r.hire_status||'unknown',ts=+new Date(r.report_ts);if(!cur||cur.st!==st){cur={st:st,start:ts,end:ts,rows:[r]};segs.push(cur);}else{cur.end=ts;cur.rows.push(r);}});
     if(segs.length)segs[segs.length-1].end=t1;
-    var bar='';segs.forEach(function(s){var w=100*(s.end-s.start)/span;if(w<0.3)return;var si=GSEG.length;GSEG.push({v:v,s:s});bar+='<div class="gseg" data-si="'+si+'" data-v="'+v+'" style="width:'+w+'%;background:'+(color[s.st]||'#c7cdd6')+'"></div>';});
+    var bar='';segs.forEach(function(s){var w=100*(s.end-s.start)/span;if(w<0.3)return;var si=GSEG.length;GSEG.push({v:v,s:s});bar+='<div class="gseg" data-si="'+si+'" data-v="'+v+'" style="width:'+w+'%;background-color:'+(color[s.st]||'#c7cdd6')+'"></div>';});
     rows+='<div class="grow"><span class="glabel">'+v+'</span><div class="gbar">'+bar+'</div></div>';});
   $('gantt').innerHTML='<div style="position:relative;margin-left:96px;height:14px;margin-bottom:4px">'+axis+'</div><div style="position:relative"><div style="position:absolute;left:96px;right:0;top:0;bottom:0;pointer-events:none">'+grid+'</div>'+rows+'</div>';
   wireGantt();}
@@ -623,20 +718,22 @@ function wireGantt(){var tip=$('gtip');if(!tip){tip=document.createElement('div'
       var rep=s.rows.slice(-6).map(function(r){return '&nbsp;&nbsp;'+DT(r.report_ts)+' — '+(doing[r.leg_status]||r.leg_status||'?')+(r.location?' @ '+r.location:'');}).join('<br>');
       tip.innerHTML='<b>'+d.v+' — '+s.st.toUpperCase().replace('_','-')+'</b><br>'+D(s.start)+' → '+D(s.end)+' · '+s.rows.length+' report(s)'+(voys.length?'<br>Voyage: '+voys.join(', '):'')+(locs.length?'<br>Location: '+locs.slice(0,4).join(' | '):'')+'<br><span style="opacity:.55">Recent reports (verify):</span><br>'+rep;
       tip.style.display='block';};
-    el.onmousemove=function(e){tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=(e.clientY+14)+'px';};
+    el.onmousemove=throttle(function(e){tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=(e.clientY+14)+'px';},24); // ~40fps, was per-pixel layout thrash
     el.onmouseleave=function(){tip.style.display='none';};});}
 const DATA_API='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/fuel-portal'; // ponytail: read side on NEW; other consts still old until their functions deploy on new
 const INTERPRETAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/interpret-report';
 function loadRules(){if(!$('ruleList'))return;fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&rules=1').then(function(r){return r.json();}).then(function(rs){if(!Array.isArray(rs))return;$('ruleList').innerHTML='<div class="hint" style="margin:6px 0 4px">Current rulebook ('+rs.length+') — read on every interpretation:</div>'+rs.map(function(x){return '<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #f0f1f4">• '+x.rule+' <a href="#" onclick="delRule(\''+x.id+'\');return false;" style="color:#b42318;font-weight:600;margin-left:4px">remove</a></div>';}).join('');}).catch(function(){});}
 function teachRule(){var el=$('ruleInput');if(!el)return;var t=el.value.trim();if(!t){return;}var m=$('ruleMsg');m.style.color='#6b7686';m.textContent='Saving…';fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addRule:t})}).then(function(r){return r.json();}).then(function(){el.value='';m.style.color='#1a7f43';m.textContent='Added ✓ — every new report now follows this';loadRules();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadRules();});}
-async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)); // JWT decides admin server-side
+async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&_='+Date.now(),{cache:'no-store'}); // JWT decides admin server-side; no-store+buster so a just-saved voyage/correction isn't hidden by a cached GET
   if(res.status===401){showLoader(false);gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
-  document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='block';renderUserBadge();
+  document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='flex';renderUserBadge();
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
   // precision: drop exact-duplicate reports (backfill produced x2 identical rows) that skewed report counts + the ROB trend
-  var _seen={};ROWS=ROWS.filter(function(r){var k=r.vessel+'|'+r.report_ts+'|'+r.fuel_type+'|'+r.rob;if(_seen[k])return false;_seen[k]=1;return true;});
+  // when two rows share vessel|ts|fuel|rob, keep the one carrying a correction/voyage — else a correction hides behind its untouched twin after refresh. position = first-seen.
+  var _score=function(r){return (r.corrected_by?2:0)+((r.voyage!=null&&r.voyage!=='')?1:0);};
+  var _idx={},_keep=[];ROWS.forEach(function(r){var k=r.vessel+'|'+r.report_ts+'|'+r.fuel_type+'|'+r.rob;if(_idx[k]===undefined){_idx[k]=_keep.length;_keep.push(r);}else if(_score(r)>_score(_keep[_idx[k]]))_keep[_idx[k]]=r;});ROWS=_keep;
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
   const cos=[...new Set(ALLVESSELS.map(v=>v.company).filter(Boolean))].sort(),ves=ALLVESSELS.map(v=>v.name).slice().sort();
@@ -656,7 +753,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURICom
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
@@ -667,7 +764,7 @@ function focusVessel(imei){if(!imei){var all=Object.keys(GMARKERS).map(function(
 function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">All vessels</option>';
   if(!ps.length){$('gpsMeta').textContent='— no trackers reporting yet';$('gpsList').textContent='';return;}
   ps.forEach(function(p){if(isNaN(p.lat)||isNaN(p.lng))return;
-    var fix=p.gps_time?new Date(p.gps_time.replace(' ','T')+'Z'):null,ageH=fix?Math.round((now-fix.getTime())/3600000):null,stale=ageH!=null&&ageH>12,moving=p.speed>0.5,col=stale?'#e8a33b':(moving?'#1a7f43':'#2b6cb0');
+    var fix=p.gps_time?new Date(p.gps_time.replace(' ','T')+'Z'):null,ageH=fix?Math.round((now-fix.getTime())/3600000):null,stale=ageH!=null&&ageH>12,moving=p.speed>0.5,col=stale?'#e8a33b':(moving?'#1a7f43':'#0071e3');
     var mr=matchRep(p.name,RG),sym='○',symTxt='no report coords to compare';
     if(mr){var dist=hav(p.lat,p.lng,mr.g.lat,mr.g.lng)/1852,repAgeH=(now-mr.g.t)/3600000;
       if(repAgeH>72){sym='⏸';symTxt='last report >3 days old ('+dist.toFixed(1)+' NM)';}
@@ -691,10 +788,10 @@ function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers
     TRACK=(d&&d.track)||[];if(!TRACK.length){$('gpsMeta').textContent='— no route data for that window';$('playbar').style.display='none';return;}
     var line=TRACK.map(function(t){return [t.lat,t.lng];});
     L.polyline(line,{color:'#9ab8e0',weight:3,opacity:.55}).addTo(ROUTELAYER);
-    TRAVELED=L.polyline([],{color:'#2b6cb0',weight:4,opacity:.95}).addTo(ROUTELAYER);
+    TRAVELED=L.polyline([],{color:'#0071e3',weight:4,opacity:.95}).addTo(ROUTELAYER);
     L.circleMarker(line[0],{radius:6,color:'#fff',fillColor:'#1a7f43',fillOpacity:1,weight:2}).bindPopup('Start: '+(TRACK[0].gps_time||'')).addTo(ROUTELAYER);
     L.circleMarker(line[line.length-1],{radius:6,color:'#fff',fillColor:'#c0392b',fillOpacity:1,weight:2}).bindPopup('End: '+(TRACK[TRACK.length-1].gps_time||'')).addTo(ROUTELAYER);
-    PLAYMARK=L.marker(line[0],{icon:L.divIcon({className:'shipdiv',html:'<div class="shipmk"><div class="shiphd" style="background:#2b6cb0"><span>⛴</span></div></div>',iconSize:[0,0],iconAnchor:[0,0]})}).addTo(ROUTELAYER);
+    PLAYMARK=L.marker(line[0],{icon:L.divIcon({className:'shipdiv',html:'<div class="shipmk"><div class="shiphd" style="background:#0071e3"><span>⛴</span></div></div>',iconSize:[0,0],iconAnchor:[0,0]})}).addTo(ROUTELAYER);
     var dist=0;for(var i=1;i<TRACK.length;i++)dist+=hav(TRACK[i-1].lat,TRACK[i-1].lng,TRACK[i].lat,TRACK[i].lng);dist=dist/1852;
     var dt0=TRACK[0].gps_time,dt1=TRACK[TRACK.length-1].gps_time,dur=0;try{dur=(new Date(dt1.replace(' ','T')+'Z')-new Date(dt0.replace(' ','T')+'Z'))/3600000;}catch(e){}
     $('playSummary').innerHTML='<b>'+dist.toFixed(1)+' nmi</b> · '+TRACK.length+' fixes'+(dur>0?' · '+dur.toFixed(0)+'h':'')+' · '+dt0+' → '+dt1;
@@ -721,7 +818,7 @@ var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,36000
 window.addEventListener('scroll',throttle(resetIdle,1000),{passive:true});resetIdle(); // ponytail: throttle scroll, fires per-pixel otherwise
 var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
 async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=document.getElementById('app');if(!ap||ap.style.display==='none')return;
-  var d=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();});
+  var d=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();});
   if(!Array.isArray(d)||!d.length)return;
   var mx=Math.max.apply(null,d.map(function(x){return +new Date(x.created_at||x.report_ts);}));
   if(window._maxSeen&&mx>window._maxSeen){load();}window._maxSeen=Math.max(window._maxSeen||0,mx);}catch(e){}}
@@ -734,5 +831,14 @@ function initRealtime(){if(_rt||!window.supabase)return;
     var refetch=debounce(function(){var ap=document.getElementById('app');if(ap&&ap.style.display!=='none'&&sessionStorage.getItem('pnlrole'))load();},1200);
     _rt=sb.channel('reports').on('broadcast',{event:'new'},refetch).subscribe();
   }catch(e){_rt=null;}}
+// tell every other open session to re-fetch after a charter change (reports already ping via the webhook). self:false → sender doesn't reload twice.
+function rtPing(){try{if(_rt)_rt.send({type:'broadcast',event:'new'});}catch(e){}}
+// safe motion: GSAP core + ScrollTrigger only (no scroll hijack). reduced-motion respected; clearProps means nothing can get stuck invisible even if a hidden-tab panel fires while display:none.
+function initMotion(){if(window._motion||!window.gsap)return;window._motion=true;
+  try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    var g=window.gsap;g.defaults({ease:'power2.out'});
+    g.from('#cockpitTabs .ctab',{opacity:0,x:-10,duration:.4,stagger:.05,clearProps:'all'});
+    // ponytail: dropped the panel ScrollTrigger reveal — panels are shown/hidden by tab switching, so ScrollTrigger's cached positions went stale and left the Report-log panel stuck invisible on scroll. Tab stagger is enough.
+  }catch(e){}}
 function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
 try{document.querySelectorAll('.pweye').forEach(function(b){b.innerHTML=SVG_EYE;});if(window.caStrength)caStrength();}catch(e){} // init eye icons + signup strength meter
