@@ -54,7 +54,30 @@ html{scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
 .chartbox{position:relative;height:280px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:13px 16px;border-bottom:1px solid var(--border)}th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding-top:8px;padding-bottom:10px}tbody tr{cursor:pointer;transition:background .12s ease}tbody tr:hover{background:var(--hover)}
-.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}.hot{background:var(--danger-bg);color:var(--danger-fg)}.warn{background:var(--warn-bg);color:var(--warn-fg)}.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}.hot{background:var(--danger-bg);color:var(--danger-fg)}.warn{background:var(--warn-bg);color:var(--warn-fg)}.ok{background:var(--ok-bg);color:var(--ok-fg)}.mid{background:#fff1e6;color:#c2410c}
+html[data-theme=dark] .mid{background:rgba(251,146,60,.18);color:#fb923c} /* orange tier — clear amber that reads on dark */
+.done{background:var(--hover);color:var(--muted)} /* resolved/handled — muted so live "Open" (green) pops */
+/* premium anomaly flag pills — translucent tints work on light+dark, leading severity dot, single line */
+.fpill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:4px 11px;border-radius:20px;font-size:11px;font-weight:600;line-height:1.4;border:1px solid transparent}
+.fpill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.fpill.red{background:rgba(224,120,120,.14);color:#c0362f;border-color:rgba(224,120,120,.3)}
+.fpill.amber{background:rgba(220,160,60,.16);color:#a5620a;border-color:rgba(220,160,60,.32)}
+.fpill.green{background:rgba(110,190,150,.16);color:#1a7f43;border-color:rgba(110,190,150,.32)}
+.fpill.teal{background:rgba(45,160,175,.14);color:#0e7490;border-color:rgba(45,160,175,.3)}
+.fpill.indigo{background:rgba(120,110,230,.14);color:#5b3fd0;border-color:rgba(120,110,230,.3)}
+.fpill.slate{background:rgba(120,130,150,.18);color:#334155;border-color:rgba(120,130,150,.32)}
+html[data-theme=dark] .fpill.red{color:#f0928f}html[data-theme=dark] .fpill.amber{color:#e3b862}html[data-theme=dark] .fpill.green{color:#8fd0a8}html[data-theme=dark] .fpill.teal{color:#5ecfe0}html[data-theme=dark] .fpill.indigo{color:#a99bf5}html[data-theme=dark] .fpill.slate{color:#c3ccd8}
+.anom-detail{text-align:justify;max-width:380px}
+/* 30-day anomaly heatmap — empty cell recedes so real flags pop; warm severity ramp; theme-aware */
+.hc{display:inline-block;width:6px;height:14px;margin-right:2px;border-radius:2px;vertical-align:middle}
+.hc0{background:#eef0f3}.hc1{background:#fcd34d}.hc2{background:#f59e0b}.hc3{background:#dc2626}
+html[data-theme=dark] .hc0{background:rgba(255,255,255,.07)}html[data-theme=dark] .hc1{background:#eab308}html[data-theme=dark] .hc2{background:#f97316}html[data-theme=dark] .hc3{background:#ef4444}
+/* premium trend chip */
+.tchip{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.tchip.down{background:rgba(110,190,150,.16);color:#1a7f43;border-color:rgba(110,190,150,.3)}
+.tchip.up{background:rgba(224,120,120,.14);color:#c0362f;border-color:rgba(224,120,120,.3)}
+.tchip.flat{background:var(--hover);color:var(--muted2)}
+html[data-theme=dark] .tchip.down{color:#8fd0a8}html[data-theme=dark] .tchip.up{color:#f0928f}
 .hint{font-size:11px;color:var(--muted2)}.err{background:var(--danger-bg);color:var(--danger-fg);padding:10px;border-radius:8px;font-size:12px;margin-top:8px}
 .seg{font-size:11px;padding:3px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer;margin-right:4px}.seg.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .botbanner{background:var(--info-bg);border:1px solid var(--info-bd);border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:13px;color:var(--text);line-height:1.5}.botbanner .ico{width:26px;height:26px;padding:5px;margin-right:9px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.14),0 0 0 1px rgba(15,23,42,.05);vertical-align:middle;object-fit:contain;box-sizing:border-box}.botbanner b{color:var(--text)}.botbanner .t{color:var(--muted);font-size:12px}.botbanner.fresh{animation:flash 1.4s ease 2}@keyframes flash{0%,100%{background:var(--info-bg)}50%{background:var(--hover)}}
@@ -87,6 +110,14 @@ tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
 .ctab .ti img{width:20px;height:20px;object-fit:contain;display:block}
 html[data-theme=dark] .ctab .ti img{filter:invert(1)} /* posters are black alpha-art → white on dark */
 html[data-theme=dark] .upd-ico{filter:invert(1)} /* update.png is a black line icon → white on dark */
+/* header/rail Updates + Log out buttons — one class so the vertical rail can restyle them cleanly (was header-tuned inline styles, messy in the rail) */
+.hbtn{font-size:13px;font-weight:600;padding:7px 14px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:border-color .15s ease,background .15s ease}
+.hbtn:hover{border-color:var(--accent)}
+/* header icon (no badge). full-colour PNGs — do NOT invert in dark (invert scrambled the colours) */
+.h2ico{width:22px;height:22px;vertical-align:-4px;margin-right:7px}
+/* report-log search field */
+.logsearch{width:100%;max-width:340px;margin:0 0 14px;padding:9px 12px 9px 34px;border-radius:10px;font-size:13px;box-shadow:0 1px 2px rgba(15,23,42,.06);background-repeat:no-repeat;background-position:left 11px center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")}
+.logsearch:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.18)}
 /* the header theme/profile/updates controls were moved into the tab nav. these look rules apply at ALL widths (so mobile top-bar keeps them usable); the floating-rail positioning is desktop-only below. */
 #app h1 #themeBtn{display:none} /* replaced everywhere by the Light/Dark segmented control */
 .sbtoggle{display:none} /* collapse only exists in the desktop rail */
@@ -99,11 +130,6 @@ html[data-theme=dark] .upd-ico{filter:invert(1)} /* update.png is a black line i
 .sbfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #cockpitTabs .ctab.on{background:rgba(0,102,204,.12);color:var(--accent)} /* light: lavender pill */
 html[data-theme=dark] #cockpitTabs .ctab.on{background:var(--hover);color:var(--text)} /* dark: filled elevated box + white text */
-/* tab entrance stagger — pure CSS (was a whole GSAP lib for this one effect) */
-@keyframes ctabIn{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:none}}
-#cockpitTabs .ctab{animation:ctabIn .4s cubic-bezier(.22,.61,.36,1) both}
-#cockpitTabs .ctab:nth-child(2){animation-delay:.04s}#cockpitTabs .ctab:nth-child(3){animation-delay:.08s}#cockpitTabs .ctab:nth-child(4){animation-delay:.12s}#cockpitTabs .ctab:nth-child(5){animation-delay:.16s}#cockpitTabs .ctab:nth-child(6){animation-delay:.2s}#cockpitTabs .ctab:nth-child(7){animation-delay:.24s}#cockpitTabs .ctab:nth-child(8){animation-delay:.28s}#cockpitTabs .ctab:nth-child(9){animation-delay:.32s}
-@media(prefers-reduced-motion:reduce){#cockpitTabs .ctab{animation:none}}
 /* desktop: same buttons laid out as a floating rounded rail (codepen wvpBmrq). below 1000px = wrap-around top bar. #app is dashboard-only (login gate untouched). */
 @media(min-width:1000px){
   #app{margin-left:236px;transition:margin-left .2s}
@@ -127,7 +153,8 @@ html[data-theme=dark] #cockpitTabs .ctab.on{background:var(--hover);color:var(--
   #cockpitTabs .sbfoot .userbadge b{overflow:visible;white-space:normal;font-size:13px;color:var(--accent)}
   #cockpitTabs .sbfoot .userbadge .ub-av{width:30px;height:30px;flex-basis:30px}
   #cockpitTabs .sbfoot .userbadge .ub-role{display:none} /* reference shows just name; role lives in the header tag */
-  #cockpitTabs .sbfoot button{width:100%;justify-content:center}
+  #cockpitTabs .sbfoot .hbtn{width:100%;justify-content:flex-start;gap:10px;padding:10px 14px;border-radius:12px} /* rail: clean left-aligned rows matching the tab buttons */
+  #cockpitTabs .sbfoot .hbtn:hover{background:var(--hover);border-color:var(--accent)}
   body.sbcol #cockpitTabs .sbfoot{align-items:center}
   body.sbcol #cockpitTabs .sbfoot .userbadge b,body.sbcol #cockpitTabs .sbfoot .userbadge .ub-role{display:none}
   body.sbcol #cockpitTabs .sbfoot .userbadge{padding:3px;border:0;background:transparent}
