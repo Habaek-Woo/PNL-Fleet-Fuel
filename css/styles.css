@@ -1,7 +1,19 @@
 :root{color-scheme:light;--bg:#f5f5f7;--surface:#ffffff;--text:#1d1d1f;--muted:#6e6e73;--muted2:#86868b;--border:#e5e5ea;--border2:#d2d2d7;--hover:#ececf0;--accent:#0066cc;--accent-fg:#ffffff;
   --danger-bg:#fdecec;--danger-fg:#b42318;--warn-bg:#fef6e7;--warn-fg:#b25e09;--ok-bg:#eafaf0;--ok-fg:#1a7f43;--info-bg:#eef4ff;--info-bd:#c7dbff;--attn-bg:#fffaf9;--attn-bd:#f3c6c0}
-html[data-theme=dark]{color-scheme:dark;--bg:#1d1d1f;--surface:#272729;--text:#f5f5f7;--muted:#a1a1a6;--muted2:#8e8e93;--border:#38383a;--border2:#48484a;--hover:#2f2f31;--accent:#2997ff;--accent-fg:#ffffff;
-  --danger-bg:rgba(248,113,113,.15);--danger-fg:#fca5a5;--warn-bg:rgba(251,191,36,.15);--warn-fg:#fcd34d;--ok-bg:rgba(52,211,153,.15);--ok-fg:#6ee7b7;--info-bg:rgba(96,165,250,.14);--info-bd:rgba(96,165,250,.32);--attn-bg:rgba(248,113,113,.07);--attn-bd:rgba(248,113,113,.3)}
+/* dark: #121212/#1A1A1A depth, subtly tinted with #03000D personality; text = white@opacity (blends with the tint); colours muted so they don't look dirty on black */
+html[data-theme=dark]{color-scheme:dark;--bg:#0F0E15;--surface:#1A1922;--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.60);--muted2:rgba(255,255,255,.42);--border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.17);--hover:rgba(255,255,255,.055);--accent:#5b93d6;--accent-fg:#ffffff;
+  --danger-bg:rgba(224,120,120,.16);--danger-fg:#e0928f;--warn-bg:rgba(220,180,90,.15);--warn-fg:#dcc074;--ok-bg:rgba(110,190,150,.15);--ok-fg:#8fc7a6;--info-bg:rgba(120,160,210,.14);--info-bd:rgba(120,160,210,.30);--attn-bg:rgba(224,120,120,.07);--attn-bd:rgba(224,120,120,.30)}
+/* dark: subtle top-light + depth (fakes lighting), and interactive states that don't disappear */
+html[data-theme=dark] .panel,html[data-theme=dark] .card,html[data-theme=dark] .filters,html[data-theme=dark] .botbanner{box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 12px 30px -14px rgba(0,0,0,.7)}
+html[data-theme=dark] tbody tr:hover{background:rgba(91,147,214,.13)}
+html[data-theme=dark] .card:hover{border-color:rgba(91,147,214,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px -10px rgba(0,0,0,.7),0 0 0 1px rgba(91,147,214,.22)}
+html[data-theme=dark] .btn:hover{box-shadow:0 0 0 3px rgba(91,147,214,.28),0 6px 18px -4px rgba(91,147,214,.5)}
+html[data-theme=dark] .seg:hover{border-color:var(--accent);color:var(--text)}
+html[data-theme=dark] .seg.on{box-shadow:0 0 0 3px rgba(91,147,214,.22)}
+html[data-theme=dark] .premsel:hover{border-color:var(--accent)}
+html[data-theme=dark] .premsel:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,147,214,.30)}
+html[data-theme=dark] .gchip:hover,html[data-theme=dark] .gpskey:hover{border-color:var(--accent)}
+html[data-theme=dark] .fin:focus,html[data-theme=dark] input:focus,html[data-theme=dark] textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,147,214,.28)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* kill the grey box shown when tapping clickable table cells/headers on mobile */
 ::selection{background:rgba(0,102,204,.18)}
 th{user-select:none} /* headers aren't data — stop double-tap selecting them */
@@ -45,8 +57,14 @@ th{color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;
 .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}.hot{background:var(--danger-bg);color:var(--danger-fg)}.warn{background:var(--warn-bg);color:var(--warn-fg)}.ok{background:var(--ok-bg);color:var(--ok-fg)}
 .hint{font-size:11px;color:var(--muted2)}.err{background:var(--danger-bg);color:var(--danger-fg);padding:10px;border-radius:8px;font-size:12px;margin-top:8px}
 .seg{font-size:11px;padding:3px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer;margin-right:4px}.seg.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.botbanner{background:var(--info-bg);border:1px solid var(--info-bd);border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:13px;color:var(--text);line-height:1.5}.botbanner .ico{font-size:15px;margin-right:6px}.botbanner b{color:var(--text)}.botbanner .t{color:var(--muted);font-size:12px}.botbanner.fresh{animation:flash 1.4s ease 2}@keyframes flash{0%,100%{background:var(--info-bg)}50%{background:var(--hover)}}
+.botbanner{background:var(--info-bg);border:1px solid var(--info-bd);border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:13px;color:var(--text);line-height:1.5}.botbanner .ico{width:26px;height:26px;padding:5px;margin-right:9px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.14),0 0 0 1px rgba(15,23,42,.05);vertical-align:middle;object-fit:contain;box-sizing:border-box}.botbanner b{color:var(--text)}.botbanner .t{color:var(--muted);font-size:12px}.botbanner.fresh{animation:flash 1.4s ease 2}@keyframes flash{0%,100%{background:var(--info-bg)}50%{background:var(--hover)}}
 .fin{font-size:13px;padding:6px 8px;border:1px solid var(--border2);border-radius:7px;background:var(--surface);color:var(--text);margin-top:2px}.sndform{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.sndform label{font-size:10px;color:var(--muted2);text-transform:uppercase}.btn{padding:8px 18px;border:0;border-radius:9999px;background:var(--accent);color:var(--accent-fg);font-size:13px;cursor:pointer;transition:transform .12s ease}.btn:active{transform:scale(.96)}
+/* premium date fields (the popup grid itself is browser-rendered — only the field + trigger are styleable) */
+.fin[type=date],.fin[type=datetime-local]{padding:9px 12px;border-radius:10px;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.06);transition:border-color .15s ease,box-shadow .15s ease}
+.fin[type=date]:hover,.fin[type=datetime-local]:hover{border-color:var(--accent)}
+.fin[type=date]:focus,.fin[type=datetime-local]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.18)}
+.fin[type=date]::-webkit-calendar-picker-indicator,.fin[type=datetime-local]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65;padding:3px;margin-left:4px;border-radius:6px;transition:opacity .15s ease,background-color .15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E")}
+.fin[type=date]::-webkit-calendar-picker-indicator:hover,.fin[type=datetime-local]::-webkit-calendar-picker-indicator:hover{opacity:1;background-color:var(--hover)}
 .grow{display:flex;align-items:center;margin-bottom:6px;font-size:11px}.glabel{width:96px;flex:0 0 96px;color:var(--text);font-weight:500}.gbar{flex:1;display:flex;height:20px;border-radius:7px;overflow:hidden;border:1px solid var(--border);box-shadow:0 1px 2px rgba(16,24,40,.08),inset 0 0 0 1px rgba(255,255,255,.04)}
 .gseg{height:100%;background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(0,0,0,.16));transition:filter .12s}.gseg:hover{filter:brightness(1.12)}.glegend{font-size:11px;color:var(--muted);margin-top:6px}.gdot{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}
 .shipdiv{background:none!important;border:0!important}.shipmk{transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center}
@@ -81,6 +99,11 @@ html[data-theme=dark] .upd-ico{filter:invert(1)} /* update.png is a black line i
 .sbfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #cockpitTabs .ctab.on{background:rgba(0,102,204,.12);color:var(--accent)} /* light: lavender pill */
 html[data-theme=dark] #cockpitTabs .ctab.on{background:var(--hover);color:var(--text)} /* dark: filled elevated box + white text */
+/* tab entrance stagger — pure CSS (was a whole GSAP lib for this one effect) */
+@keyframes ctabIn{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:none}}
+#cockpitTabs .ctab{animation:ctabIn .4s cubic-bezier(.22,.61,.36,1) both}
+#cockpitTabs .ctab:nth-child(2){animation-delay:.04s}#cockpitTabs .ctab:nth-child(3){animation-delay:.08s}#cockpitTabs .ctab:nth-child(4){animation-delay:.12s}#cockpitTabs .ctab:nth-child(5){animation-delay:.16s}#cockpitTabs .ctab:nth-child(6){animation-delay:.2s}#cockpitTabs .ctab:nth-child(7){animation-delay:.24s}#cockpitTabs .ctab:nth-child(8){animation-delay:.28s}#cockpitTabs .ctab:nth-child(9){animation-delay:.32s}
+@media(prefers-reduced-motion:reduce){#cockpitTabs .ctab{animation:none}}
 /* desktop: same buttons laid out as a floating rounded rail (codepen wvpBmrq). below 1000px = wrap-around top bar. #app is dashboard-only (login gate untouched). */
 @media(min-width:1000px){
   #app{margin-left:236px;transition:margin-left .2s}
@@ -127,13 +150,29 @@ html[data-theme=dark] #cockpitTabs .ctab.on{background:var(--hover);color:var(--
 body.cadet #fleetPanel{margin-bottom:22px} /* cadet hides the map → fleet sits alone in .ovrow; restore the panel gap the rule above strips */
 /* Fleet status shares the overview row with the map (~620px), so the default table padding overflowed & clipped "Last update". Compact + left-aligned; only location/charterer wrap. */
 #fleetPanel table{font-size:12.5px}
-#fleetPanel th,#fleetPanel td{padding:10px 9px;text-align:left;white-space:nowrap}
+#fleetPanel th,#fleetPanel td{padding:9px 6px;text-align:left;white-space:nowrap}
 #fleetPanel th{font-size:10px;letter-spacing:.04em}
-#fleetPanel td:nth-child(3),#fleetPanel td:nth-child(5){white-space:normal} /* location + charterer may wrap */
+#fleetPanel td:nth-child(3),#fleetPanel td:nth-child(5){max-width:96px;overflow:hidden;text-overflow:ellipsis} /* location + charterer: one tidy line, ellipsis + title tooltip for the rest (was wrapping into ragged 2-3 line rows in the narrow shared-with-map column). capped so Voy + Last update always stay visible */
 #fleetPanel{flex:1;min-width:0}
-#mapPanel{flex:0 0 40%;min-width:0}
+#mapPanel{flex:0 0 34%;min-width:0} /* 34% not 40%: gives the fleet table the width it needs so Voy + Last update aren't clipped */
 .mapPanelBig{position:fixed!important;inset:10px;z-index:9998;flex:none!important;margin:0!important;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.45)}
 .mapPanelBig #map{height:78vh!important}
+/* Live GPS map — premium treatment */
+.gpsmap h2{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.gpsmap h2 .hicon{flex:0 0 auto;display:inline-flex;align-items:center} /* no badge — bare icon */
+.gpsmap h2 .hicon img{width:24px;height:24px}
+html[data-theme=dark] .gpsmap h2 .hicon img{filter:invert(1)} /* black line-art PNG → white in dark mode */
+.gpsmap h2 #gpsMeta{white-space:nowrap} /* keep "updated 8:43:35 AM" on one line instead of cramming a wrap mid-timestamp */
+.gpsmap h2 .seg{margin-left:auto}
+.gpsctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:var(--hover);border:1px solid var(--border);border-radius:12px;padding:12px 15px;margin-bottom:14px}
+.gpsctl>span{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);min-width:0}
+.gpsctl .premsel{min-width:0;max-width:100%} /* the vessel select sizes to its widest option → cap it so it can't overflow the bar */
+.gpslegend{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.gpskeys{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:9px}
+.gpskey{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:11.5px;font-weight:500;color:var(--text)}
+.gpskey .k-ic{font-size:12px;line-height:1}.gpskey .hint{margin-left:1px}
+.gpshint{color:var(--muted2);line-height:1.6}
+.gpsmap #map{border:0!important;border-radius:14px!important;box-shadow:0 10px 30px rgba(15,23,42,.14),0 0 0 1px var(--border)}
 @media (max-width:880px){.ovrow{flex-direction:column}#mapPanel{flex:1 1 auto;width:100%}}
 @media (max-width:680px){
   .wrap{padding:16px 14px}

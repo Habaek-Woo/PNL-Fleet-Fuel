@@ -13,8 +13,6 @@
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
-<!-- motion: GSAP core only (free) for the tab entrance stagger. no ScrollTrigger/ScrollSmoother — scroll reveal fought the tab display-toggling. -->
-<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://strnxevodpylqjpbpwsw.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -162,14 +160,14 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="panel cadetok" data-tab="kpi"><h2>📡 Reporting compliance</h2><div class="note">Report-day coverage per vessel over the selected window — days actually reported vs days in range. Low % = reporting gaps to chase.</div><div id="compliance"></div></div>
   <div class="panel" data-tab="kpi"><h2>📈 Vessel anomaly tracker — improving or not</h2><div class="note">Anomaly count in the recent half of the window vs the earlier half. <b style="color:#1a7f43">▼ improving</b> · <b style="color:#b42318">▲ worsening</b>.</div><div id="anomTrend"></div></div>
   <div class="panel" data-tab="kpi"><h2>🎯 Fleet health</h2><div class="note">Are we winning this week? Open flags now vs last week, and how many flags get handled.</div><div id="fleetHealth"></div></div>
-  <div class="panel"><h2>📡 Live GPS map <span id="gpsMeta" class="note" style="font-weight:400"></span></h2>
-  <div class="note" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <span>🚢 List of vessels: <select id="gpsFind" class="premsel" onchange="focusVessel(this.value)"><option value="">All vessels</option></select></span>
+  <div class="panel gpsmap"><h2><span class="hicon"><img src="asset/satellite.png" alt=""></span>Live GPS map <span id="gpsMeta" class="note" style="font-weight:400"></span></h2>
+  <div class="gpsctl">
+    <span><img src="asset/ship2-icon.png" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px">List of vessels: <select id="gpsFind" class="premsel" onchange="focusVessel(this.value)"><option value="">All vessels</option></select></span>
     <span>Accuracy tolerance: <select id="gpsRad" class="premsel" onchange="if(window._gps)renderMap(window._gps)"><option value="2">2 NM (recommended)</option><option value="1">1 NM (strict)</option><option value="5">5 NM (loose)</option></select></span>
     <span>Route window: <select id="gpsDays" class="premsel"><option value="1">last 24h</option><option value="3" selected>last 3 days</option><option value="7">last 7 days</option><option value="14">last 14 days</option><option value="30">last 30 days</option></select></span>
     <button class="seg" onclick="if(ROUTELAYER)ROUTELAYER.clearLayers()">Clear route</button>
   </div>
-  <div class="note" style="margin-bottom:6px">Click a ship to verify it: <b>✅</b> within tolerance · <b>⚠️</b> watch · <b>❌</b> mismatch (reported ≠ GPS) · <b>○</b> no report coords. Dashed line links GPS to the crew-reported spot. Use "Show route" in the popup for where it's been.</div>
+  <div class="note gpslegend"><div class="gpskeys"><span class="gpskey"><span class="k-ic">✅</span>within tolerance</span><span class="gpskey"><span class="k-ic">⚠️</span>watch</span><span class="gpskey"><span class="k-ic">❌</span>mismatch <span class="hint">(reported ≠ GPS)</span></span><span class="gpskey"><span class="k-ic">○</span>no report coords</span></div><div class="gpshint">Click a ship to verify it. Dashed line links GPS to the crew-reported spot. Use “Show route” in the popup for where it’s been.</div></div>
   <div id="map" style="height:460px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:var(--hover)"></div><div id="gpsList" class="note" style="margin-top:8px"></div>
   <div id="playbar" style="display:none;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:var(--hover)">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -180,7 +178,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
     </div>
     <div id="playSummary" class="note" style="margin-top:5px"></div>
   </div></div>
-  <div class="panel cadetok"><h2>🚢 Fleet status — where &amp; what</h2><div class="note">Each vessel's latest report: what it's doing, where, on/off-hire, and voyage. Click a row to drill in.</div><div id="tFleet"></div></div>
+  <div class="panel cadetok"><h2><img src="asset/ship2-icon.png" alt="" style="width:22px;height:22px;vertical-align:-4px;margin-right:6px">Fleet status — where &amp; what</h2><div class="note">Each vessel's latest report: what it's doing, where, on/off-hire, and voyage. Click a row to drill in.</div><div id="tFleet"></div></div>
   <div class="panel"><h2>Hire timeline (Gantt)</h2><div class="note">On-hire vs off-hire vs drydock over time. Dates run along the top · hover a bar for its start→end and reports · click to drill into that vessel.<span class="glegend"><span class="gdot" style="background:#1a7f43"></span>on-hire<span class="gdot" style="background:#e8a33b"></span>off-hire<span class="gdot" style="background:#9aa3af"></span>drydock</span></div><div id="gantt"></div></div>
   <div class="panel"><h2>Fuel consumed per vessel (L)</h2><div class="note"><b style="color:#d92d20">Red</b> = idle burn ≥65% or >100 L/hr at anchor · <b style="color:#e8a33b">amber</b> = ≥45% idle · <b style="color:#0071e3">blue</b> = normal.</div><div class="chartbox"><canvas id="bar"></canvas></div></div>
   <div class="panel"><h2 id="drillTitle">Vessel ROB trend</h2><div class="note" id="drillNote">Select a vessel to see its tank level over time.</div>
