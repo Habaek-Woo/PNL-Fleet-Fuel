@@ -3,6 +3,21 @@
   publish = "."
   command = ""
 
+# publish="." serves EVERY tracked file, so the ops scripts were public: sync-from-old.mjs and the .sql files were
+# fetchable from the site root. No credentials in them, but they map both projects' tables and the sync topology.
+# They live in git for the operator, not for the browser. Root-level patterns only — js/app.js and sw.js are untouched.
+[[redirects]]
+  from = "/*.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/*.mjs"
+  to = "/index.html"
+  status = 404
+  force = true
+
 # Long-cache the immutable libs pulled from CDN are unaffected; our own assets stay revalidated by the service worker.
 [[headers]]
   for = "/*"

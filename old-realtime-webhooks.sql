@@ -39,7 +39,8 @@ begin
   end loop;
 end $$;
 
--- Verify: 13 rows, all named sync_to_new.
+-- Verify: 39 rows, all named sync_to_new — information_schema lists one row per EVENT, and each trigger covers
+-- insert + update + delete, so 13 tables x 3 = 39. Anything less means a table missed out.
 select event_object_table as tbl, trigger_name
 from information_schema.triggers
 where trigger_name = 'sync_to_new'
