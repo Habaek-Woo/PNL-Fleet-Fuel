@@ -32,7 +32,8 @@ the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross
 npx serve -l 5000 .
 ```
 Open http://localhost:5000 (http, not file:// — PWA/service-worker needs it).
-Login: `PNLfuel2026` (ops) · admin password `PNLadmin2016`.
+Log in with your Supabase account (email + password). Admin is granted server-side via
+`app_metadata.role = 'admin'` — there is no shared password any more.
 
 ## Config
 
@@ -42,8 +43,9 @@ are set in Supabase → Edge Functions → Secrets, **not** in this repo.
 
 ## Next / TODO
 
-- [ ] **Real auth** — replace the shared `pw`/`k` gate with Supabase Auth (accounts already exist); functions validate the JWT instead of the password.
-- [ ] **Move function secrets to env** — `telegram-webhook` SECRET, `fuel-portal` ADMINPW, TrackSolid creds → `Deno.env.get()` + Supabase Secrets.
+- [x] **Real auth** — the shared `pw`/`k` gate is gone; every function in this repo validates a Supabase user JWT.
+- [ ] **GPS function** — `swift-processor` (deployed, source not in this repo) is the last `pw=` caller. Port it to `verifyUser`, then delete `PW` from `js/app.js`.
+- [ ] **Move function secrets to env** — `telegram-webhook` SECRET, TrackSolid creds → `Deno.env.get()` + Supabase Secrets.
 - [ ] **Finish secret rotation** — legacy `service_role` JWT, `sbp_` access token, TrackSolid app-secret + user password, Anthropic key.
 - [ ] **Add Anthropic billing credits** — AI interpretation is wired but returns "credit balance too low" until funded.
 - [ ] Migrate to Tailwind build step (currently plain CSS) — optional.
