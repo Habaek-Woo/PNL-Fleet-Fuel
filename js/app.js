@@ -50,13 +50,19 @@ function showRemarks(){var esc=function(s){return String(s==null?'':s).replace(/
   document.body.appendChild(ov);}
 function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cType').value,s=$('cStart').value,e=$('cEnd').value,n=$('cNote').value,rm=($('cRemarks')?$('cRemarks').value:''),ch=($('cCharterer')?$('cCharterer').value:''),msg=$('cMsg');
   if(!v||!s){msg.style.color='#b42318';msg.textContent='Vessel and start date are required';return;}
+  if(!isISODate(s)||(e&&!isISODate(e))){msg.style.color='#b42318';msg.textContent='Dates must be YYYY-MM-DD';return;}
+  if(e&&e<s){msg.style.color='#b42318';msg.textContent='End date is before the start date';return;} // ISO dates compare correctly as strings
   msg.style.color='#6b7686';msg.textContent='Saving…';
   var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,charterer:ch,note:n,remarks:rm,updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
   if(EDITCH){body.id=EDITCH;method='PATCH';}
   fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW),{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Saved ✓ updating dashboard…';cancelCharterEdit();loadCharters().then(load);rtPing();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
-function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';$('cStart').value=c.start_date;$('cEnd').value=c.end_date||'';if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';if($('cRemarks'))$('cRemarks').value=c.remarks||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
-function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';if($('cStart'))$('cStart').value='';if($('cEnd'))$('cEnd').value='';if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';}
+function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';setDate('cStart',c.start_date);setDate('cEnd',c.end_date);if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';if($('cRemarks'))$('cRemarks').value=c.remarks||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
+// .dp inputs are flatpickr-owned: writing .value alone leaves the calendar showing the old month, so route every programmatic write through here
+function setDate(id,v){var el=$(id);if(!el)return;if(el._flatpickr)el._flatpickr.setDate(v||'',false);else el.value=v||'';}
+// the date fields are type=text under flatpickr, so the browser no longer validates them. Real calendar date, not just the shape.
+function isISODate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;var d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
+function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';setDate('cStart','');setDate('cEnd','');if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';}
 function delCharter(id){if(!id)return;fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&id='+id,{method:'DELETE'}).then(function(){loadCharters().then(load);rtPing();});}
 function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0]||{rob:rob};
   var esc=function(s){return String(s==null?'':s).replace(/"/g,'&quot;');};
@@ -116,9 +122,14 @@ function renderCompliance(rs){var box=$('compliance');if(!box)return;var g=byVes
     var gaps=[];for(var i=1;i<a.length;i++){var d=(new Date(a[i].report_ts)-new Date(a[i-1].report_ts))/H;if(d>0&&d<72)gaps.push(d);}gaps.sort(function(x,y){return x-y;});var med=gaps.length?gaps[Math.floor(gaps.length/2)]:null;
     rows.push({v:v,hrs:hrs,med:med,last:last.report_ts,off:OFFMAP[v]||'—'});}
   rows.sort(function(a,b){return b.hrs-a.hrs;});
-  var stat=function(h){return h>48?'<span class="pill hot">Silent '+Math.round(h)+'h</span>':h>24?'<span class="pill mid">Silent '+Math.round(h)+'h</span>':h>14?'<span class="pill warn">Late '+Math.round(h)+'h</span>':'<span class="pill ok">On Track</span>';}; // green ≤14h · amber Late 14–24h · orange Silent 24–48h · red Silent >48h
   if(!rows.length){box.innerHTML='<div class="hint">No data.</div>';return;}var pg={rows:rows,nav:''}; // ponytail: no pagination — small list, show all
-  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+stat(r.hrs)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
+  box.innerHTML='<table><thead><tr><th>Vessel</th><th>Officer</th><th>Last report</th><th>Since</th><th>Usual gap</th><th>Status</th></tr></thead><tbody>'+pg.rows.map(function(r){return '<tr style="cursor:pointer" onclick="fVessel.value=\''+r.v+'\';render();if(window.showTab)showTab(\'vessel\')"><td>'+r.v+'</td><td>'+r.off+'</td><td>'+new Date(r.last).toLocaleString()+'</td><td>'+Math.round(r.hrs)+'h ago</td><td>'+(r.med!=null?'~'+Math.round(r.med)+'h':'—')+'</td><td>'+compStat(r.hrs,r.med)+'</td></tr>';}).join('')+'</tbody></table>'+pg.nav;}
+// Late/Silent are now relative to how often THIS vessel normally reports — a 4h-cadence vessel silent for 20h was "On Track" under the old flat 14/24/48h.
+// base is clamped so a chatty vessel doesn't flag after 3h and a weekly one doesn't stay green for a week; the absolute floors keep the fleet-wide meaning (>48h silent is red no matter the cadence).
+function compBands(med){var base=Math.min(24,Math.max(4,med||12));
+  return {base:base,late:Math.max(1.5*base,12),silent:Math.max(3*base,24),crit:Math.max(6*base,48)};}
+function compStat(h,med){var b=compBands(med),t=' title="usual gap ~'+Math.round(b.base)+'h · late >'+Math.round(b.late)+'h · silent >'+Math.round(b.silent)+'h"';
+  return h>b.crit?'<span class="pill hot"'+t+'>Silent '+Math.round(h)+'h</span>':h>b.silent?'<span class="pill mid"'+t+'>Silent '+Math.round(h)+'h</span>':h>b.late?'<span class="pill warn"'+t+'>Late '+Math.round(h)+'h</span>':'<span class="pill ok"'+t+'>On Track</span>';}
 function renderAnomTrend(rs){var box=$('anomTrend');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(),D=864e5,by={}; // ported from boss updateJul1: 7d/30d + 30-day heatmap + trend
   ev.forEach(function(e){var v=e.v;if(!by[v])by[v]={d7:0,d30:0,prev7:0,days:{}};var age=(now-+new Date(e.ts))/D;if(age<=7)by[v].d7++;if(age<=30)by[v].d30++;if(age>7&&age<=14)by[v].prev7++;var dk=Math.floor(age);if(dk>=0&&dk<=29)by[v].days[dk]=(by[v].days[dk]||0)+1;});
   var vs=Array.from(new Set(rs.map(function(r){return r.vessel;})));
@@ -149,7 +160,8 @@ function renderEditMonitor(){if(!IS_ADMIN)return;var box=$('editMonitor');if(!bo
   box.innerHTML='<table><thead><tr><th>Vessel</th><th>Corrected by</th><th>When</th><th>ROB (L)</th><th>Location</th></tr></thead><tbody>'+
     rows.map(function(r){return '<tr onclick="fVessel.value=\''+(r.vessel||'')+'\';render()"><td>'+(r.vessel||'')+'</td><td>'+esc(r.corrected_by)+'</td><td>'+(r.corrected_at?new Date(r.corrected_at).toLocaleString():'—')+'</td><td>'+(r.rob!=null?lit(r.rob):'—')+'</td><td>'+esc(r.location||'—')+'</td></tr>';}).join('')+'</tbody></table>';}
 function toggleTheme(){setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');}
-function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('pnltheme',t);}catch(e){}syncThemeSeg();} // icon swap handled by CSS [data-theme]
+function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('pnltheme',t);}catch(e){}syncThemeSeg();
+  _vcMap=null;try{if(typeof ROWS!=='undefined'&&ROWS.length)render();}catch(e){}} // icon swap handled by CSS [data-theme]; charts hold baked-in hex, so repaint them on the flip
 function syncThemeSeg(){var cur=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';document.querySelectorAll('.sbtheme .thopt').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur);});}
 function enableDrag(){var panels=[].slice.call(document.querySelectorAll('#app .panel'));if(!panels.length)return;var app=panels[0].parentNode;
   panels.forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
@@ -227,11 +239,18 @@ function renderPrices(rows){var box=$('priceHist');if(!box)return;if(!rows||!row
   box.innerHTML=h+'</tbody></table>';}
 function submitPrice(){var ft=$('pFuel').value,price=$('pPrice').value,from=$('pFrom').value,src=$('pSrc').value,msg=$('pMsg');
   if(!price||!from){msg.style.color='#b42318';msg.textContent='Price and effective date are required';return;}
+  if(!isISODate(from)){msg.style.color='#b42318';msg.textContent='Effective date must be YYYY-MM-DD';return;}
+  if(!(+price>0)){msg.style.color='#b42318';msg.textContent='Price must be a positive number';return;} // a stray "-" or "abc" silently became NaN/negative and skewed every cost figure
   msg.style.color='#6b7686';msg.textContent='Saving…';
   authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fuel_type:ft,price:+price,effective_from:from,source:src||'manual'})})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Added ✓ recalculating costs…';$('pPrice').value='';$('pSrc').value='';loadPrices();load();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
 function delPrice(id){if(!id)return;authFetch(PRICEAPI+'?pw='+encodeURIComponent(PW)+'&id='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadPrices();load();});}
-function refresh(){const b=$('refreshBtn');if(b){b.textContent='Refreshing…';b.disabled=true;}Promise.resolve(load()).finally(function(){if(b){b.textContent='↻ Refresh';b.disabled=false;}});}
+// Refresh = "show me everything, now". Clicking a Fleet/chart row sets the global Vessel filter, so without this
+// the button re-fetches and still paints one vessel. The realtime auto-reload deliberately does NOT clear (you'd
+// lose your place mid-look) — that split is the whole point of fillSel keeping the pick.
+function refresh(){const b=$('refreshBtn');if(b){b.textContent='Refreshing…';b.disabled=true;}
+  if($('fVessel'))$('fVessel').value='';if($('fCompany'))$('fCompany').value='';_pg={};
+  Promise.resolve(load()).finally(function(){if(b){b.textContent='↻ Refresh';b.disabled=false;}});}
 function submitSounding(){var v=$('sVessel').value,when=$('sWhen').value,rob=$('sRob').value,by=$('sBy').value,fuel=$('sFuel').value,msg=$('sMsg');
   if(!v||!when||!rob){msg.style.color='#b42318';msg.textContent='Vessel, date and ROB are required';return;}
   msg.style.color='#6b7686';msg.textContent='Saving…';
@@ -398,6 +417,17 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-10',t:'fix',title:'Date fields reject bad dates',roles:['cadet','ops','admin'],note:'A charter or price date that isn’t a real calendar date (or an end date before the start) is now caught before saving. If the calendar ever fails to load, the fields fall back to your phone or browser’s own date picker instead of a plain text box.'},
+  {date:'2026-07-10',t:'fix',title:'Edits on the old system now carry over',roles:['admin'],note:'The catch-up sync from the old site had stopped part-way through, so changes made there never reached this dashboard. Fixed and re-run.'},
+  {date:'2026-07-10',t:'up',title:'Needs attention, redesigned',roles:['all'],note:'Each line now shows the vessel, a bar sized against the worst case in that group, and the figure itself. Click any line to drill into that vessel. New icon on the heading.'},
+  {date:'2026-07-10',t:'up',title:'Compliance follows each vessel’s own rhythm',roles:['all'],note:'“Late” and “Silent” are now measured against how often that vessel usually reports, not one fixed 14/24/48-hour rule. A vessel that reports every 4 hours is flagged after 12h of quiet; a slower one isn’t nagged. Hover the status to see its bands.'},
+  {date:'2026-07-10',t:'fix',title:'Filters survive a live refresh',roles:['all'],note:'When new data arrives on its own, the Vessel and Company pickers stay on your selection instead of snapping back to “All”. The ↻ Refresh button still clears them and shows the whole fleet.'},
+  {date:'2026-07-10',t:'fix',title:'Report log “no matches”',roles:['all'],note:'Searching the report log for something that isn’t there now says so, instead of showing an empty table.'},
+  {date:'2026-07-10',t:'fix',title:'Readable anomaly heatmap in light mode',roles:['all'],note:'The 30-day strip in the Vessel anomaly tracker was washed out on white — the cells are now slightly larger, outlined and use a darker warm ramp, so a flag is easy to spot.'},
+  {date:'2026-07-10',t:'up',title:'Fuel price book icon',roles:['admin'],note:'Swapped the emoji in the Fuel price book heading for the same crisp fuel icon.'},
+  {date:'2026-07-10',t:'new',title:'Premium calendar picker',roles:['cadet','ops','admin'],note:'Picking a charter start/end date (or a fuel price date) now opens a calendar that matches the dashboard in light and dark, with a Clear button. Phones still get the familiar native picker.'},
+  {date:'2026-07-10',t:'up',title:'Charts that suit dark mode',roles:['all'],note:'The per-voyage vessel colours and the fuel bars now switch to a softer palette on dark, so the charts no longer look muddy. Flipping the theme repaints them straight away.'},
+  {date:'2026-07-10',t:'up',title:'Fuel per voyage icon',roles:['all'],note:'Swapped the emoji in the Fuel per voyage heading for a crisp icon.'},
   {date:'2026-07-09',t:'up',title:'Clearer anomaly tracker',roles:['all'],note:'The 30-day mini-heatmap now reads clearly in dark mode (empty days recede, real flags pop on a warm scale), and Trend is a premium “Improving / Worsening / Flat” chip. New icon.'},
   {date:'2026-07-09',t:'up',title:'Anomaly watch polish',roles:['all'],note:'New icon, page-through the list, justified detail text, green “Open” status, and refined flag tags that look clean in light and dark.'},
   {date:'2026-07-09',t:'up',title:'Clearer compliance status',roles:['all'],note:'Reporting compliance now reads “On Track”, “Late” (amber, 14–24h), “Silent” orange (24–48h) and “Silent” red (over 48h). New compliance + charter icons; fixed the report-log icon colours in dark mode.'},
@@ -540,7 +570,19 @@ function scanAnomalies(rs){if(_scanMemo.rs===rs)return _scanMemo.ev;var g=byVess
   ev.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});_scanMemo.rs=rs;_scanMemo.ev=ev;return ev;}
 function scanAiConcerns(rs){var ev=[],g=byVessel(rs),M={me_idle_waste:['Main engine while idle',3],status_mismatch:['Status mismatch (AI)',2],possible_transfer:['Possible transfer',3]};
   for(var v in g){var a=g[v];for(var i=0;i<a.length;i++){var r=a[i],cc=r.ai_concern;if(!cc||cc==='none'||cc==='data_error'||cc==='high_burn')continue;var m=M[cc];if(!m)continue;ev.push({v:v,ts:r.report_ts,t:m[0],d:(r.ai_summary||cc)+(r.ai_confidence!=null?' (AI '+Math.round(r.ai_confidence*100)+'%)':''),s:m[1],loc:r.location,id:r.id,rob:r.rob,prob:(a[i-1]?a[i-1].rob:null),lph:null,hrs:null,ai:1});}}return ev;}
-function idleColor(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'#d92d20':(x.idlePct>=45?'#e8a33b':'#0071e3');}
+// bar colours are the severity ramp (hot/warn/ok), not the vessel palette — same theme treatment: muted on dark so they don't glare
+// Needs-attention rows: vessel, a bar scaled inside its own group (worst = full), then the number.
+// w is the magnitude used for the bar; n is the already-formatted figure. Click drills into the vessel, like every other table.
+function attnList(id,items){var box=$(id);if(!box)return;
+  if(!items.length){box.innerHTML='<li class="attn-none">Nothing flagged</li>';return;}
+  var max=Math.max.apply(null,items.map(function(i){return i.w;}))||1;
+  box.innerHTML=items.map(function(i){var pct=Math.max(6,Math.round(100*i.w/max)); // 6% floor so the smallest bar is still a mark, not a dot
+    return '<li><button class="attn-row" data-v="'+esc(i.v)+'" onclick="fVessel.value=this.getAttribute(\'data-v\');render();if(window.showTab)showTab(\'vessel\');">'+
+      '<span class="ar-v">'+esc(i.v)+'</span>'+
+      '<span class="ar-bar"><i style="width:'+pct+'%"></i></span>'+
+      '<span class="ar-n">'+i.n+'<small>'+i.u+'</small>'+(i.sub?'<em>'+i.sub+'</em>':'')+'</span></button></li>';}).join('');}
+function idleColor(x){var d=document.documentElement.getAttribute('data-theme')==='dark',hot=d?'#e0928f':'#d92d20',warn=d?'#dcc074':'#e8a33b',ok=d?'#5b93d6':'#0071e3';
+  return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?hot:(x.idlePct>=45?warn:ok);}
 function idlePillClass(x){return (x.idlePct>=65||(x.idleLph!=null&&x.idleLph>=100))?'hot':(x.idlePct>=45?'warn':'ok');}
 var ANOMEV=[];
 function flagPill(e){var cls=e.t==='Report ≠ GPS'?'indigo':e.t==='Impossible burn'?'slate':e.ai?'teal':(e.s===3?'red':e.s===2?'amber':'green');return '<span class="fpill '+cls+'">'+e.t+'</span>';} // premium theme-aware pill; was hardcoded light hex that looked messy on dark
@@ -607,10 +649,10 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   _kc.push(['Low-endurance',lowEnd.length,lowEnd.length?'hot':''],['Flags',flags,flags?'hot':'']);
   cards.innerHTML=_kc.map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
   renderActionQueue(rs,S);renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
-  $('a-boiler').innerHTML=S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>'<li><b>'+x.vessel+'</b> — '+x.boiler+'% identical</li>').join('')||'<li class="hint">none</li>';
-  $('a-loss').innerHTML=S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.loss)+' L</li>').join('')||'<li class="hint">none</li>';
-  $('a-end').innerHTML=lowEnd.sort((a,b)=>a.endur-b.endur).map(x=>'<li><b>'+x.vessel+'</b> — '+x.endur.toFixed(1)+'d</li>').join('')||'<li class="hint">none</li>';
-  $('a-off').innerHTML=S.filter(x=>x.offhireIdle>500).sort((a,b)=>b.offhireIdle-a.offhireIdle).map(x=>'<li><b>'+x.vessel+'</b> — '+lit(x.offhireIdle)+' L<span class="hint">'+(x.offhireSail>500?' (+'+lit(x.offhireSail)+' L sailing)':'')+'</span></li>').join('')||'<li class="hint">none</li>';
+  attnList('a-boiler',S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>({v:x.vessel,w:x.boiler,n:x.boiler,u:'%'})));
+  attnList('a-loss',S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>({v:x.vessel,w:x.loss,n:lit(x.loss),u:'L'})));
+  attnList('a-end',lowEnd.slice().sort((a,b)=>a.endur-b.endur).map(x=>({v:x.vessel,w:1/Math.max(x.endur,.1),n:x.endur.toFixed(1),u:'d'}))); // w inverted: fewer days left = longer bar
+  attnList('a-off',S.filter(x=>x.offhireIdle>500).sort((a,b)=>b.offhireIdle-a.offhireIdle).map(x=>({v:x.vessel,w:x.offhireIdle,n:lit(x.offhireIdle),u:'L',sub:x.offhireSail>500?'+'+lit(x.offhireSail)+' sailing':''})));
   if(BAR)BAR.destroy();BAR=fuelBar(bar,S,function(e,el){if(el.length){fVessel.value=S[el[0].index].vessel;render();}});
   if($('bar2')){if(window.BAR2)window.BAR2.destroy();window.BAR2=fuelBar($('bar2'),S,function(e,el){if(el.length){fVessel.value=S[el[0].index].vessel;render();if(window.showTab)showTab('vessel');}});}
   tEnd.innerHTML=tbl(['Vessel','Latest ROB (L)','Avg/day (L)','L/hr at standby','L/hr sailing','Days left'],S.map(x=>[x.vessel,lit(x.lastRob),lit(x.perDay),x.idleLph==null?'—':'<span class="pill '+(x.idleLph>=100?'hot':x.idleLph>=60?'warn':'ok')+'">'+x.idleLph+'</span>'+refTag(x.idleLph,expStandbyLph(x.vessel)),x.moveLph==null?'—':x.moveLph+refTag(x.moveLph,expSailLph(x.vessel)),x.endur==null?'—':'<span class="pill '+(x.endur<7?'hot':x.endur<14?'warn':'ok')+'">'+x.endur.toFixed(1)+'</span>']),S);
@@ -621,11 +663,13 @@ var _logSearch='';
 function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.created_at||b.report_ts)-new Date(a.created_at||a.report_ts);return c||(new Date(b.report_ts)-new Date(a.report_ts));}); // ponytail: paginated now (25/page), so no DOM-cost cap needed — only a page renders at a time
   var q=(_logSearch||'').trim().toLowerCase();
   if(q)all=all.filter(function(r){return [r.vessel,r.location,r.reported_by,r.leg_status,r.hire_status,r.fuel_type,r.parsed_by].some(function(f){return String(f||'').toLowerCase().indexOf(q)>=0;});}); // free-text filter across the visible text columns
+  if($('logCount'))$('logCount').textContent=all.length+' reports';
+  if(!all.length){box.innerHTML='<div class="hint">'+(q?'No reports match “'+esc(_logSearch.trim())+'”.':'No reports in this view.')+'</div>';return;} // was rendering a bare header row with nothing under it
   var pg=pageWrap('log',all,25);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
   pg.rows.forEach(function(r){h+='<tr data-id="'+r.id+'" style="cursor:pointer" onclick="fVessel.value=\''+r.vessel+'\';render();if(window.showTab)showTab(\'vessel\');"><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+esc(r.vessel)+'</td><td>'+esc(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+esc(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#0071e3;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#0071e3;font-weight:600">fix</a></td></tr>';});
-  box.innerHTML=h+'</tbody></table>'+pg.nav;if($('logCount'))$('logCount').textContent=all.length+' reports';}
+  box.innerHTML=h+'</tbody></table>'+pg.nav;}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
@@ -697,11 +741,14 @@ function renderFleet(){var g=byVessel(filtered()),fc=fCompany.value,fv=fVessel.v
   $('tFleet').innerHTML=h+'</tbody></table>'+pg.nav;}
 var GSEG=[];
 function shade(hex,amt){var c=String(hex).replace('#','');if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];var n=parseInt(c,16),r=Math.max(0,Math.min(255,(n>>16)+amt)),g=Math.max(0,Math.min(255,((n>>8)&255)+amt)),b=Math.max(0,Math.min(255,(n&255)+amt));return 'rgb('+r+','+g+','+b+')';}
-var VPAL=['#0071e3','#1a7f43','#e8a33b','#b4468f','#0ca5b0','#d0453b','#6d5ae0','#c9821f','#2bb673','#3a7bd5','#e0629b','#7a8ca0','#8e44ad','#00a3a3','#e2711d','#4b6584']; // 16 distinct premium hues
+var VPAL_L=['#0071e3','#1a7f43','#e8a33b','#b4468f','#0ca5b0','#d0453b','#6d5ae0','#c9821f','#2bb673','#3a7bd5','#e0629b','#7a8ca0','#8e44ad','#00a3a3','#e2711d','#4b6584']; // 16 distinct premium hues
+var VPAL_D=['#5aa9f0','#5cc08a','#e6c273','#d18cbd','#5fc3cc','#e08a80','#9a90ee','#dda765','#6fd0a1','#7fa8e6','#e795b9','#a2aebd','#b78ad4','#5fc0c0','#e6a06d','#8395ac']; // same hues, lifted/desaturated so they read clean on the dark bg
+function VPAL(){return document.documentElement.getAttribute('data-theme')==='dark'?VPAL_D:VPAL_L;}
 var _vcMap=null;
 function vesselColor(v){var src=(ALLVESSELS&&ALLVESSELS.length)?ALLVESSELS.map(function(x){return x.name;}):Array.from(new Set((typeof ROWS!=='undefined'?ROWS:[]).map(function(r){return r.vessel;})));src=src.filter(Boolean);
-  if(!_vcMap||_vcMap._n!==src.length){_vcMap={_n:src.length};src.slice().sort().forEach(function(n,i){_vcMap[n]=VPAL[i%VPAL.length];});} // index-based → unique per vessel (no hash collisions) for the ~fleet size
-  if(_vcMap[v])return _vcMap[v];var s=0,x=String(v||'');for(var j=0;j<x.length;j++)s=(s*31+x.charCodeAt(j))>>>0;return VPAL[s%VPAL.length];} // fallback for a vessel not in the fleet list
+  var P=VPAL(),dk=(P===VPAL_D);
+  if(!_vcMap||_vcMap._n!==src.length||_vcMap._d!==dk){_vcMap={_n:src.length,_d:dk};src.slice().sort().forEach(function(n,i){_vcMap[n]=P[i%P.length];});} // index-based → unique per vessel (no hash collisions) for the ~fleet size
+  if(_vcMap[v])return _vcMap[v];var s=0,x=String(v||'');for(var j=0;j<x.length;j++)s=(s*31+x.charCodeAt(j))>>>0;return P[s%P.length];} // fallback for a vessel not in the fleet list
 var _barShadow={id:'barShadow',beforeDatasetDraw:function(c){c.ctx.save();c.ctx.shadowColor='rgba(16,24,40,.25)';c.ctx.shadowBlur=12;c.ctx.shadowOffsetY=5;},afterDatasetDraw:function(c){c.ctx.restore();}}; // soft depth under bars (premium feel, no data-distorting 3D)
 function _barLabels(vals){return {id:'barLabels',afterDatasetsDraw:function(c){var ctx=c.ctx,m=c.getDatasetMeta(0);ctx.save();ctx.font='600 11px Inter,sans-serif';ctx.fillStyle=(getComputedStyle(document.documentElement).getPropertyValue('--muted')||'#6e6e73').trim();ctx.textAlign='center';m.data.forEach(function(bar,i){var v=vals[i];if(v==null)return;ctx.fillText(v>=1000?Math.round(v/1000)+'k':v,bar.x,bar.y-7);});ctx.restore();}};}
 function fuelBar(cv,S,onClick){var vals=S.map(function(x){return x.consumed;}),cols=S.map(function(x){return idleColor(x);});
@@ -745,6 +792,11 @@ const INTERPRETAPI='https://strnxevodpylqjpbpwsw.supabase.co/functions/v1/interp
 function loadRules(){if(!$('ruleList'))return;fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&rules=1').then(function(r){return r.json();}).then(function(rs){if(!Array.isArray(rs))return;$('ruleList').innerHTML='<div class="hint" style="margin:6px 0 4px">Current rulebook ('+rs.length+') — read on every interpretation:</div>'+rs.map(function(x){return '<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #f0f1f4">• '+x.rule+' <a href="#" onclick="delRule(\''+x.id+'\');return false;" style="color:#b42318;font-weight:600;margin-left:4px">remove</a></div>';}).join('');}).catch(function(){});}
 function teachRule(){var el=$('ruleInput');if(!el)return;var t=el.value.trim();if(!t){return;}var m=$('ruleMsg');m.style.color='#6b7686';m.textContent='Saving…';fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addRule:t})}).then(function(r){return r.json();}).then(function(){el.value='';m.style.color='#1a7f43';m.textContent='Added ✓ — every new report now follows this';loadRules();}).catch(function(){m.style.color='#b42318';m.textContent='Failed';});}
 function delRule(id){fetch(INTERPRETAPI+'?pw='+encodeURIComponent(PW)+'&ruleId='+encodeURIComponent(id),{method:'DELETE'}).then(function(){loadRules();});}
+// every select is rebuilt on each load(), and load() also runs on the realtime ping — so a filter the user set would silently snap back mid-look.
+// keep the current pick if it still exists; fall back to "All" where there is one, else the first option.
+function fillSel(id,opts,allLabel){var el=$(id);if(!el)return;var prev=el.value;
+  el.innerHTML=(allLabel?'<option value="">'+allLabel+'</option>':'')+opts.map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
+  if(prev&&opts.indexOf(prev)>=0)el.value=prev;else if(allLabel)el.value='';}
 async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURIComponent(PW)+'&_='+Date.now(),{cache:'no-store'}); // JWT decides admin server-side; no-store+buster so a just-saved voyage/correction isn't hidden by a cached GET
   if(res.status===401){showLoader(false);gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
@@ -757,11 +809,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?pw='+encodeURICom
   try{var vm=await fetch(CHARTERAPI+'?pw='+encodeURIComponent(PW)+'&vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
   const cos=[...new Set(ALLVESSELS.map(v=>v.company).filter(Boolean))].sort(),ves=ALLVESSELS.map(v=>v.name).slice().sort();
-  fCompany.innerHTML='<option value="">All</option>'+cos.map(c=>'<option>'+c+'</option>').join('');
-  fVessel.innerHTML='<option value="">All</option>'+ves.map(c=>'<option>'+c+'</option>').join('');
-  sVessel.innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
-  if($('cVessel')){var _cv=$('cVessel').value;$('cVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');if(_cv&&ves.indexOf(_cv)>=0)$('cVessel').value=_cv;} // keep the picked vessel after a post-save reload (was snapping back to the first option)
-  if($('oaVessel'))$('oaVessel').innerHTML=ves.map(c=>'<option>'+c+'</option>').join('');
+  fillSel('fCompany',cos,'All');fillSel('fVessel',ves,'All');fillSel('sVessel',ves);fillSel('cVessel',ves);fillSel('oaVessel',ves);
   OFFMAP={};ALLVESSELS.forEach(function(v){if(v.ops_officer)OFFMAP[v.name]=v.ops_officer;});renderOfficerList();
   VSPEC={};ALLVESSELS.forEach(function(v){if(v.me!=null||v.aux_sea!=null||v.pump!=null)VSPEC[v.name]={me:v.me,aux_sea:v.aux_sea,aux_port:v.aux_port,pump:v.pump};});
   const fr=Math.max(...ROWS.map(r=>+new Date(r.created_at||r.report_ts)));dot.className='dot on';window._maxSeen=fr;
@@ -862,3 +910,9 @@ function initMotion(){if(window._motion||!window.gsap)return;window._motion=true
   }catch(e){}}
 function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
 try{document.querySelectorAll('.pweye').forEach(function(b){b.innerHTML=SVG_EYE;});if(window.caStrength)caStrength();}catch(e){} // init eye icons + signup strength meter
+// premium calendar popup. dateFormat Y-m-d keeps input.value identical to the old <input type=date>, so every read/write site stays as-is.
+// If the CDN is blocked or we're offline, .dp is a bare type=text box — free-text where a date belongs. Fall back to the
+// native picker instead, which is what these fields were before flatpickr.
+try{if(window.flatpickr)flatpickr('.dp',{dateFormat:'Y-m-d',disableMobile:false, // mobile falls back to the OS wheel — better than a 300px grid on a phone
+  onReady:function(sel,str,fp){var b=document.createElement('button');b.type='button';b.className='fp-clear';b.textContent='Clear';b.onclick=function(){fp.clear();fp.close();};fp.calendarContainer.appendChild(b);}});
+  else document.querySelectorAll('.dp').forEach(function(el){el.type='date';el.classList.remove('dp');});}catch(e){}

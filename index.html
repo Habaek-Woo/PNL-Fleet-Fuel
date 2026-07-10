@@ -16,6 +16,8 @@
 <!-- motion: GSAP core only (free) for premium entrance animation (tabs + cards). runs after load, reduced-motion respected, clearProps so nothing sticks. -->
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css"/>
+<script defer src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://strnxevodpylqjpbpwsw.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -115,11 +117,11 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
       <span id="sMsg" class="hint"></span>
     </div>
   </div>
-  <div class="panel adminonly"><h2>⛽ Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
+  <div class="panel adminonly"><h2><img src="asset/fuel-icon-voyage.png" alt="" class="h2ico">Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
     <div class="sndform">
       <span><label>Fuel</label><br><select id="pFuel" class="fin"><option>FO</option><option>DO</option></select></span>
       <span><label>Price / L (₱)</label><br><input id="pPrice" type="number" step="0.01" class="fin" placeholder="e.g. 58.50"></span>
-      <span><label>Effective from</label><br><input id="pFrom" type="date" class="fin"></span>
+      <span><label>Effective from</label><br><input id="pFrom" type="text" class="fin dp" placeholder="Pick a date"></span>
       <span><label>Source</label><br><input id="pSrc" type="text" class="fin" placeholder="PO # / market"></span>
       <button class="btn" onclick="submitPrice()">Add price</button>
       <span id="pMsg" class="hint"></span>
@@ -131,8 +133,8 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
       <span><label>Vessel</label><br><select id="cVessel" class="fin"></select></span>
       <span><label>Status</label><br><select id="cStatus" class="fin"><option value="on_hire">On hire</option><option value="off_hire">Off hire</option><option value="idle">Idle (no charter)</option><option value="drydock">Drydock</option></select></span>
       <span><label>Charter</label><br><select id="cType" class="fin"><option value="">—</option><option value="TC">Time charter</option><option value="VC">Voyage charter</option></select></span>
-      <span><label>Start date</label><br><input id="cStart" type="date" class="fin"></span>
-      <span><label>End (blank=ongoing)</label><br><input id="cEnd" type="date" class="fin"></span>
+      <span><label>Start date</label><br><input id="cStart" type="text" class="fin dp" placeholder="Pick a date"></span>
+      <span><label>End (blank=ongoing)</label><br><input id="cEnd" type="text" class="fin dp" placeholder="Ongoing"></span>
       <span><label>Charterer</label><br><input id="cCharterer" type="text" class="fin" placeholder="e.g. Shell (optional)"></span>
       <span><label>Note</label><br><input id="cNote" type="text" class="fin" placeholder="optional — stays out of Fleet status"></span>
       <span><label>Remarks</label><br><input id="cRemarks" type="text" class="fin" placeholder="internal — not shown in any table"></span>
@@ -148,7 +150,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="panel" data-tab="kpi"><h2>📈 Operations officer scorecard</h2><div class="note">Per officer: vessels managed, anomalies flagged on their watch, idle burn %, off-hire burn. Use it to see who's running a tight ship.</div><div id="offScore"></div></div>
   <div class="panel adminonly" data-tab="admin"><h2>✏️ Edit monitor — who corrected what</h2><div class="note">Every report manually corrected, newest first: who edited it and when. Click a row to open that vessel.</div><div id="editMonitor"></div></div>
   <div class="panel cadetok" data-tab="log"><h2><img src="asset/report-log.png" alt="" class="h2ico">Report log — all incoming</h2><div class="note">Every report received, newest first (bot + backfill). Click a row to open that vessel. <span id="logCount"></span></div><input id="logSearch" type="search" class="fin logsearch" placeholder="Search vessel, location, reporter…" autocomplete="off" oninput="_logSearch=this.value;_pg.log=1;renderLog()"><div id="logTable"></div></div>
-  <div class="panel attn" data-tab="vessel"><h2>⚠ Needs attention</h2><div class="attngrid">
+  <div class="panel attn" data-tab="vessel"><h2><img src="asset/anomaly-icon.png" alt="" class="h2ico">Needs attention</h2><div class="attngrid">
     <div><h3>Boilerplate reporting</h3><ul id="a-boiler"></ul></div>
     <div><h3>Unexplained loss</h3><ul id="a-loss"></ul></div>
     <div><h3>Low endurance (&lt;7d)</h3><ul id="a-end"></ul></div>
@@ -158,7 +160,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="panel" data-tab="overview" id="briefPanel"><h2>🗞 Today's brief</h2><div class="note">Plain-English read of what needs your attention right now, built from the AI's report judgments. <span id="briefCover" class="hint"></span></div><div id="aiBrief"></div></div>
   <div class="panel" data-tab="analytics"><h2><img src="asset/anomaly-icon.png" alt="" class="h2ico">Anomaly watch — catch it now</h2><div class="note">Every report scanned for red flags: high burn while on standby, excess burn at sea (possible dumping en route), fuel gone beyond what was reported, unexplained ROB jumps, and <b>Report ≠ GPS</b> — where the crew’s reported status doesn’t match the GPS track (only for GPS-fitted vessels; auto-covers each one as its tracker comes online). Click a row to drill in.</div><div id="anom"></div></div>
   <div class="panel" data-tab="kpi"><h2>🔁 Repeat offenders</h2><div class="note">Vessels the anomaly watch flags most often — your watch-list. 2+ flags to appear; <b>Critical</b> = severity-3 flags. Click a row to drill in.</div><div id="repeatOff"></div></div>
-  <div class="panel" data-tab="voyage"><h2>⛽ Fuel per voyage</h2><div class="note">Fuel consumed per vessel per voyage number. Distance auto-pulled from the GPS track (where a tracker exists); <b>L/nm</b> is the efficiency. Click a bar or row to focus that vessel.</div><div id="voyQuick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px"></div><div class="chartbox" style="height:300px"><canvas id="voyBar"></canvas></div><div id="fuelVoyage" style="margin-top:12px"></div></div>
+  <div class="panel" data-tab="voyage"><h2><img src="asset/fuel-icon-voyage.png" alt="" class="h2ico">Fuel per voyage</h2><div class="note">Fuel consumed per vessel per voyage number. Distance auto-pulled from the GPS track (where a tracker exists); <b>L/nm</b> is the efficiency. Click a bar or row to focus that vessel.</div><div id="voyQuick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px"></div><div class="chartbox" style="height:300px"><canvas id="voyBar"></canvas></div><div id="fuelVoyage" style="margin-top:12px"></div></div>
   <div class="panel cadetok" data-tab="kpi"><h2><img src="asset/report-compliance.png" alt="" class="h2ico">Reporting compliance</h2><div class="note">Report-day coverage per vessel over the selected window — days actually reported vs days in range. Low % = reporting gaps to chase.</div><div id="compliance"></div></div>
   <div class="panel" data-tab="kpi"><h2><img src="asset/vessel-anomaly-icon.png" alt="" class="h2ico">Vessel anomaly tracker — improving or not</h2><div class="note">Anomaly count in the recent half of the window vs the earlier half. <b style="color:#1a7f43">▼ Improving</b> · <b style="color:#b42318">▲ Worsening</b>.</div><div id="anomTrend"></div></div>
   <div class="panel" data-tab="kpi"><h2>🎯 Fleet health</h2><div class="note">Are we winning this week? Open flags now vs last week, and how many flags get handled.</div><div id="fleetHealth"></div></div>
