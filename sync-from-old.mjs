@@ -5,7 +5,10 @@
 // Credentials come from .env (gitignored) — see .env.example. These are service-role keys: they bypass every
 // row-level security policy on BOTH projects, so they must never be hardcoded here again.
 // process.loadEnvFile is native from Node 20.6; no dotenv dependency, and `node sync-from-old.mjs` still just works.
-try { process.loadEnvFile(); } catch { /* no .env: fall through to the check below, which prints what is missing */ }
+// Resolve .env next to THIS FILE, not the cwd: the Windows task "PNL-fuel-sync" runs every 5 min with no "Start In"
+// directory, so a cwd-relative lookup would find nothing and the sync would die silently.
+import { fileURLToPath } from 'node:url';
+try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch { /* no .env: the check below names what is missing */ }
 
 const OLD = process.env.OLD_SUPABASE_URL, OSK = process.env.OLD_SUPABASE_SECRET_KEY;
 const NEW = process.env.SUPABASE_URL,     NSK = process.env.SUPABASE_SECRET_KEY;
