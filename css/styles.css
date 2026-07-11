@@ -406,6 +406,8 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .auth{position:relative;width:760px;max-width:96vw;min-height:540px;background:var(--surface);border-radius:20px;box-shadow:0 24px 70px -12px rgba(15,23,42,.35);border:1px solid var(--border);overflow:hidden}
 /* toggle floats over blue overlay OR white form depending on mode — subtle chip reads on both */
 .authTheme{position:absolute;top:12px;right:12px;width:34px;height:34px;z-index:120;border:0;padding:0;border-radius:50%;background:rgba(148,163,184,.22);backdrop-filter:blur(4px)}
+/* sign-up slides the form to the right half, so its heading lands under a top-right toggle. Follow the blue overlay to the left. */
+#auth.signup-mode .authTheme{right:auto;left:12px}
 .auth-form{position:absolute;top:0;height:100%;width:50%;display:flex;align-items:center;justify-content:center;transition:transform .6s ease,opacity .6s ease;padding:0 40px;box-sizing:border-box}
 .auth-form form{width:100%;display:flex;flex-direction:column;text-align:left}
 .auth-signin{left:0;z-index:2}
@@ -437,7 +439,7 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .auth.signup-mode .auth-overlay-inner{transform:translateX(50%)}
 .auth-panel{position:absolute;top:0;height:100%;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px;box-sizing:border-box;transition:transform .6s ease}
 .auth-panel h2{font-size:24px;margin:14px 0 8px}.auth-panel p{font-size:14px;line-height:1.5;opacity:.92;margin:0 0 22px}
-.auth-logo-lg{height:60px;width:auto;background:#fff;border-radius:12px;padding:8px}
+.auth-logo-lg{height:60px;width:auto} /* PNG is transparent; no white plate — logo sits straight on the panel */
 .auth-panel-left{left:0;transform:translateX(-18%)}
 .auth.signup-mode .auth-panel-left{transform:translateX(0)}
 .auth-panel-right{right:0;transform:translateX(0)}

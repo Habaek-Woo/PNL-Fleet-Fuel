@@ -425,6 +425,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-11',t:'up',title:'Cleaner sign-in screen',roles:['all'],note:'The PNL logo on the welcome panel drops its white box and sits straight on the blue, and the light/dark button now moves out of the way of the “Create Account” heading on the sign-up view.'},
   {date:'2026-07-11',t:'up',title:'Livelier loading screen',roles:['all'],note:'The startup ship now draws itself in, rides a set of flowing waves with smoke curling from its funnel, and the company name shimmers — a warmer few seconds while the dashboard loads.'},
   {date:'2026-07-11',t:'fix',title:'Charterer always shows after saving',roles:['admin'],note:'A charterer whose name matched the period’s note was hidden as “—” in the charter table, even though it saved. It now shows whenever set.'},
   {date:'2026-07-10',t:'up',title:'Latest bot report shows live timing',roles:['all'],note:'The “Received … ago” on the latest-report strip now counts up on its own instead of freezing at whatever it said when the page loaded.'},
