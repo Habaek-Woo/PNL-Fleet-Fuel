@@ -29,16 +29,21 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
 <body>
 <!-- loading screen: line-art ship (codepen.io/sankar254/pen/ZEZVqeb style), shown while dashboard data loads -->
 <div id="loader" style="display:none" aria-label="Loading">
-  <svg viewBox="0 0 220 110" width="230" height="115" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 220 116" width="230" height="121" xmlns="http://www.w3.org/2000/svg">
+    <g class="smokes" fill="none" stroke-width="2.5" stroke-linecap="round">
+      <circle class="smoke s1" cx="90" cy="34" r="3"/>
+      <circle class="smoke s2" cx="90" cy="34" r="3"/>
+      <circle class="smoke s3" cx="90" cy="34" r="3"/>
+    </g>
     <g class="ship" fill="none" stroke="#fffff5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M42 74 L52 92 L168 92 L182 74 Z"/>
       <path d="M132 74 V62 H178 V74"/>
       <path d="M64 74 V52 H104 V74 M64 63 H104"/>
       <path d="M84 52 V38 M84 38 H96"/>
     </g>
-    <g class="dashes" stroke="#fffff5" stroke-width="2.5" stroke-linecap="round">
-      <line class="dash d1" x1="6" y1="70" x2="26" y2="70"/>
-      <line class="dash d2" x1="0" y1="82" x2="16" y2="82"/>
+    <g class="waves" fill="none" stroke-width="2.5" stroke-linecap="round">
+      <path class="wave w1" d="M-10 100 q 15 -5 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0"/>
+      <path class="wave w2" d="M-10 106 q 15 -5 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0 t 30 0"/>
     </g>
   </svg>
   <div class="loader-name">PHIL NATIONAL LINES INC</div>
