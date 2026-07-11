@@ -7,7 +7,18 @@
 # but they map both projects' tables and the sync topology — they're in git for the operator, not the browser.
 # Exact paths, not a "/*.sql" glob (Netlify globs only splat trailing segments, so that matched nothing). force=true
 # is required: without it Netlify serves the real file BEFORE consulting redirects. This works on every deploy,
-# including `netlify deploy --dir=.`, which skips the build command entirely.
+# including drag-and-drop of the whole folder — which ignores .gitignore and uploads .env with the real service
+# keys. The .env guards below force-404 it so a full-folder drag can never serve credentials.
+[[redirects]]
+  from = "/.env"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/.env.example"
+  to = "/index.html"
+  status = 404
+  force = true
 [[redirects]]
   from = "/sync-from-old.mjs"
   to = "/index.html"
