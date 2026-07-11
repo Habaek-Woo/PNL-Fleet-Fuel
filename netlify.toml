@@ -1,12 +1,53 @@
 # Static site (no build step) + existing Supabase backend. Publishes the repo root as-is.
-# publish="." serves EVERY tracked file, so the ops scripts were public at the site root: sync-from-old.mjs and every
-# .sql. No credentials in them, but they map both projects' tables and the sync topology. They live in git for the
-# operator, not for the browser. Deleting them from Netlify's own checkout is the whole fix — a redirect can't do it,
-# Netlify's `from` globs only splat trailing path segments, so "/*.sql" matches nothing.
-# Root-level only: js/app.js and sw.js are untouched.
 [build]
   publish = "."
-  command = "rm -f ./*.sql ./*.mjs"
+  command = ""
+
+# publish="." serves every tracked file, so these ops scripts were public at the site root. No credentials in them,
+# but they map both projects' tables and the sync topology — they're in git for the operator, not the browser.
+# Exact paths, not a "/*.sql" glob (Netlify globs only splat trailing segments, so that matched nothing). force=true
+# is required: without it Netlify serves the real file BEFORE consulting redirects. This works on every deploy,
+# including `netlify deploy --dir=.`, which skips the build command entirely.
+[[redirects]]
+  from = "/sync-from-old.mjs"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/sync-check.mjs"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/add-fuel-daily-log-columns.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/charter-audit.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/charter-created-backfill.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/charter-remarks.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/fix-id-defaults.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/old-realtime-webhooks.sql"
+  to = "/index.html"
+  status = 404
+  force = true
 
 # Long-cache the immutable libs pulled from CDN are unaffected; our own assets stay revalidated by the service worker.
 [[headers]]
