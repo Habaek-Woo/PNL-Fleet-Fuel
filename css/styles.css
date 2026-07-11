@@ -439,7 +439,11 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .auth.signup-mode .auth-overlay-inner{transform:translateX(50%)}
 .auth-panel{position:absolute;top:0;height:100%;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px;box-sizing:border-box;transition:transform .6s ease}
 .auth-panel h2{font-size:24px;margin:14px 0 8px}.auth-panel p{font-size:14px;line-height:1.5;opacity:.92;margin:0 0 22px}
-.auth-logo-lg{height:60px;width:auto} /* PNG is transparent; no white plate — logo sits straight on the panel */
+/* logo: navy mark reads poorly straight on the blue panel, so give it a soft frosted badge — rounded, glowing,
+   gently floating. Attractive + legible, without the hard white box it used to sit in. */
+.auth-logo-lg{height:52px;width:auto;padding:14px 18px;border-radius:20px;background:linear-gradient(160deg,#fff,#eef2f9);box-shadow:0 14px 34px -10px rgba(2,20,60,.55),0 0 0 1px rgba(255,255,255,.6) inset,0 0 26px -2px rgba(120,170,255,.45);animation:logofloat 4.2s ease-in-out infinite}
+@keyframes logofloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.auth-logo-lg{animation:none}}
 .auth-panel-left{left:0;transform:translateX(-18%)}
 .auth.signup-mode .auth-panel-left{transform:translateX(0)}
 .auth-panel-right{right:0;transform:translateX(0)}
