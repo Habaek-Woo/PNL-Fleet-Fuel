@@ -428,6 +428,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-13',t:'new',title:'Live clock in the header',roles:['all'],note:'The dashboard header now shows a live Philippine-time clock with the day and date, centred between the title and your account. It always reads PH time no matter where you open it from.'},
   {date:'2026-07-13',t:'fix',title:'Report times now show correct Philippine time',roles:['all'],note:'Report times were showing 8 hours ahead — a “1230H” report appeared as 8:30 PM instead of 12:30 PM (the vessel’s Philippine local time was being treated as UTC). Times are now stored and shown correctly in PH time; the date was already correct. Existing reports were re-aligned in one pass.'},
   {date:'2026-07-13',t:'fix',title:'Report count stays put — duplicate reports removed',roles:['all'],note:'The total report count jumped around each time you pressed Refresh (e.g. 1,523 then 1,386) and Fleet status kept reshuffling, because some reports had been saved more than once. Removed the duplicates (now exactly one row per vessel per report time) so the numbers are stable and accurate, and added a safeguard so a report can’t be double-saved again.'},
   {date:'2026-07-13',t:'fix',title:'Report dates read the vessel’s own header date',roles:['all'],note:'Some reports (e.g. Viana) showed on the wrong day — a report headed “13 July” could appear as the 12th, so a vessel looked like it hadn’t reported yet today. Two causes fixed: the date reader now understands dates written with no space (“13JULY”) and takes the report’s header date instead of a stray date further down the message; and reports sent in the early morning (Philippine time) are no longer bumped back a day. Existing reports were re-dated to match.'},
@@ -945,6 +946,11 @@ var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // l
 if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';showLoader(true);load();} // token restored via localStorage pnlrefresh in freshToken()
 function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}catch(e){}location.reload();}
 var _idle;function resetIdle(){clearTimeout(_idle);_idle=setTimeout(logout,3600000);}
+// header live clock — always Philippine time (Asia/Manila) regardless of the viewer's browser TZ
+var _clkT=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+var _clkD=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function tickClock(){var t=$('ncTime');if(!t)return;var n=new Date();t.textContent=_clkT.format(n);var d=$('ncDate');if(d)d.textContent=_clkD.format(n);}
+tickClock();setInterval(tickClock,1000);
 ['click','keydown','touchstart','pointerdown'].forEach(function(ev){window.addEventListener(ev,resetIdle,{passive:true});});
 window.addEventListener('scroll',throttle(resetIdle,1000),{passive:true});resetIdle(); // ponytail: throttle scroll, fires per-pixel otherwise
 var _rz;window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(function(){if(ROWS.length)renderFleet();},250);});
