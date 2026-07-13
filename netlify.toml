@@ -3,12 +3,38 @@
   publish = "."
   command = ""
 
-# publish="." serves every tracked file, so these ops scripts were public at the site root. No credentials in them,
-# but they map both projects' tables and the sync topology — they're in git for the operator, not the browser.
-# Exact paths, not a "/*.sql" glob (Netlify globs only splat trailing segments, so that matched nothing). force=true
-# is required: without it Netlify serves the real file BEFORE consulting redirects. This works on every deploy,
-# including drag-and-drop of the whole folder — which ignores .gitignore and uploads .env with the real service
-# keys. The .env guards below force-404 it so a full-folder drag can never serve credentials.
+# publish="." serves every file, so ops scripts were public at the site root. No credentials in the .sql, but they
+# map both projects' tables and the sync topology — for the operator, not the browser. force=true is required:
+# without it Netlify serves the real file BEFORE consulting redirects. These fire on every deploy, including a
+# drag-and-drop of the whole folder — which ignores .gitignore and uploads .env with the real service keys.
+#
+# All .sql now live in ops/ so ONE splat guards them forever — drop a new script in ops/ and it's covered, no new
+# rule. Netlify splat only matches a trailing path segment (/ops/* works; /*.sql matched nothing), which is exactly
+# why per-file rules were the trap: every new root .sql needed its own line, and four already leaked before this.
+# New .mjs is rare and stays at root (the Windows sync task calls `node sync-from-old.mjs` by that path), so those
+# two keep explicit rules — add a line here if you ever add another root .mjs.
+[[redirects]]
+  from = "/ops/*"
+  to = "/index.html"
+  status = 404
+  force = true
+# old-db-backup/ = full DB dumps (crew/client PII, financials, tracksolid_token) and supabase/ = edge-function
+# source + .temp infra ids. Never for the browser — a full-folder drag would otherwise serve them at the site root.
+[[redirects]]
+  from = "/old-db-backup/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/supabase/*"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/.claude/*"
+  to = "/index.html"
+  status = 404
+  force = true
 [[redirects]]
   from = "/.env"
   to = "/index.html"
@@ -26,36 +52,6 @@
   force = true
 [[redirects]]
   from = "/sync-check.mjs"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/add-fuel-daily-log-columns.sql"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/charter-audit.sql"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/charter-created-backfill.sql"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/charter-remarks.sql"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/fix-id-defaults.sql"
-  to = "/index.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/old-realtime-webhooks.sql"
   to = "/index.html"
   status = 404
   force = true

@@ -26,3 +26,5 @@ supabase/.temp/
 
 # local editor/preview config
 .claude/
+
+ops/.stale-alert-state.json

@@ -13,3 +13,12 @@ ALTER TABLE charter_periods ALTER COLUMN id SET DEFAULT nextval('charter_periods
 CREATE SEQUENCE IF NOT EXISTS fuel_prices_id_seq OWNED BY fuel_prices.id;
 SELECT setval('fuel_prices_id_seq', GREATEST((SELECT COALESCE(MAX(id),0) FROM fuel_prices), 1));
 ALTER TABLE fuel_prices ALTER COLUMN id SET DEFAULT nextval('fuel_prices_id_seq');
+
+-- fuel_daily_log  (RUN ON *NEW* ONLY — OLD already has this default)
+-- id is uuid, not bigint. NEW lost its default (the Jun 24 bulk import recreated the
+-- table without it), so every webhook/sync INSERT that omits id fails 23502 and the
+-- report silently never lands. This is what froze the dashboard Jun 24 -> Jul 12.
+-- The scheduled parser (ops/parse-raw-to-daily.mjs) supplies its own uuid so it works
+-- regardless, but restoring the default unbreaks the edge-function + sync insert paths.
+-- Idempotent.
+ALTER TABLE fuel_daily_log ALTER COLUMN id SET DEFAULT gen_random_uuid();

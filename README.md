@@ -25,6 +25,7 @@ the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross
 - **Charter audit** — every charter period records who last edited it (name + photo + timestamp), shown in a "Last edit" column. Deleted charters no longer resurrect (dropped `charter_periods` from the OLD→NEW sync).
 - **Role visibility** — peso prices/values hidden from operations & cadet (server + screen); role-gated ✨ Updates changelog (cadet/ops see their own, admin sees all); cadet Fleet-status & Reporting-compliance paginate 5/page.
 - **Icon perf** — tab icons are 2 KB transparent PNG posters (was **9.2 MB** of animated gifs loaded on every device); the gif is fetched only on hover, so phones/tablets never download it.
+- **Data-pipeline resilience** — the raw→report parse step could silently stop (it did: a dropped `id` default made every `fuel_daily_log` insert fail, freezing the dashboard for 19 days while reports kept arriving as raw). Fixes: restored the `id` default; a scheduled parser (`ops/parse-raw-to-daily.mjs`, ports the webhook parser, idempotent) converts any un-parsed `fuel_msg_raw` into reports every 5 min; a **stale alarm** shows a loud banner + red dot (and optionally pushes to Telegram via `ops/stale-alert.mjs`) when the fleet goes silent >18h, so a stall is seen in hours, not weeks.
 
 ## Run locally
 
@@ -40,6 +41,16 @@ Log in with your Supabase account (email + password). Admin is granted server-si
 Secrets live in `.env` (gitignored; see `.env.example`). Edge-function secrets
 (`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, TrackSolid creds, webhook secret)
 are set in Supabase → Edge Functions → Secrets, **not** in this repo.
+
+**Scheduled task** — a Windows Task (`PNL-fuel-sync`, every 5 min) runs three steps in order:
+`sync-from-old.mjs` (OLD→NEW row sync) → `ops/parse-raw-to-daily.mjs --commit` (raw→report parse) →
+`ops/stale-alert.mjs` (freshness alarm). Optional `TG_BOT_TOKEN` in `.env` activates the Telegram
+push; without it the alarm is banner-only. Tuning knobs: `STALE_H` (default 18h), `RESEND_H` (6h).
+
+> **Deploy is a full-folder drag to Netlify** (repo not linked), which ignores `.gitignore` and
+> uploads `.env`. `netlify.toml` force-404s `.env`, `ops/*`, `supabase/*`, `old-db-backup/*`,
+> `.claude/*` and the root `.mjs` — keep it in the drop. Any new root-level secret file needs its
+> own redirect line (Netlify splats only match trailing path segments).
 
 ## Next / TODO
 
