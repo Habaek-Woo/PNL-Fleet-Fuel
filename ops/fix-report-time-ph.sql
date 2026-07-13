@@ -5,8 +5,15 @@
 -- which the dashboard renders back to 12:30 PM. The parser now emits +08:00 instants, so new rows
 -- are already correct and this only corrects the existing history.
 --
--- One atomic UPDATE (row-by-row would transiently violate the unique index). Uniform shift keeps
--- (vessel_id, report_ts) unique. log_date is the crew's stated calendar date and stays as-is.
+-- The unique index checks each row AS it updates, so a plain bulk UPDATE fails 23505 when a
+-- shifted row transiently lands on another row's not-yet-shifted slot. Drop the index, shift,
+-- recreate — a uniform shift can't create a REAL duplicate (distinct times stay distinct), so the
+-- index rebuilds cleanly. Wrapped in a txn so a failure rolls back entirely. log_date is the crew's
+-- stated calendar date and stays as-is.
 --
--- ⚠ RUN EXACTLY ONCE. Running it twice shifts -16h. (Do it with the PNL-fuel-sync task paused.)
+-- ⚠ RUN EXACTLY ONCE on success. Running it twice shifts -16h. (Do it with the PNL-fuel-sync task paused.)
+BEGIN;
+DROP INDEX IF EXISTS fuel_daily_log_vessel_ts_uniq;
 UPDATE fuel_daily_log SET report_ts = report_ts - interval '8 hours';
+CREATE UNIQUE INDEX fuel_daily_log_vessel_ts_uniq ON fuel_daily_log (vessel_id, report_ts);
+COMMIT;
