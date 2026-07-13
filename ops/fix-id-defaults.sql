@@ -14,6 +14,13 @@ CREATE SEQUENCE IF NOT EXISTS fuel_prices_id_seq OWNED BY fuel_prices.id;
 SELECT setval('fuel_prices_id_seq', GREATEST((SELECT COALESCE(MAX(id),0) FROM fuel_prices), 1));
 ALTER TABLE fuel_prices ALTER COLUMN id SET DEFAULT nextval('fuel_prices_id_seq');
 
+-- fuel_daily_log UNIQUE (RUN ON *NEW*) — one report per vessel per timestamp.
+-- Without this, concurrent parser runs (manual + the 5-min task) inserted the same report
+-- twice, so the dashboard's report count fluctuated on every refresh. This index makes a
+-- duplicate impossible and lets the parser UPSERT (a re-parse / correction updates in place
+-- instead of adding a row). Run AFTER ops/dedupe-daily-log.mjs has removed existing dupes.
+CREATE UNIQUE INDEX IF NOT EXISTS fuel_daily_log_vessel_ts_uniq ON fuel_daily_log (vessel_id, report_ts);
+
 -- fuel_daily_log  (RUN ON *NEW* ONLY — OLD already has this default)
 -- id is uuid, not bigint. NEW lost its default (the Jun 24 bulk import recreated the
 -- table without it), so every webhook/sync INSERT that omits id fails 23502 and the

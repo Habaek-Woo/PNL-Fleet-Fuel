@@ -82,13 +82,20 @@ console.log('  by vessel:', JSON.stringify(byV));
 if(rows.length){console.log('  newest report_ts:', rows[rows.length-1].report_ts);console.log('  sample:', JSON.stringify(rows[rows.length-1]));}
 
 if(!COMMIT){console.log('\nDRY RUN — nothing written. Re-run with --commit to insert.');process.exit(0);}
-// insert in batches of 200
+// upsert in batches of 200, keyed on (vessel_id,report_ts) so a concurrent run or re-parse
+// can never duplicate a report — it updates in place. Falls back to plain insert if the
+// unique index isn't there yet (ops/fix-id-defaults.sql), so this is safe to run either way.
 let done=0;
 for(let i=0;i<rows.length;i+=200){
   const batch=rows.slice(i,i+200);
-  const r=await fetch(`${U}/rest/v1/fuel_daily_log`,{method:'POST',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify(batch)});
-  if(!r.ok){console.error('BATCH FAILED at',i,r.status,await r.text());process.exit(1);}
-  done+=batch.length;console.log(`inserted ${done}/${rows.length}`);
+  let r=await fetch(`${U}/rest/v1/fuel_daily_log?on_conflict=vessel_id,report_ts`,{method:'POST',headers:{...H,Prefer:'return=minimal,resolution=merge-duplicates'},body:JSON.stringify(batch)});
+  if(!r.ok){const t=await r.text();
+    if(/on_conflict|no unique|exclusion constraint|42P10/i.test(t)){ // index not created yet → plain insert
+      r=await fetch(`${U}/rest/v1/fuel_daily_log`,{method:'POST',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify(batch)});
+      if(!r.ok){console.error('BATCH FAILED at',i,r.status,await r.text());process.exit(1);}
+    } else {console.error('BATCH FAILED at',i,r.status,t);process.exit(1);}
+  }
+  done+=batch.length;console.log(`upserted ${done}/${rows.length}`);
 }
 // self-heal: correct report_ts/log_date on existing rows whose date changed (e.g. the PH-time fix)
 let fixed=0;
