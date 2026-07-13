@@ -47,8 +47,8 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);
 // existing daily_log keys to dedup against
 const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts`);
-const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,report_ts:x.report_ts}]));
-const haveVT = new Set(dl.map(x=>x.vessel_id+'|'+x.report_ts));
+const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,ms:+new Date(x.report_ts)}]));
+const haveVT = new Set(dl.map(x=>x.vessel_id+'|'+ +new Date(x.report_ts))); // key on the instant, not the string form (PostgREST returns +00:00, we emit Z)
 
 let rows=[], patches=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0;
 for(const m of raw){
@@ -63,14 +63,18 @@ for(const m of raw){
   // date against the message's UTC date wrongly flagged early-morning reports as "future" and
   // bumped them back a day (Viana's 13-Jul report showed as 12-Jul). Compare against PH date.
   if(d&&msgTs){const phDate=new Date(new Date(msgTs).getTime()+8*3600e3).toISOString().slice(0,10);if(d>phDate)d=phDate;}
-  const reportTs = (d&&tm)?`${d}T${tm}:00+00:00` : (d?`${d}T00:00:00+00:00`:msgTs);
+  // crew writes Philippine local time (UTC+8) — "1230H" means 12:30 PH. Build the real instant
+  // with the +08:00 offset so the dashboard shows 12:30 PM, not 8:30 PM (crew-clock-as-UTC bug).
+  const inst = (d&&tm)?new Date(`${d}T${tm}:00+08:00`) : (d?new Date(`${d}T00:00:00+08:00`) : (msgTs?new Date(msgTs):null));
+  const reportTs = inst?inst.toISOString():msgTs;
+  const reportKey = inst?+inst:(msgTs?+new Date(msgTs):0);
   const logDate = d??msgTs?.slice(0,10);
   const existing = dlByRaw.get(m.id);
-  if(existing){ if(existing.report_ts!==reportTs)patches.push({id:existing.id,report_ts:reportTs,log_date:logDate}); else skipSame++; continue; }
-  if(haveVT.has(vessel+'|'+reportTs)){skipDup++;continue;}
+  if(existing){ if(existing.ms!==reportKey)patches.push({id:existing.id,report_ts:reportTs,log_date:logDate}); else skipSame++; continue; }
+  if(haveVT.has(vessel+'|'+reportKey)){skipDup++;continue;}
   let conf=1.0; if(!d)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
   rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
-  haveVT.add(vessel+'|'+reportTs);
+  haveVT.add(vessel+'|'+reportKey);
 }
 
 console.log(`raw processed since ${SINCE}: ${raw.length}`);

@@ -1,0 +1,12 @@
+-- Report TIME was 8 hours ahead (a "1230H" report showed as 8:30 PM instead of 12:30 PM).
+-- Cause: report_ts stored the crew's Philippine local clock reading labeled as UTC
+-- (12:30 -> 2026-..T12:30:00+00:00), and the dashboard then added +8 for PH display.
+-- Fix: shift every report_ts back 8 hours ONCE so it is the correct instant (12:30 PH = 04:30 UTC),
+-- which the dashboard renders back to 12:30 PM. The parser now emits +08:00 instants, so new rows
+-- are already correct and this only corrects the existing history.
+--
+-- One atomic UPDATE (row-by-row would transiently violate the unique index). Uniform shift keeps
+-- (vessel_id, report_ts) unique. log_date is the crew's stated calendar date and stays as-is.
+--
+-- ⚠ RUN EXACTLY ONCE. Running it twice shifts -16h. (Do it with the PNL-fuel-sync task paused.)
+UPDATE fuel_daily_log SET report_ts = report_ts - interval '8 hours';
