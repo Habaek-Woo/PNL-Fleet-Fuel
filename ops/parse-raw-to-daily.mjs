@@ -22,7 +22,7 @@ const VKEYS=VESSELS.map(([n,id])=>[Kn(n),id]).sort((a,b)=>b[0].length-a[0].lengt
 function tryK(s){const u=Kn(s||"");for(const[k,id]of VKEYS)if(u.includes(k))return id;return null;}
 function resolveVessel(t,sender){const m=t.match(/(?:VESSEL|VSL)\s*NAME\s*[:=]\s*([^\n]+)/i);let id=m?tryK(m[1]):null;if(!id&&sender)id=tryK(sender);if(!id){const lines=t.split("\n").map(x=>x.trim()).filter(Boolean);id=tryK((lines[0]||"")+" "+(lines[1]||""));}if(!id)id=tryK(t);return id;}
 function num(s){if(!s)return null;const v=parseFloat(s.replace(/[ ,]/g,""));return isNaN(v)?null:v;}
-function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]\s*([A-Za-z]{3,9})\s*[-\s]\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
+function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\s*[-\s]?\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
 function parseTime(t){const m=t.match(/\b(\d{3,4})\s*H\b/i);if(!m)return null;const h=m[1].padStart(4,"0");let hh=+h.slice(0,2);const mn=+h.slice(2);if(hh===24)hh=0;return hh<24&&mn<60?`${String(hh).padStart(2,"0")}:${String(mn).padStart(2,"0")}`:null;}
 function findRob(t){const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
 function legStatus(t){const u=t.toUpperCase();if(/\bSAILING\b|AT\s+SEA|STEAMING|\bUNDERWAY\b|EN ?ROUTE|BOUND FOR|PROCEED/.test(u))return "sea";if(/SHIP\s?YARD|DRY\s?DOCK|DRYDOCK/.test(u))return "standby";if(/DISCHARG/.test(u))return "discharging";if(/\bLOADING\b|\bLOAD\b/.test(u))return "loading";if(/ANCHOR/.test(u))return "anchor";if(/DECK.*ENGINE.*WATCH|ENGINE.*WATCH|WATCH ?KEEPING|STAND ?BY/.test(u))return "standby";if(/BERTH|\bPORT\b|JETTY|TERMINAL|PIER|WHARF/.test(u))return "port";return null;}
@@ -33,33 +33,50 @@ function repBy(t){const m=t.match(/REPORTED\s*BY\s*[:=]\s*([^\n|]+)/i);if(!m)ret
 async function getAll(q){ // page through PostgREST 1000 cap
   let out=[],from=0;for(;;){const r=await fetch(`${U}/rest/v1/${q}`,{headers:{...H,Range:`${from}-${from+999}`}});const j=await r.json();if(!Array.isArray(j)||!j.length)break;out=out.concat(j);if(j.length<1000)break;from+=1000;}return out;}
 
+if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — glued "13JULY" vs stray body dates
+  const A=(g,e)=>{if(g!==e)throw new Error(`parseDate FAIL got ${g} want ${e}`);};
+  A(parseDate('13JULY 2026'),'2026-07-13');            // glued day+month (the Viana bug)
+  A(parseDate('06July 2026/ Monday'),'2026-07-06');
+  A(parseDate('12 July 2026'),'2026-07-12');
+  A(parseDate('M.V VIANA\n0600 H\n13JULY 2026\nVOYAGE 101\n12 July 2026 refilled fresh water'),'2026-07-13'); // header date wins over later body date
+  A(parseDate('6X200 = 0000 ltrs'),null);              // not a date
+  A(parseDate('refilled fresh water 21 tons'),null);
+  console.log('parseDate selftest: OK'); process.exit(0);
+}
+
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);
 // existing daily_log keys to dedup against
-const dl = await getAll(`fuel_daily_log?select=raw_id,vessel_id,report_ts`);
-const haveRaw = new Set(dl.map(x=>x.raw_id).filter(Boolean));
+const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts`);
+const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,report_ts:x.report_ts}]));
 const haveVT = new Set(dl.map(x=>x.vessel_id+'|'+x.report_ts));
 
-let rows=[], skipDup=0, skipNoVessel=0, skipNoRob=0;
+let rows=[], patches=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0;
 for(const m of raw){
-  if(haveRaw.has(m.id)){skipDup++;continue;}
   const text=m.raw_text||"";
   const vessel=resolveVessel(text,m.sender);
-  if(!vessel){skipNoVessel++;continue;}
+  if(!vessel){if(!dlByRaw.has(m.id))skipNoVessel++;continue;}
   const {rob,ft,flag}=findRob(text);
-  if(rob===null){skipNoRob++;continue;}
+  if(rob===null){if(!dlByRaw.has(m.id))skipNoRob++;continue;}
   let d=parseDate(text); const tm=parseTime(text);
   const msgTs=m.msg_ts;
-  if(d&&msgTs&&d>msgTs.slice(0,10))d=msgTs.slice(0,10);
+  // PH time (UTC+8): a 0600H report lands ~23:00Z the PRIOR day. Comparing the report's local
+  // date against the message's UTC date wrongly flagged early-morning reports as "future" and
+  // bumped them back a day (Viana's 13-Jul report showed as 12-Jul). Compare against PH date.
+  if(d&&msgTs){const phDate=new Date(new Date(msgTs).getTime()+8*3600e3).toISOString().slice(0,10);if(d>phDate)d=phDate;}
   const reportTs = (d&&tm)?`${d}T${tm}:00+00:00` : (d?`${d}T00:00:00+00:00`:msgTs);
+  const logDate = d??msgTs?.slice(0,10);
+  const existing = dlByRaw.get(m.id);
+  if(existing){ if(existing.report_ts!==reportTs)patches.push({id:existing.id,report_ts:reportTs,log_date:logDate}); else skipSame++; continue; }
   if(haveVT.has(vessel+'|'+reportTs)){skipDup++;continue;}
   let conf=1.0; if(!d)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
-  rows.push({id:randomUUID(),vessel_id:vessel,log_date:d??msgTs?.slice(0,10),report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
+  rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
   haveVT.add(vessel+'|'+reportTs);
 }
 
 console.log(`raw processed since ${SINCE}: ${raw.length}`);
-console.log(`  -> parseable new report rows: ${rows.length}`);
-console.log(`  skipped: already-have=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}`);
+console.log(`  -> new report rows: ${rows.length}   date-corrections (existing rows): ${patches.length}`);
+console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}`);
+if(patches.length)console.log('  sample correction:', JSON.stringify(patches[0]));
 const byV={}; rows.forEach(r=>{const n=VESSELS.find(v=>v[1]===r.vessel_id)?.[0]||r.vessel_id;byV[n]=(byV[n]||0)+1;});
 console.log('  by vessel:', JSON.stringify(byV));
 if(rows.length){console.log('  newest report_ts:', rows[rows.length-1].report_ts);console.log('  sample:', JSON.stringify(rows[rows.length-1]));}
@@ -73,4 +90,11 @@ for(let i=0;i<rows.length;i+=200){
   if(!r.ok){console.error('BATCH FAILED at',i,r.status,await r.text());process.exit(1);}
   done+=batch.length;console.log(`inserted ${done}/${rows.length}`);
 }
-console.log(`\nDONE. ${done} report rows inserted into NEW. Undo: delete where parsed_by='bot' and raw_id is not null.`);
+// self-heal: correct report_ts/log_date on existing rows whose date changed (e.g. the PH-time fix)
+let fixed=0;
+for(const p of patches){
+  const r=await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${p.id}`,{method:'PATCH',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify({report_ts:p.report_ts,log_date:p.log_date})});
+  if(!r.ok){console.error('PATCH FAILED id',p.id,r.status,await r.text());process.exit(1);}
+  fixed++;
+}
+console.log(`\nDONE. ${done} inserted, ${fixed} date-corrected in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);
