@@ -17,8 +17,11 @@ ALTER TABLE fuel_prices ALTER COLUMN id SET DEFAULT nextval('fuel_prices_id_seq'
 -- fuel_daily_log UNIQUE (RUN ON *NEW*) — one report per vessel per timestamp.
 -- Without this, concurrent parser runs (manual + the 5-min task) inserted the same report
 -- twice, so the dashboard's report count fluctuated on every refresh. This index makes a
--- duplicate impossible and lets the parser UPSERT (a re-parse / correction updates in place
--- instead of adding a row). Run AFTER ops/dedupe-daily-log.mjs has removed existing dupes.
+-- duplicate impossible and lets the parser UPSERT (a re-parse / correction updates in place).
+-- The DELETE first removes any existing dupes (keeping one per group by ctid) so the index
+-- can't fail on a straggler — CREATE UNIQUE INDEX aborts if even one duplicate exists.
+DELETE FROM fuel_daily_log a USING fuel_daily_log b
+ WHERE a.vessel_id = b.vessel_id AND a.report_ts = b.report_ts AND a.ctid < b.ctid;
 CREATE UNIQUE INDEX IF NOT EXISTS fuel_daily_log_vessel_ts_uniq ON fuel_daily_log (vessel_id, report_ts);
 
 -- fuel_daily_log  (RUN ON *NEW* ONLY — OLD already has this default)
