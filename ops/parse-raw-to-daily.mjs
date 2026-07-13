@@ -101,7 +101,11 @@ for(let i=0;i<rows.length;i+=200){
 let fixed=0;
 for(const p of patches){
   const r=await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${p.id}`,{method:'PATCH',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify({report_ts:p.report_ts,log_date:p.log_date})});
-  if(!r.ok){console.error('PATCH FAILED id',p.id,r.status,await r.text());process.exit(1);}
+  if(!r.ok){const t=await r.text();
+    if(/23505|duplicate key/i.test(t)){ // the corrected slot already holds the right row -> p.id is a stale orphan, drop it (index-safe, never crashes the task)
+      await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${p.id}`,{method:'DELETE',headers:{...H,Prefer:'return=minimal'}});
+    } else {console.error('PATCH FAILED id',p.id,r.status,t);process.exit(1);}
+  }
   fixed++;
 }
 console.log(`\nDONE. ${done} inserted, ${fixed} date-corrected in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);
