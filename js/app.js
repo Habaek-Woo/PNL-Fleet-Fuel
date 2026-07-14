@@ -330,12 +330,13 @@ function createAccount(){
      m.textContent='';window.alert('Account created. Check '+email+' for the confirmation link, then log in.');b.disabled=false;
    }).catch(function(){m.style.color='#b42318';m.textContent='Network error';b.disabled=false;});
 }
-function authEmailAction(path,extra,okMsg){ // ponytail: forgot-pw + resend are email-account actions; prompt is fine for rare flows, Supabase rate-limits server-side
+function authEmailAction(path,extra,okMsg,q){ // ponytail: forgot-pw + resend are email-account actions; prompt is fine for rare flows, Supabase rate-limits server-side
   var email=window.prompt('Enter your account email:');if(!email)return;
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){window.alert('Enter a valid email');return;}
-  fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({email:email.trim()},extra))})
+  fetch(SB_URL+'/auth/v1/'+path+(q||''),{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({email:email.trim()},extra))})
    .then(function(){window.alert(okMsg);}).catch(function(){window.alert('Network error — try again.');});}
-function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).');}
+// redirect_to brings the reset link back to this app so the recovery handler (near boot) can set the new password.
+function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).','?redirect_to='+encodeURIComponent(location.origin+location.pathname));}
 function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation link resent — check inbox & spam.');}
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
 // ponytail: removed cadetToggle/cadetSignIn — charterers now use the same email Sign In (role comes from their account); the shared PNLFLCcadet default password is gone.
@@ -435,6 +436,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
   {date:'2026-07-14',t:'new',title:'Map tab in the sidebar',roles:['all'],note:'The Live GPS map now has its own “Map” tab in the sidebar, so you can jump straight to your vessels on the map. It fills the width on desktop and stacks cleanly on phones. When the sidebar is collapsed, a small live fleet minimap appears at the bottom of the rail — click it to jump to the full map.'},
+  {date:'2026-07-14',t:'fix',title:'Forgot password now works end to end',roles:['all'],note:'“Forgot password?” sends a reset email; clicking the link now brings you back into the app and lets you set a new password (before, the link had nowhere to land so the reset never finished). For security, passwords are never shown or stored in readable form — a reset is the only way to recover access.'},
   {date:'2026-07-14',t:'up',title:'Live-updating GPS map',roles:['all'],note:'Vessel positions now refresh on their own about every minute, so the map and minimap stay current without a manual refresh. Your selected vessel and zoom stay put while the ships move — it no longer snaps back to the whole fleet on each update.'},
   {date:'2026-07-13',t:'new',title:'Live clock in the header',roles:['all'],note:'The dashboard header now shows a live clock with the day and date, sitting beside your name. It uses a 12-hour format (AM/PM) and always reads Philippine time no matter where you open it from.'},
   {date:'2026-07-13',t:'fix',title:'Report times now show correct Philippine time',roles:['all'],note:'Report times were showing 8 hours ahead — a “1230H” report appeared as 8:30 PM instead of 12:30 PM (the vessel’s Philippine local time was being treated as UTC). Times are now stored and shown correctly in PH time; the date was already correct. Existing reports were re-aligned in one pass.'},
@@ -958,6 +960,19 @@ function playStop(){if(PLAYTIMER){clearInterval(PLAYTIMER);PLAYTIMER=null;}var b
 function toggleExpand(){var b=$('lineBox');if(!b)return;b.classList.toggle('big');if(LINE)setTimeout(function(){LINE.resize();},60);}
 var _drender=debounce(function(){if(ROWS.length)render();},120); // ponytail: 1 delegated+debounced listener; was 4 dup listeners firing heavy render()
 document.addEventListener('change',function(ev){if(['fCompany','fVessel','fPeriod','fFuel'].indexOf(ev.target.id)>=0){_pg={};_drender();}}); // reset table pages on filter change
+// Password recovery: the reset email link lands back here with #access_token=…&type=recovery.
+// Supabase never stores a readable password — this lets the user SET a new one. ponytail: prompt-based (rare flow); swap for an inline gate form if the UX matters.
+(function(){try{var h=location.hash||'';if(h.indexOf('type=recovery')<0||h.indexOf('access_token=')<0)return;
+  var tok=(h.match(/access_token=([^&]+)/)||[])[1];if(!tok)return;
+  history.replaceState(null,'',location.pathname+location.search); // strip the token from the address bar
+  var pw=window.prompt('Set a new password (8+ chars, mix letters and a number):');if(pw==null)return;
+  if(pwStrength(pw).score<2){window.alert('Password too weak — use 8+ chars with upper/lower and a number or symbol.');return;}
+  if(window.prompt('Re-type the new password to confirm:')!==pw){window.alert('Passwords did not match — click the reset link again.');return;}
+  fetch(SB_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:SB_PUBKEY,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
+   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
+   .then(function(res){window.alert(res.ok?'Password updated — sign in with your new password.':('Could not update: '+((res.d&&(res.d.msg||res.d.error_description||res.d.error))||'the link may have expired — request a new reset.')));})
+   .catch(function(){window.alert('Network error — try the reset link again.');});
+}catch(e){}})();
 var _sr=sessionStorage.getItem('pnlrole')||localStorage.getItem('pnlrole'); // localStorage = "stay logged in"
 if(_sr){if(!sessionStorage.getItem('pnlrole')){sessionStorage.setItem('pnlrole',_sr);sessionStorage.setItem('pnlname',localStorage.getItem('pnlname')||'');}PW='PNLfuel2026';showLoader(true);load();} // token restored via localStorage pnlrefresh in freshToken()
 function logout(){try{sessionStorage.clear();localStorage.removeItem('pnlrole');localStorage.removeItem('pnlname');localStorage.removeItem('pnlrefresh');}catch(e){}location.reload();}
