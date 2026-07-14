@@ -1,0 +1,12 @@
+# Keep secrets/infra out of the Vercel upload (mirrors the netlify.toml 404 guards).
+# On Vercel the safe move is to never upload these, not serve-then-404.
+.git
+.env
+.env.example
+.claude
+old-db-backup
+supabase
+ops
+sync-from-old.mjs
+sync-check.mjs
+node_modules
