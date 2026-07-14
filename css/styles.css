@@ -353,6 +353,10 @@ html[data-theme=dark] .exptag.over{color:#e3985a}
 .em-val{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
 .em-val em{font-size:10px;font-weight:600;color:var(--muted2);font-style:normal;margin-left:1px}
 .em-sub{font-size:10.5px;font-weight:600;color:var(--danger-fg);line-height:1}
+/* Ops officer list — classy initials avatar (colour derived from the name) beside the officer */
+.offcell{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.oav{width:29px;height:29px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;letter-spacing:.02em;flex:0 0 auto;box-shadow:0 1px 3px rgba(16,24,40,.25),inset 0 1px 0 rgba(255,255,255,.25)}
+html[data-theme=dark] .oav{box-shadow:0 1px 3px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.15)}
 .em-track{width:100%;height:5px;border-radius:3px;background:var(--border2);overflow:hidden}
 .em-track i{display:block;height:100%;border-radius:3px;transition:width .4s cubic-bezier(.2,.7,.2,1)}
 .emeter.e-lo .em-val{color:#d92d20}.emeter.e-lo .em-track i{background:linear-gradient(90deg,#f0674f,#d92d20)}
