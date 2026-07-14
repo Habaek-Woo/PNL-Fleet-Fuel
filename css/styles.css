@@ -352,6 +352,7 @@ html[data-theme=dark] .exptag.over{color:#e3985a}
 .emeter{display:inline-flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:82px}
 .em-val{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
 .em-val em{font-size:10px;font-weight:600;color:var(--muted2);font-style:normal;margin-left:1px}
+.em-sub{font-size:10.5px;font-weight:600;color:var(--danger-fg);line-height:1}
 .em-track{width:100%;height:5px;border-radius:3px;background:var(--border2);overflow:hidden}
 .em-track i{display:block;height:100%;border-radius:3px;transition:width .4s cubic-bezier(.2,.7,.2,1)}
 .emeter.e-lo .em-val{color:#d92d20}.emeter.e-lo .em-track i{background:linear-gradient(90deg,#f0674f,#d92d20)}
