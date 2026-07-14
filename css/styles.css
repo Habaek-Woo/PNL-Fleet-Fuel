@@ -344,6 +344,20 @@ html[data-theme=dark] .uptype.new{color:#6ee7b7}html[data-theme=dark] .uptype.fi
 .lux tbody tr{transition:background .12s}
 .lux tbody tr:hover{background:var(--hover)}
 .lux td:first-child{font-weight:600;color:var(--text)}
+/* expected-rate tag — quiet by default, loud (with the ×multiple) when actual runs over spec = the waste signal */
+.exptag{font-size:11px;color:var(--muted2);margin-left:2px;font-variant-numeric:tabular-nums}
+.exptag.over{color:#b54708;font-weight:700}
+html[data-theme=dark] .exptag.over{color:#e3985a}
+/* endurance meter — days-left as a bar so urgency reads before the number does */
+.emeter{display:inline-flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:82px}
+.em-val{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
+.em-val em{font-size:10px;font-weight:600;color:var(--muted2);font-style:normal;margin-left:1px}
+.em-track{width:100%;height:5px;border-radius:3px;background:var(--border2);overflow:hidden}
+.em-track i{display:block;height:100%;border-radius:3px;transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.emeter.e-lo .em-val{color:#d92d20}.emeter.e-lo .em-track i{background:linear-gradient(90deg,#f0674f,#d92d20)}
+.emeter.e-mid .em-val{color:#b25e09}.emeter.e-mid .em-track i{background:linear-gradient(90deg,#f0b64f,#e8a33b)}
+.emeter.e-hi .em-val{color:#1a7f43}.emeter.e-hi .em-track i{background:linear-gradient(90deg,#5fc088,#1a7f43)}
+html[data-theme=dark] .emeter.e-lo .em-val{color:#f0928f}html[data-theme=dark] .emeter.e-mid .em-val{color:#e3b862}html[data-theme=dark] .emeter.e-hi .em-val{color:#8fd0a8}
 .scoredot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
 /* mobile-only premium account drawer (tap the badge) — dark glass slide-in with gold role chip */
 #mDrawer{position:fixed;inset:0;z-index:9998;visibility:hidden}
