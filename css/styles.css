@@ -255,7 +255,19 @@ html[data-theme=dark] .gpsmap h2 .hicon img{filter:invert(1)} /* black line-art 
 .gpslegend{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px}
 .gpskeys{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:9px}
 .gpskey{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:11.5px;font-weight:500;color:var(--text)}
-.gpskey .k-ic{font-size:12px;line-height:1}.gpskey .hint{margin-left:1px}
+.gpskey .k-ic{font-size:12px;line-height:1;display:inline-flex}.gpskey .k-ic img{width:15px;height:15px;object-fit:contain;display:block}.gpskey .hint{margin-left:1px}
+/* Action queue — premium priority pill: uppercase micro-label, soft tinted capsule, severity dot, subtle ring. Replaces the flat ugly boxes. */
+.pqp{display:inline-flex;align-items:center;gap:7px;padding:6px 13px 6px 11px;border-radius:11px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1;white-space:nowrap;border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(16,24,40,.06)}
+.pqp::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor;flex:0 0 auto}
+.pqp.p3{background:linear-gradient(180deg,rgba(224,80,70,.16),rgba(224,80,70,.09));color:#c0362f;border-color:rgba(224,80,70,.42)}
+.pqp.p2{background:linear-gradient(180deg,rgba(220,160,60,.18),rgba(220,160,60,.10));color:#a5620a;border-color:rgba(220,160,60,.4)}
+.pqp.p1{background:var(--hover);color:var(--muted2);border-color:var(--border2)}
+.pqp.p3{animation:pqpulse 2.4s ease-in-out infinite}
+@keyframes pqpulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 0 rgba(224,80,70,.34)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 5px rgba(224,80,70,0)}}
+@media (prefers-reduced-motion:reduce){.pqp.p3{animation:none}}
+html[data-theme=dark] .pqp{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.3)}
+html[data-theme=dark] .pqp.p3{color:#f0928f;border-color:rgba(240,120,110,.5)}
+html[data-theme=dark] .pqp.p2{color:#e3b862;border-color:rgba(220,160,60,.45)}
 .gpshint{color:var(--muted2);line-height:1.6}
 .gpsmap #map{border:0!important;border-radius:14px!important;box-shadow:0 10px 30px rgba(15,23,42,.14),0 0 0 1px var(--border)}
 @media (max-width:880px){.ovrow{flex-direction:column}#mapPanel{flex:1 1 auto;width:100%}}
