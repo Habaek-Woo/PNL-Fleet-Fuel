@@ -35,6 +35,13 @@
   to = "/index.html"
   status = 404
   force = true
+# .git/ = full source + commit history. A drag-and-drop uploads it (dotfolders included); without this it's
+# browsable at /.git/ and the whole repo can be reconstructed. force=true so the 404 wins before the file.
+[[redirects]]
+  from = "/.git/*"
+  to = "/index.html"
+  status = 404
+  force = true
 [[redirects]]
   from = "/.env"
   to = "/index.html"
