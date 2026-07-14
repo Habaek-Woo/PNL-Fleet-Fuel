@@ -192,7 +192,7 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var mapEl=document.getElementById('map'),fleetEl=document.getElementById('tFleet');
   var mapPanel=mapEl?mapEl.closest('.panel'):null,fleetPanel=fleetEl?fleetEl.closest('.panel'):null;
   if(mapPanel&&fleetPanel){mapPanel.id='mapPanel';fleetPanel.id='fleetPanel';
-    mapPanel.dataset.tab='map'; // ponytail: map now its own sidebar tab (map-icon), not crammed beside the fleet table
+    mapPanel.dataset.tab='mapall'; // shows on BOTH overview (bottom, under Today's brief) and its own Map tab — see showTab
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
     fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:auto';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
@@ -237,9 +237,9 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
 function toggleSidebar(){var c=document.body.classList.toggle('sbcol');try{localStorage.setItem('sbcol',c?'1':'');}catch(e){}setTimeout(function(){try{if(MAP)MAP.invalidateSize();if(c)renderMiniMap();}catch(_){}},220);}
 function showTab(name){document.body.classList.remove('navopen');if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
-  var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
+  var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel'))||(p.dataset.tab==='mapall'&&(name==='overview'||name==='map')))?'':'none';}
   var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';try{window.scrollTo(0,0);}catch(e){}
-  setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP)MAP.invalidateSize();}if(name==='map'){if(MAP){MAP.invalidateSize();if(window._gps)renderMap(window._gps,true);}}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
+  setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP){MAP.invalidateSize();if(window._gps)renderMap(window._gps,true);}}if(name==='map'){if(MAP){MAP.invalidateSize();if(window._gps)renderMap(window._gps,true);}}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
 function enablePanelDrag(){var first=document.querySelector('#app .panel');if(!first)return;var app=first.parentNode;
   function kids(){return [].slice.call(app.children).filter(function(x){return x.classList&&x.classList.contains('panel');});}
   kids().forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
@@ -435,6 +435,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-14',t:'up',title:'Overview shows the map + roomier spacing',roles:['all'],note:'The Overview now ends with the Live GPS map, sitting below Today’s brief so you get the full picture in one place (it also still has its own Map tab). Fixed the cramped gap under the Fleet status table.'},
   {date:'2026-07-14',t:'new',title:'Map tab in the sidebar',roles:['all'],note:'The Live GPS map now has its own “Map” tab in the sidebar, so you can jump straight to your vessels on the map. It fills the width on desktop and stacks cleanly on phones. When the sidebar is collapsed, a small live fleet minimap appears at the bottom of the rail — click it to jump to the full map.'},
   {date:'2026-07-14',t:'fix',title:'Forgot password now works end to end',roles:['all'],note:'“Forgot password?” sends a reset email; clicking the link now brings you back into the app and lets you set a new password (before, the link had nowhere to land so the reset never finished). For security, passwords are never shown or stored in readable form — a reset is the only way to recover access.'},
   {date:'2026-07-14',t:'up',title:'Live-updating GPS map',roles:['all'],note:'Vessel positions now refresh on their own about every minute, so the map and minimap stay current without a manual refresh. Your selected vessel and zoom stay put while the ships move — it no longer snaps back to the whole fleet on each update.'},
