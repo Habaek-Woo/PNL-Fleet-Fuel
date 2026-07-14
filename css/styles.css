@@ -38,7 +38,8 @@ h1{font-size:20px;margin:0 0 2px}.sub{color:var(--muted);font-size:13px;margin-b
 .h1-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}
 #navClock{text-align:right;line-height:1.05;flex:0 0 auto;user-select:none}
 #navClock .nc-date{font-size:10px;font-weight:700;letter-spacing:.4px;color:#b45309;margin-bottom:2px;text-transform:none}
-#navClock .nc-time{font-family:ui-monospace,'SFMono-Regular','Courier New',monospace;font-size:16px;font-weight:800;letter-spacing:1px;color:#b45309;background:rgba(224,160,32,.08);border:1.5px solid #e0a020;border-radius:8px;padding:1px 9px;box-shadow:0 0 10px rgba(224,160,32,.18);font-variant-numeric:tabular-nums;display:inline-block}
+#navClock .nc-time{font-family:ui-monospace,'SFMono-Regular','Courier New',monospace;font-size:16px;font-weight:800;letter-spacing:1px;color:#b45309;background:rgba(224,160,32,.08);border:1.5px solid #e0a020;border-radius:8px;padding:1px 9px;box-shadow:0 0 10px rgba(224,160,32,.18);font-variant-numeric:tabular-nums;display:inline-block;transition:background .18s,color .18s,box-shadow .18s,border-color .18s}
+#navClock:hover .nc-time{background:#f5c451;color:#1a1400;border-color:#f5c451;box-shadow:0 0 18px rgba(240,180,41,.55)} /* reference: solid gold fill, dark text, glow */
 html[data-theme=dark] #navClock .nc-date{color:#f0c86a}
 html[data-theme=dark] #navClock .nc-time{color:#f5c451;background:rgba(224,160,32,.10);box-shadow:0 0 14px rgba(240,180,41,.28)}
 @media(max-width:900px){#navClock{display:none}} /* header too cramped below this; clock is desktop-only */
