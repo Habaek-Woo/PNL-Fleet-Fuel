@@ -188,8 +188,10 @@ html[data-theme=dark] .upd-ico{filter:invert(1)} /* update.png is a black line i
 #cockpitTabs .ctab.on{background:rgba(0,102,204,.12);color:var(--accent)} /* light: lavender pill */
 html[data-theme=dark] #cockpitTabs .ctab.on{background:var(--hover);color:var(--text)} /* dark: filled elevated box + white text */
 /* desktop: same buttons laid out as a floating rounded rail (codepen wvpBmrq). below 1000px = wrap-around top bar. #app is dashboard-only (login gate untouched). */
+#miniMap{display:none} /* collapsed-rail minimap only; hidden everywhere else */
 @media(min-width:1000px){
   #app{margin-left:236px;transition:margin-left .2s}
+  body.sbcol #cockpitTabs #miniMap{display:block;height:52px;margin:10px 0 4px;flex:0 0 auto;border-radius:10px;overflow:hidden;cursor:pointer;border:1px solid var(--border)}
   body.sbcol #app{margin-left:104px}
   #cockpitTabs{position:fixed;left:16px;top:16px;bottom:16px;width:204px;box-sizing:border-box;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;padding:14px 12px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 10px 30px rgba(16,24,40,.08);z-index:60;transition:width .2s}
   body.sbcol #cockpitTabs{width:72px;padding:14px 10px}

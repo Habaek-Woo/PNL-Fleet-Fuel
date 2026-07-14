@@ -192,10 +192,11 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   var mapEl=document.getElementById('map'),fleetEl=document.getElementById('tFleet');
   var mapPanel=mapEl?mapEl.closest('.panel'):null,fleetPanel=fleetEl?fleetEl.closest('.panel'):null;
   if(mapPanel&&fleetPanel){mapPanel.id='mapPanel';fleetPanel.id='fleetPanel';
+    mapPanel.dataset.tab='map'; // ponytail: map now its own sidebar tab (map-icon), not crammed beside the fleet table
     var row=document.createElement('div');row.id='ovRow';row.className='ovrow';
-    fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);row.appendChild(mapPanel);
+    fleetPanel.parentNode.insertBefore(row,fleetPanel);row.appendChild(fleetPanel);
     var mh=mapPanel.querySelector('h2');if(mh){var b=document.createElement('button');b.className='seg';b.style.cssText='margin-left:auto';b.textContent='⤢ Expand';b.onclick=function(e){e.stopPropagation();mapPanel.classList.toggle('mapPanelBig');b.textContent=mapPanel.classList.contains('mapPanelBig')?'× Close':'⤢ Expand';setTimeout(function(){try{MAP.invalidateSize();}catch(_){}},80);};mh.appendChild(b);}}
-  var tabs=[['overview','overview-icon','Overview'],['vessel','ship-icon','Vessel'],['voyage','fuel-icon','Voyages'],['kpi','kpi-icon','KPI'],['analytics','analytics-icon','Analytics'],['log','log-icon','Log'],['admin','admin-icon','Admin']];
+  var tabs=[['overview','overview-icon','Overview'],['map','map-icon','Map'],['vessel','ship-icon','Vessel'],['voyage','fuel-icon','Voyages'],['kpi','kpi-icon','KPI'],['analytics','analytics-icon','Analytics'],['log','log-icon','Log'],['admin','admin-icon','Admin']];
   var nav=document.createElement('div');nav.id='cockpitTabs';
   // perf: static 2KB transparent PNG posters as tab icons (was 9.2MB of gifs on every load). The animated gif is fetched only on hover — mobile/tablet never download it.
   nav.innerHTML='<button class="sbtoggle" onclick="toggleSidebar()" aria-label="Collapse sidebar" title="Collapse">‹</button>'+
@@ -203,6 +204,10 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
     tabs.map(function(t){return '<button class="ctab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')" title="'+t[2]+'"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
   try{if(localStorage.getItem('sbcol'))document.body.classList.add('sbcol');}catch(e){}
   // updates + log out live in the sidebar foot (desktop rail). on mobile the foot is hidden in the 3-tab dock and revealed inside the "More" sheet.
+  // minimap: fleet preview shown only in the collapsed rail (CSS-gated). click → expand + open Map tab.
+  var mini=document.createElement('div');mini.id='miniMap';mini.title='Open map';
+  mini.onclick=function(){document.body.classList.remove('sbcol');try{localStorage.setItem('sbcol','');}catch(e){}var b=document.querySelector('#cockpitTabs .ctab[data-t="map"]');if(b)b.click();}; // click the tab button so it routes per role (showTab / showCadetTab)
+  nav.appendChild(mini);
   var foot=document.createElement('div');foot.className='sbfoot';
   [document.querySelector('#app h1 button[onclick*="openUpdates"]'),document.querySelector('#app h1 button[onclick*="logout"]')].forEach(function(n){if(n)foot.appendChild(n);});
   nav.appendChild(foot);syncThemeSeg();
@@ -227,14 +232,14 @@ function buildCockpit(){var first=document.querySelector('#app .panel');if(!firs
   items.sort(function(a,b){return ordP(a)-ordP(b);});items.forEach(function(x){app.appendChild(x);});
   var eb=document.getElementById('errbox');if(eb)app.appendChild(eb);
   if(items[0])app.insertBefore(nav,items[0]);
-  showTab('overview');enablePanelDrag();}
+  showTab('overview');enablePanelDrag();renderMiniMap();}
 // tab icons are static 2KB transparent PNG posters (dark theme inverts via CSS). ponytail: dropped the 9.3MB animated gifs + hover swap — dead weight on every Netlify deploy for a barely-visible desktop-only effect.
-function toggleSidebar(){var c=document.body.classList.toggle('sbcol');try{localStorage.setItem('sbcol',c?'1':'');}catch(e){}setTimeout(function(){try{if(MAP)MAP.invalidateSize();}catch(_){}},220);}
+function toggleSidebar(){var c=document.body.classList.toggle('sbcol');try{localStorage.setItem('sbcol',c?'1':'');}catch(e){}setTimeout(function(){try{if(MAP)MAP.invalidateSize();if(c)renderMiniMap();}catch(_){}},220);}
 function showTab(name){document.body.classList.remove('navopen');if(sessionStorage.getItem('pnlrole')==='cadet'){cadetMode();return;}window._tab=name;
   var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===name);
   var ps=document.querySelectorAll('#app .panel');for(var j=0;j<ps.length;j++){var p=ps[j];p.style.display=(p.dataset.tab===name||(p.dataset.tab==='always'&&(name==='overview'||name==='vessel')))?'':'none';}
   var ov=document.getElementById('ovRow');if(ov)ov.style.display=(name==='overview')?'flex':'none';try{window.scrollTo(0,0);}catch(e){}
-  setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP)MAP.invalidateSize();}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
+  setTimeout(function(){try{if(name==='overview'){if(BAR)BAR.resize();if(MAP)MAP.invalidateSize();}if(name==='map'){if(MAP){MAP.invalidateSize();if(window._gps)renderMap(window._gps,true);}}if(name==='vessel'){if(LINE)LINE.resize();if(window.BAR2)window.BAR2.resize();renderGantt();}}catch(e){}},70);}
 function enablePanelDrag(){var first=document.querySelector('#app .panel');if(!first)return;var app=first.parentNode;
   function kids(){return [].slice.call(app.children).filter(function(x){return x.classList&&x.classList.contains('panel');});}
   kids().forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
@@ -345,17 +350,18 @@ var _cadetNav=false,CADET_PANELS=null;
 // cadet gets the same sidebar chrome (theme seg / profile / updates / collapse), but the tab set = the 4 cadet sections. reuse the nav built by buildCockpit; just swap the .ctab buttons.
 function buildCadetNav(){
   var pOf=function(id){var e=$(id);return e?e.closest('.panel'):null;};
-  CADET_PANELS={fleet:$('ovRow')||pOf('tFleet'),log:pOf('logTable'),compliance:pOf('compliance'),charter:pOf('cVessel')};
+  CADET_PANELS={fleet:$('ovRow')||pOf('tFleet'),map:$('mapPanel'),log:pOf('logTable'),compliance:pOf('compliance'),charter:pOf('cVessel')};
   if(_cadetNav)return;var nav=$('cockpitTabs');if(!nav)return;
   [].forEach.call(nav.querySelectorAll('.ctab'),function(b){b.remove();});
-  var ct=[['fleet','ship-icon','Fleet'],['log','log-icon','Report log'],['compliance','kpi-icon','Compliance'],['charter','admin-icon','Charter']];
+  var ct=[['fleet','ship-icon','Fleet'],['map','map-icon','Map'],['log','log-icon','Report log'],['compliance','kpi-icon','Compliance'],['charter','admin-icon','Charter']];
   var html=ct.map(function(t){return '<button class="ctab primary" data-t="'+t[0]+'" onclick="showCadetTab(\''+t[0]+'\')" title="'+t[2]+'"><span class="ti"><img src="asset/'+t[1]+'.png" alt="" width="20" height="20"></span><span class="tl">'+t[2]+'</span></button>';}).join('');
   var foot=nav.querySelector('.sbfoot');if(foot)foot.insertAdjacentHTML('beforebegin',html);else nav.insertAdjacentHTML('beforeend',html);
   _cadetNav=true;
 }
 function showCadetTab(key){document.body.classList.remove('navopen');window._ctab=key;var P=CADET_PANELS||{};
   Object.keys(P).forEach(function(k){if(P[k])P[k].style.display=(k===key)?'':'none';});
-  var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===key);}
+  var ts=document.querySelectorAll('#cockpitTabs .ctab');for(var i=0;i<ts.length;i++)ts[i].classList.toggle('on',ts[i].dataset.t===key);
+  if(key==='map')setTimeout(function(){try{if(MAP){MAP.invalidateSize();if(window._gps)renderMap(window._gps,true);}}catch(e){}},70);}
 // mobile-only premium account drawer (tap badge). reuses openUpdates()/logout() — no node moving, desktop rail keeps its own.
 function mNav(t){var b=document.querySelector('#cockpitTabs .ctab[data-t="'+t+'"]');if(b)b.click();closeMobileMenu();} // reuse the dock button's showTab/showCadetTab handler
 function mDrawerHTML(){var role=sessionStorage.getItem('pnlrole')||'ops',name=(sessionStorage.getItem('pnlname')||'').replace(/</g,'&lt;');
@@ -428,6 +434,8 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-14',t:'new',title:'Map tab in the sidebar',roles:['all'],note:'The Live GPS map now has its own “Map” tab in the sidebar, so you can jump straight to your vessels on the map. It fills the width on desktop and stacks cleanly on phones. When the sidebar is collapsed, a small live fleet minimap appears at the bottom of the rail — click it to jump to the full map.'},
+  {date:'2026-07-14',t:'up',title:'Live-updating GPS map',roles:['all'],note:'Vessel positions now refresh on their own about every minute, so the map and minimap stay current without a manual refresh. Your selected vessel and zoom stay put while the ships move — it no longer snaps back to the whole fleet on each update.'},
   {date:'2026-07-13',t:'new',title:'Live clock in the header',roles:['all'],note:'The dashboard header now shows a live clock with the day and date, sitting beside your name. It uses a 12-hour format (AM/PM) and always reads Philippine time no matter where you open it from.'},
   {date:'2026-07-13',t:'fix',title:'Report times now show correct Philippine time',roles:['all'],note:'Report times were showing 8 hours ahead — a “1230H” report appeared as 8:30 PM instead of 12:30 PM (the vessel’s Philippine local time was being treated as UTC). Times are now stored and shown correctly in PH time; the date was already correct. Existing reports were re-aligned in one pass.'},
   {date:'2026-07-13',t:'fix',title:'Report count stays put — duplicate reports removed',roles:['all'],note:'The total report count jumped around each time you pressed Refresh (e.g. 1,523 then 1,386) and Fleet status kept reshuffling, because some reports had been saved more than once. Removed the duplicates (now exactly one row per vessel per report time) so the numbers are stable and accurate, and added a safeguard so a report can’t be double-saved again.'},
@@ -891,9 +899,17 @@ function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
 function matchRep(name,RG){var n=normName(name);if(!n)return null;for(var v in RG){var vn=normName(v);if(vn&&(n.indexOf(vn)>=0||vn.indexOf(n)>=0))return {v:v,g:RG[v]};}return null;}
 function initMap(){if(MAP)return;MAP=L.map('map',{scrollWheelZoom:true}).setView([12.6,122.5],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);GPSLAYER=L.layerGroup().addTo(MAP);ROUTELAYER=L.layerGroup().addTo(MAP);}
-function loadGPS(){try{initMap();}catch(e){return;}fetch(GPSAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){window._gps=d;renderMap(d);}).catch(function(){$('gpsMeta').textContent='— GPS feed unavailable';});}
+function loadGPS(){if(!sessionStorage.getItem('pnlrole')||document.hidden)return;try{initMap();}catch(e){return;}fetch(GPSAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){window._gps=d;renderMap(d);renderMiniMap();}).catch(function(){$('gpsMeta').textContent='— GPS feed unavailable';});}
+// ponytail: a 2nd Leaflet map is heavier than an SVG dot-plot, but it's ~12 lines vs hand-rolling a projection. Non-interactive + collapsed-rail-only, so the cost is a handful of cached tiles. Swap for a static canvas if the rail ever feels sluggish.
+var MINIMAP=null,MINILAYER=null;
+function renderMiniMap(){var el=document.getElementById('miniMap');if(!el||!el.offsetParent||typeof L==='undefined')return; // offsetParent null = hidden (rail expanded) → skip
+  if(!MINIMAP){MINIMAP=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,tap:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(MINIMAP);MINILAYER=L.layerGroup().addTo(MINIMAP);}
+  MINIMAP.invalidateSize();MINILAYER.clearLayers();
+  var ps=(window._gps&&window._gps.positions)||[],pts=[];
+  ps.forEach(function(p){if(isNaN(p.lat)||isNaN(p.lng))return;pts.push([p.lat,p.lng]);L.circleMarker([p.lat,p.lng],{radius:3,color:'#fff',weight:1,fillColor:'#0071e3',fillOpacity:1}).addTo(MINILAYER);});
+  if(pts.length===1)MINIMAP.setView(pts[0],7);else if(pts.length>1)MINIMAP.fitBounds(pts,{padding:[8,8]});else MINIMAP.setView([12.6,122.5],4);}
 function focusVessel(imei){if(!imei){var all=Object.keys(GMARKERS).map(function(k){return GMARKERS[k].getLatLng();});if(MAP&&all.length)MAP.fitBounds(all,{padding:[40,40]});return;}var m=GMARKERS[imei];if(m){MAP.setView(m.getLatLng(),12,{animate:true});m.openPopup();}}
-function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">All vessels</option>';
+function renderMap(d,fit){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">All vessels</option>';
   if(!ps.length){$('gpsMeta').textContent='— no trackers reporting yet';$('gpsList').textContent='';return;}
   ps.forEach(function(p){if(isNaN(p.lat)||isNaN(p.lng))return;
     var fix=p.gps_time?new Date(p.gps_time.replace(' ','T')+'Z'):null,ageH=fix?Math.round((now-fix.getTime())/3600000):null,stale=ageH!=null&&ageH>12,moving=p.speed>0.5,col=stale?'#e8a33b':(moving?'#1a7f43':'#0071e3');
@@ -911,8 +927,8 @@ function renderMap(d){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(
     mk.bindPopup('<b>'+p.name+'</b> '+sym+'<br>'+p.lat.toFixed(5)+', '+p.lng.toFixed(5)+'<br>Status: '+(moving?'<b>moving '+p.speed+' kn</b>':'stopped')+'<br>Last fix: '+(p.gps_time||'—')+(ageH!=null?' ('+ageH+'h ago)':'')+'<br>Battery: '+(p.battery_pct!=null?p.battery_pct+'%':'—')+' · Sats: '+(p.gps_signal!=null?p.gps_signal:'—')+'<br>Accuracy vs report: <b>'+symTxt+'</b><br><a href="#" onclick="loadRoute(\''+p.imei+'\');return false;">▸ Show route</a>');
     mk.addTo(GPSLAYER);GMARKERS[p.imei]=mk;pts.push([p.lat,p.lng]);
     opts+='<option value="'+p.imei+'">'+p.name+' '+sym+' — '+(moving?p.speed+' kn':'stopped')+'</option>';});
-  if($('gpsFind'))$('gpsFind').innerHTML=opts;
-  if(pts.length===1)MAP.setView(pts[0],11);else if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40]});
+  if($('gpsFind')){var _sel=$('gpsFind').value;$('gpsFind').innerHTML=opts;if(_sel)$('gpsFind').value=_sel;} // keep the user's vessel pick across live refreshes
+  if(fit||!window._gpsFit){if(pts.length===1)MAP.setView(pts[0],11);else if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40]});window._gpsFit=true;} // auto-frame once (or when forced on tab-open); live polls keep the current view
   $('gpsMeta').textContent='— '+ps.length+' tracker'+(ps.length>1?'s':'')+' · updated '+new Date().toLocaleTimeString();
   $('gpsList').innerHTML='<span class="hint">Pick a vessel from <b>List of vessels</b> to zoom to it · <b>All vessels</b> fits the whole fleet.</span>';}
 function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers();TRACK=[];var days=+($('gpsDays')?$('gpsDays').value:3);$('gpsMeta').textContent='— loading route…';
@@ -962,7 +978,7 @@ async function poll(){try{if(!sessionStorage.getItem('pnlrole'))return;var ap=do
 // "Received 4 min ago" is a clock, not a snapshot. It used to be baked in at load() and sat there lying until the
 // next report arrived. Reticked on the poll timer that already exists — no second interval.
 function botAgo(){var el=$('botAgo');if(el&&window._botTs)el.textContent=agoTxt(window._botTs);}
-setInterval(function(){botAgo();poll();},60000); // ponytail: 60s poll kept as a fallback if the realtime socket drops; realtime is the instant path
+setInterval(function(){botAgo();poll();loadGPS();},60000); // ponytail: 60s poll — fuel-report fallback + live GPS refresh. TrackSolid is pull-only REST; tighten this interval for a more "live" map, or add a separate faster GPS timer if 60s feels slow. True push needs the out-of-repo swift-processor function to subscribe to TrackSolid and write fixes to a table we listen on.
 // Realtime "instant" refresh: the webhook broadcasts a content-free 'new report' ping (no row data → no price leak);
 // on it we re-fetch through the secure fuel-portal (which strips price for non-admins). Debounced so a backfill burst = one reload.
 var _rt=null;
