@@ -439,6 +439,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-14',t:'up',title:'Tidier Live GPS map header',roles:['all'],note:'The “10 trackers · updated …” status now sits in a clean pill beside the map title instead of trailing off as loose text, and the “no report coords” legend key uses a crisp icon.'},
   {date:'2026-07-14',t:'up',title:'Teach-the-AI & Edit monitor restyled',roles:['admin'],note:'The rulebook is now a clean set of cards with a premium input box that finally looks right in dark mode, and the Edit monitor sits in the framed style with a colour-coded initials badge for whoever made each correction. New AI and record icons on the two headings.'},
   {date:'2026-07-14',t:'up',title:'ROB trend key-points + cleaner sounding form',roles:['all'],note:'Selecting a vessel’s ROB trend now shows a quick strip of the numbers that matter — current fuel, average daily burn, days of fuel left (colour-graded), and the single biggest drop, which is also ringed on the chart so it jumps out. The Record actual sounding form sits in a clean grouped card with its own icon; the ROB trend heading gets a ship icon.'},
   {date:'2026-07-14',t:'up',title:'More panel icons',roles:['all'],note:'Swapped the remaining emoji headings for crisp icons: a fuel icon on “Fuel consumed per vessel — fleet”, a timeline icon on the Hire timeline (Gantt), and the warning icon on “Off-hire / drydock burn”.'},
@@ -935,7 +936,7 @@ function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}
 function matchRep(name,RG){var n=normName(name);if(!n)return null;for(var v in RG){var vn=normName(v);if(vn&&(n.indexOf(vn)>=0||vn.indexOf(n)>=0))return {v:v,g:RG[v]};}return null;}
 function initMap(){if(MAP)return;MAP=L.map('map',{scrollWheelZoom:true}).setView([12.6,122.5],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);GPSLAYER=L.layerGroup().addTo(MAP);ROUTELAYER=L.layerGroup().addTo(MAP);}
-function loadGPS(){if(!sessionStorage.getItem('pnlrole')||document.hidden)return;try{initMap();}catch(e){return;}fetch(GPSAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){window._gps=d;renderMap(d);renderMiniMap();}).catch(function(){$('gpsMeta').textContent='— GPS feed unavailable';});}
+function loadGPS(){if(!sessionStorage.getItem('pnlrole')||document.hidden)return;try{initMap();}catch(e){return;}fetch(GPSAPI+'?pw='+encodeURIComponent(PW)).then(function(r){return r.json();}).then(function(d){window._gps=d;renderMap(d);renderMiniMap();}).catch(function(){$('gpsMeta').textContent='GPS feed unavailable';});}
 // ponytail: a 2nd Leaflet map is heavier than an SVG dot-plot, but it's ~12 lines vs hand-rolling a projection. Non-interactive + collapsed-rail-only, so the cost is a handful of cached tiles. Swap for a static canvas if the rail ever feels sluggish.
 var MINIMAP=null,MINILAYER=null;
 function renderMiniMap(){var el=document.getElementById('miniMap');if(!el||!el.offsetParent||typeof L==='undefined')return; // offsetParent null = hidden (rail expanded) → skip
@@ -946,7 +947,7 @@ function renderMiniMap(){var el=document.getElementById('miniMap');if(!el||!el.o
   if(pts.length===1)MINIMAP.setView(pts[0],7);else if(pts.length>1)MINIMAP.fitBounds(pts,{padding:[8,8]});else MINIMAP.setView([12.6,122.5],4);}
 function focusVessel(imei){if(!imei){var all=Object.keys(GMARKERS).map(function(k){return GMARKERS[k].getLatLng();});if(MAP&&all.length)MAP.fitBounds(all,{padding:[40,40]});return;}var m=GMARKERS[imei];if(m){MAP.setView(m.getLatLng(),12,{animate:true});m.openPopup();}}
 function renderMap(d,fit){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var ps=(d&&d.positions)||[],now=Date.now(),pts=[],rows='',RG=repGeo(),rad=+($('gpsRad')?$('gpsRad').value:2),opts='<option value="">All vessels</option>';
-  if(!ps.length){$('gpsMeta').textContent='— no trackers reporting yet';$('gpsList').textContent='';return;}
+  if(!ps.length){$('gpsMeta').textContent='no trackers reporting yet';$('gpsList').textContent='';return;}
   ps.forEach(function(p){if(isNaN(p.lat)||isNaN(p.lng))return;
     var fix=p.gps_time?new Date(p.gps_time.replace(' ','T')+'Z'):null,ageH=fix?Math.round((now-fix.getTime())/3600000):null,stale=ageH!=null&&ageH>12,moving=p.speed>0.5,col=stale?'#e8a33b':(moving?'#1a7f43':'#0071e3');
     var mr=matchRep(p.name,RG),sym='○',symTxt='no report coords to compare';
@@ -965,11 +966,11 @@ function renderMap(d,fit){if(!MAP)return;GPSLAYER.clearLayers();GMARKERS={};var 
     opts+='<option value="'+p.imei+'">'+p.name+' '+sym+' — '+(moving?p.speed+' kn':'stopped')+'</option>';});
   if($('gpsFind')){var _sel=$('gpsFind').value;$('gpsFind').innerHTML=opts;if(_sel)$('gpsFind').value=_sel;} // keep the user's vessel pick across live refreshes
   if(fit||!window._gpsFit){if(pts.length===1)MAP.setView(pts[0],11);else if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40]});window._gpsFit=true;} // auto-frame once (or when forced on tab-open); live polls keep the current view
-  $('gpsMeta').textContent='— '+ps.length+' tracker'+(ps.length>1?'s':'')+' · updated '+new Date().toLocaleTimeString();
+  $('gpsMeta').textContent=''+ps.length+' tracker'+(ps.length>1?'s':'')+' · updated '+new Date().toLocaleTimeString();
   $('gpsList').innerHTML='<span class="hint">Pick a vessel from <b>List of vessels</b> to zoom to it · <b>All vessels</b> fits the whole fleet.</span>';}
-function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers();TRACK=[];var days=+($('gpsDays')?$('gpsDays').value:3);$('gpsMeta').textContent='— loading route…';
+function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers();TRACK=[];var days=+($('gpsDays')?$('gpsDays').value:3);$('gpsMeta').textContent='loading route…';
   fetch(GPSAPI+'?pw='+encodeURIComponent(PW)+'&route='+encodeURIComponent(imei)+'&days='+days).then(function(r){return r.json();}).then(function(d){
-    TRACK=(d&&d.track)||[];if(!TRACK.length){$('gpsMeta').textContent='— no route data for that window';$('playbar').style.display='none';return;}
+    TRACK=(d&&d.track)||[];if(!TRACK.length){$('gpsMeta').textContent='no route data for that window';$('playbar').style.display='none';return;}
     var line=TRACK.map(function(t){return [t.lat,t.lng];});
     L.polyline(line,{color:'#9ab8e0',weight:3,opacity:.55}).addTo(ROUTELAYER);
     TRAVELED=L.polyline([],{color:'#0071e3',weight:4,opacity:.95}).addTo(ROUTELAYER);
@@ -981,8 +982,8 @@ function loadRoute(imei){if(!ROUTELAYER)return;playStop();ROUTELAYER.clearLayers
     $('playSummary').innerHTML='<b>'+dist.toFixed(1)+' nmi</b> · '+TRACK.length+' fixes'+(dur>0?' · '+dur.toFixed(0)+'h':'')+' · '+dt0+' → '+dt1;
     $('playSlider').max=TRACK.length-1;$('playSlider').value=0;$('playbar').style.display='block';
     MAP.fitBounds(line,{padding:[40,40]});playSeek(0);
-    $('gpsMeta').textContent='— route loaded ('+days+'d) · press ▶ to replay';
-  }).catch(function(){$('gpsMeta').textContent='— route unavailable';});}
+    $('gpsMeta').textContent='route loaded ('+days+'d) · press ▶ to replay';
+  }).catch(function(){$('gpsMeta').textContent='route unavailable';});}
 function playSeek(i){if(!TRACK.length)return;TRACKI=i;var t=TRACK[i];if(PLAYMARK)PLAYMARK.setLatLng([t.lat,t.lng]);
   if(TRAVELED)TRAVELED.setLatLngs(TRACK.slice(0,i+1).map(function(x){return [x.lat,x.lng];}));
   var spd=t.speed;if((spd==null||isNaN(spd))&&i>0){var p=TRACK[i-1],dt=0;try{dt=(new Date(t.gps_time.replace(' ','T')+'Z')-new Date(p.gps_time.replace(' ','T')+'Z'))/3600000;}catch(e){}if(dt>0)spd=hav(p.lat,p.lng,t.lat,t.lng)/1852/dt;}
