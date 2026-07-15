@@ -357,6 +357,18 @@ html[data-theme=dark] .exptag.over{color:#e3985a}
 .offcell{display:inline-flex;align-items:center;gap:10px;font-weight:600}
 .oav{width:29px;height:29px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;letter-spacing:.02em;flex:0 0 auto;box-shadow:0 1px 3px rgba(16,24,40,.25),inset 0 1px 0 rgba(255,255,255,.25)}
 html[data-theme=dark] .oav{box-shadow:0 1px 3px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.15)}
+/* Teach-the-AI: premium rule textarea + rulebook card rows (was inline light-only styles that broke in dark) */
+.ruletext{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;font-size:14px;font-family:inherit;line-height:1.5;background:var(--surface);color:var(--text);box-shadow:inset 0 1px 2px rgba(16,24,40,.04);transition:border-color .15s,box-shadow .15s;resize:vertical}
+.ruletext:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.16)}
+.ruletext::placeholder{color:var(--muted2)}
+.rulebook-head{font-size:12px;color:var(--muted2);font-weight:600;margin:16px 0 9px}
+.rulebook{display:flex;flex-direction:column;gap:8px}
+.rulerow{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;padding:12px 15px;background:var(--hover);border:1px solid var(--border);border-radius:12px;font-size:12.5px;line-height:1.55;color:var(--text);transition:border-color .14s,box-shadow .14s}
+.rulerow:hover{border-color:var(--accent);box-shadow:0 4px 14px -8px rgba(0,102,204,.35)}
+.rule-b{width:7px;height:7px;border-radius:50%;background:var(--accent);margin-top:6px;flex:0 0 auto;box-shadow:0 0 6px var(--accent)}
+.rule-t{min-width:0}
+.rule-x{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;text-decoration:none;color:var(--muted2);opacity:.65;transition:opacity .14s,color .14s;margin-top:2px}
+.rule-x:hover{opacity:1;color:var(--danger-fg)}
 /* Record-sounding form as a clean grouped card (only this form; shared .sndform untouched) */
 .sndform-card{background:var(--hover);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 /* Vessel ROB trend — key-point stat strip above the chart */
