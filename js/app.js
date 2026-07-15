@@ -439,6 +439,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-14',t:'new',title:'Filter the report log by source',roles:['all'],note:'Added a “Source” dropdown beside the report-log search — narrow to just bot, backfill or manual reports. It works together with the search box and the top filters.'},
   {date:'2026-07-14',t:'up',title:'Tidier Live GPS map header',roles:['all'],note:'The “10 trackers · updated …” status now sits in a clean pill beside the map title instead of trailing off as loose text, and the “no report coords” legend key uses a crisp icon.'},
   {date:'2026-07-14',t:'up',title:'Teach-the-AI & Edit monitor restyled',roles:['admin'],note:'The rulebook is now a clean set of cards with a premium input box that finally looks right in dark mode, and the Edit monitor sits in the framed style with a colour-coded initials badge for whoever made each correction. New AI and record icons on the two headings.'},
   {date:'2026-07-14',t:'up',title:'ROB trend key-points + cleaner sounding form',roles:['all'],note:'Selecting a vessel’s ROB trend now shows a quick strip of the numbers that matter — current fuel, average daily burn, days of fuel left (colour-graded), and the single biggest drop, which is also ringed on the chart so it jumps out. The Record actual sounding form sits in a clean grouped card with its own icon; the ROB trend heading gets a ship icon.'},
@@ -735,8 +736,12 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   tCost.innerHTML='<div class="lux">'+tbl(IS_ADMIN?['Vessel','Co','Consumed (L)','Cost','Idle %']:['Vessel','Co','Consumed (L)','Idle %'],Sa.map(x=>IS_ADMIN?[esc(x.vessel),x.company,lit(x.consumed),peso(x.cost),idleMeter(x)]:[esc(x.vessel),x.company,lit(x.consumed),idleMeter(x)]),Sa)+'</div>';  const off=S.filter(x=>x.offhire>0).sort((a,b)=>a.offhire-b.offhire); // ascending: smallest off-hire burn first
   tOff.innerHTML=off.length?'<div class="lux">'+tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[esc(x.vessel),lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdleCost),_p]:[esc(x.vessel),lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off)+'</div>':'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
-var _logSearch='';
+var _logSearch='',_logSource='';
 function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.report_ts)-new Date(a.report_ts);return c||(new Date(b.created_at||0)-new Date(a.created_at||0));}); // sort on report_ts — the column the table shows; created_at only breaks ties // ponytail: paginated now (25/page), so no DOM-cost cap needed — only a page renders at a time
+  var sel=$('logSource'); // Source filter — distinct parsed_by; rebuilt only when the set changes (data.sig guard) so keystrokes don't churn it
+  if(sel){var srcs=Array.from(new Set(all.map(function(r){return r.parsed_by;}).filter(Boolean))).sort(),sig=srcs.join('|');
+    if(sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.innerHTML='<option value="">All sources</option>'+srcs.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>';}).join('');sel.value=_logSource;}}
+  if(_logSource)all=all.filter(function(r){return r.parsed_by===_logSource;});
   var q=(_logSearch||'').trim().toLowerCase();
   if(q)all=all.filter(function(r){return [r.vessel,r.location,r.reported_by,r.leg_status,r.hire_status,r.fuel_type,r.parsed_by].some(function(f){return String(f||'').toLowerCase().indexOf(q)>=0;});}); // free-text filter across the visible text columns
   if($('logCount'))$('logCount').textContent=all.length+(all.length===1?' report':' reports');
