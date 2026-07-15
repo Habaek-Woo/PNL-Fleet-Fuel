@@ -439,6 +439,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-15',t:'up',title:'Security hardening',roles:['admin'],note:'Pentest pass: the Telegram bot’s webhook secret now lives only in server secrets (no longer written in the code), and the site sends clickjacking + HTTPS-enforcement headers. No change to how anything looks or works.'},
   {date:'2026-07-15',t:'new',title:'Filter the report log by source',roles:['all'],note:'Added a “Source” dropdown beside the report-log search — narrow to just bot, backfill or manual reports. It works together with the search box and the top filters.'},
   {date:'2026-07-15',t:'up',title:'Tidier Live GPS map header',roles:['all'],note:'The “10 trackers · updated …” status now sits in a clean pill beside the map title instead of trailing off as loose text, and the “no report coords” legend key uses a crisp icon.'},
   {date:'2026-07-15',t:'up',title:'Teach-the-AI & Edit monitor restyled',roles:['admin'],note:'The rulebook is now a clean set of cards with a premium input box that finally looks right in dark mode, and the Edit monitor sits in the framed style with a colour-coded initials badge for whoever made each correction. New AI and record icons on the two headings.'},
