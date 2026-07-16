@@ -11,7 +11,9 @@
 -- index rebuilds cleanly. Wrapped in a txn so a failure rolls back entirely. log_date is the crew's
 -- stated calendar date and stays as-is.
 --
--- ⚠ RUN EXACTLY ONCE on success. Running it twice shifts -16h. (Do it with the PNL-fuel-sync task paused.)
+-- ⚠ RUN EXACTLY ONCE. Running it twice double-shifts. (Do it with the PNL-fuel-sync task paused.)
+-- History: the -8h version below was accidentally run twice (whole table ended 16h behind, i.e.
+-- 8h behind correct). If that happens, the fix is a ONE-TIME +8h with the same drop/recreate wrap.
 BEGIN;
 DROP INDEX IF EXISTS fuel_daily_log_vessel_ts_uniq;
 UPDATE fuel_daily_log SET report_ts = report_ts - interval '8 hours';
