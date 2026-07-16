@@ -1,0 +1,130 @@
+# PNL Fleet Fuel — Developer Runbook
+
+**For whoever maintains this while John Renzo G. Dacer is unavailable.**
+Read `README.md` first for the architecture. This file is the *operations* guide:
+how to deploy, where the secrets are, and how to fix the things that break.
+
+- **Developer:** John Renzo G. Dacer — IT, Phil National Lines Inc — https://github.com/Habaek-Woo
+- **Live site:** https://pnl-fleet-fuel.vercel.app
+- **Repo:** https://github.com/pnlnls/fuel-monitoring — production branch **`latest_data`**
+- **Backend:** Supabase project **`strnxevodpylqjpbpwsw`**
+
+---
+
+## 1. The 30-second mental model
+
+```
+Vessels → Telegram group → telegram-webhook (parse) → Postgres (fuel_daily_log)
+                                     │
+                                     └→ interpret-report (Claude AI: status/summary)
+Dashboard (Vercel static site) → fuel-portal / charters / fuel-data / tracksolid-gps → Postgres
+Windows Task "PNL-fuel-sync" (every 5 min) → sync old data + re-parse stuck reports + stale alarm
+```
+
+Two moving parts deploy **separately**:
+1. **Frontend** (`index.html`, `js/`, `css/`) → Vercel, via `git push`.
+2. **Edge functions** (`supabase/functions/*`) → Supabase, manually. **These are gitignored** — the repo copy is the source of truth, but git will not deploy them.
+
+---
+
+## 2. How to deploy
+
+### Frontend (the dashboard)
+```bash
+git add <files>
+git commit -m "…"
+git push origin latest_data
+```
+Vercel auto-builds `latest_data` on push. Watch the build at vercel.com → project → Deployments.
+After it goes green, **hard-refresh** the site (Ctrl+Shift+R) — it's a PWA and the service worker
+(`sw.js`) caches the old files.
+
+### Edge functions (the bot, AI, data APIs)
+Changing anything in `supabase/functions/*` needs a **manual deploy** — a `git push` does nothing for these.
+
+**Easiest (no tools):** Supabase dashboard → Edge Functions → pick the function → paste the file
+contents → Deploy.
+→ https://supabase.com/dashboard/project/strnxevodpylqjpbpwsw/functions
+
+**CLI (repeatable):**
+```bash
+npm i -g supabase
+supabase login
+supabase link --project-ref strnxevodpylqjpbpwsw
+supabase functions deploy telegram-webhook   # (or the function you changed)
+```
+
+Functions: `fuel-portal` (dashboard read) · `fuel-prices` · `charters` · `fuel-data` (soundings) ·
+`interpret-report` (AI) · `telegram-webhook` (ingest) · `tracksolid-gps` (GPS).
+
+---
+
+## 3. Where the secrets live
+
+**Nothing sensitive is in the repo.** Two places:
+
+- **Edge-function secrets** → Supabase → Edge Functions → **Secrets**:
+  `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `TG_WEBHOOK_SECRET`, `TRACKSOLID_*`.
+- **Local scripts** (`sync-from-old.mjs`, `ops/*`) → a local **`.env`** (gitignored).
+  `.env.example` lists every key.
+
+Deploying code never touches secrets — you only edit these when a key rotates.
+
+---
+
+## 4. The scheduled task (data pipeline)
+
+A **Windows Task Scheduler** job `PNL-fuel-sync` runs **every 5 min** on the office machine and does
+three things in order:
+1. `sync-from-old.mjs` — pulls rows from the OLD Supabase into the new one.
+2. `ops/parse-raw-to-daily.mjs --commit` — turns any un-parsed `fuel_msg_raw` into `fuel_daily_log` rows.
+3. `ops/stale-alert.mjs` — raises the "fleet silent" alarm.
+
+If the office machine is off, **the pipeline stops** — reports still arrive in Telegram and land in
+`fuel_msg_raw`, but won't appear on the dashboard until the task runs again. Re-running it catches up.
+
+---
+
+## 5. Common incidents → fixes
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Red dot + "No new reports fleet-wide in Xh" banner | Pipeline stalled (office PC off, or parser erroring) | Check the `PNL-fuel-sync` task ran. Run `node ops/parse-raw-to-daily.mjs --commit` manually. |
+| A vessel's report parsed wrong (time/ROB/vessel) | Crew wrote it in an unusual format | Parser is `supabase/functions/telegram-webhook/index.ts`. Fix the regex, **redeploy the function** (§2), then `node ops/parse-raw-to-daily.mjs --commit` to re-parse. |
+| AI summary says "credit balance too low" | Anthropic account unfunded | Add credits at console.anthropic.com; key is `ANTHROPIC_API_KEY` in Supabase Secrets. |
+| Dashboard change pushed but users don't see it | Vercel not built yet, or PWA cache | Wait for green build, then hard-refresh (Ctrl+Shift+R). |
+| GPS map empty / "GPS feed unavailable" | TrackSolid creds expired | Update `TRACKSOLID_*` in Supabase Secrets; redeploy `tracksolid-gps`. |
+| Login broken for everyone | Supabase Auth issue | Check Supabase → Authentication; confirm the project isn't paused. |
+
+---
+
+## 6. Routine tasks
+
+**Add a "What's new" changelog entry** (do this for every user-facing change — house rule):
+edit the `UPDATES` array near the top of `js/app.js`. Newest entry goes **first** (renders top of the
+list). Shape:
+```js
+{date:'2026-07-16', t:'fix'|'up'|'new', title:'Short title', roles:['all'|'admin'|'ops'|'cadet'], note:'Plain-English what & why.'},
+```
+
+**Roles:** `admin` sees everything incl. peso prices; `ops` and `cadet` never see prices (enforced
+server-side *and* client-side). Admin is granted via `app_metadata.role = 'admin'` in Supabase — there
+is no shared password.
+
+---
+
+## 7. Known TODO / watch-outs (from README)
+
+- `swift-processor` (GPS, deployed but **source not in this repo**) still uses the old `pw=` gate — the
+  last thing to migrate to JWT auth.
+- Secret rotation not fully done: legacy `service_role` JWT, TrackSolid creds, Anthropic key.
+- `README.md` mentions a Netlify drag-deploy — that's the **legacy** path. The live host is **Vercel**
+  (git-push, above). Don't follow the Netlify section unless you're deliberately moving hosts.
+
+---
+
+## 8. If you're truly stuck
+
+- Architecture & history: `README.md`.
+- The parser has a self-check: `node ops/parse-raw-to-daily.mjs` (dry run, no `--commit`).
+- IT Staff Contact: John Renzo G. Dacer — IT, Phil National Lines Inc.

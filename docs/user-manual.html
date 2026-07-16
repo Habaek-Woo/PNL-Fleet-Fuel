@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PNL Fleet Fuel — User Manual</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1d2330; font-size: 13px; line-height: 1.6; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .cover { background: linear-gradient(135deg, #0a2a5e 0%, #16407e 55%, #1e63c4 100%); color: #fff; border-radius: 16px; padding: 40px 30px 32px; text-align: center; margin-bottom: 20px; }
+  .cover .logoplate { width: 92px; height: 92px; background: #fff; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .cover .logoplate img { width: 70px; height: auto; }
+  .cover h1 { font-size: 33px; margin: 15px 0 4px; letter-spacing: -.5px; }
+  .cover .sub { font-size: 15.5px; opacity: .95; }
+  .cover .band { display:inline-block; margin-top:13px; background: rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); border-radius: 20px; padding: 5px 16px; font-size: 12.5px; font-weight: 600; }
+
+  .lead { font-size: 14px; color: #3a4353; background:#f4f7fc; border-left:4px solid #1e63c4; border-radius:8px; padding:12px 16px; }
+
+  h2 { font-size: 18.5px; color: #0a2a5e; margin: 24px 0 11px; display: flex; align-items: center; gap: 10px; }
+  h2 .n { flex:0 0 29px; width:29px; height:29px; border-radius:50%; background:#e3342f; color:#fff; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  h3 { font-size: 14px; margin: 13px 0 5px; color: #16407e; }
+  p { margin: 8px 0; }
+
+  .step { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0; padding: 10px 14px; background: #f7f9fc; border: 1px solid #e6ecf5; border-radius: 10px; }
+  .num { flex: 0 0 27px; height: 27px; width: 27px; border-radius: 50%; background: #16407e; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .step b { color: #0a2a5e; }
+  .tip { background: #fff8e6; border: 1px solid #f2d98a; border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-size: 12.5px; }
+  .tip b { color: #8a5b00; }
+
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
+  th, td { border: 1px solid #dfe4ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #16407e; color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f7f9fc; }
+  td b { color: #0a2a5e; }
+  .pill { display:inline-block; padding:2px 12px; border-radius:12px; font-weight:700; font-size:12px; }
+  .red { background:#fde8e7; color:#b42318; } .amber { background:#fdf0d9; color:#8a5b00; } .green { background:#e6f4ec; color:#1a7f43; }
+
+  .card { border: 1px solid #e6ecf5; border-radius: 10px; padding: 11px 13px; background:#fff; }
+  .card h3 { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .callouts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .callouts div { background:#f4f7fc; border:1px solid #e0e8f4; border-radius:8px; padding:9px 11px; font-size:12px; }
+  .callouts b { color:#0a2a5e; }
+  .flow { background:#eef3fb; border:1px solid #d6e2f3; border-radius:10px; padding:12px 14px; font-size:12.5px; text-align:center; margin:10px 0; }
+  .flow b { color:#0a2a5e; } .flow .arrow { color:#1e63c4; font-weight:700; margin:0 6px; }
+
+  .page-break { page-break-before: always; }
+  .step, .card, table { page-break-inside: avoid; }
+  .foot { margin-top: 24px; padding-top: 12px; border-top: 1px solid #ddd; color: #8a93a3; font-size: 11px; text-align: center; }
+  ul { margin: 6px 0 6px 4px; padding-left: 20px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+  <div class="cover">
+    <div class="logoplate"><img src="../asset/pnl-logo.png" alt="PNL logo"></div>
+    <h1>PNL Fleet Fuel</h1>
+    <div class="sub">Complete User Guide — written for everyone on the team</div>
+    <div class="band">Phil National Lines Inc · Fuel &amp; Fleet Dashboard</div>
+  </div>
+
+  <p class="lead">This guide explains, in plain words, how to use the PNL Fleet Fuel website — what every
+  part means and what to do about it. No computer experience needed. If you can use a phone, you can use
+  this. Read it one section at a time; keep it beside you the first few days.</p>
+
+  <h2><span class="n">1</span>What is this website for?</h2>
+  <p>Every ship in our fleet sends a <b>daily report</b> — how much fuel it has, where it is, and what its
+  engines are doing. Instead of reading dozens of messages by hand, this website <b>gathers every report in
+  one place</b> and turns them into simple tables, charts, and a live map. In one glance the office can see:</p>
+  <ul>
+    <li><b>Fuel left &amp; days of endurance</b> — how long each vessel can keep going before it must refuel.</li>
+    <li><b>Where fuel is being wasted</b> — e.g. an engine running while the ship just sits at anchor.</li>
+    <li><b>Truth-check against GPS</b> — is the ship really where the crew said it is?</li>
+    <li><b>Who to call today</b> — the vessels with the most urgent problems, first.</li>
+    <li><b>Cost</b> — what the fuel is worth in pesos (admins only).</li>
+  </ul>
+  <p>You never type the reports yourself — the ships send them by Telegram and the website reads them
+  automatically. Your job is simply to <b>look</b>, <b>understand</b>, and <b>act</b> when something is red.</p>
+
+  <h2><span class="n">2</span>Words you'll see (quick glossary)</h2>
+  <p>Learn these few terms first and everything else will make sense.</p>
+  <table>
+    <tr><th>Term</th><th>Plain meaning</th></tr>
+    <tr><td><b>ROB</b></td><td>“Remaining On Board” — how much fuel the ship still has right now.</td></tr>
+    <tr><td><b>FO / DO</b></td><td>Two fuel types: Fuel Oil and Diesel Oil.</td></tr>
+    <tr><td><b>Endurance</b></td><td>How many <b>days</b> of fuel are left at the recent burn rate.</td></tr>
+    <tr><td><b>On-hire</b></td><td>The ship is working for a paying client (a “charterer”). Good — it's earning.</td></tr>
+    <tr><td><b>Off-hire</b></td><td>No client right now. Any fuel burned is the company's own cost.</td></tr>
+    <tr><td><b>Standby / Idle</b></td><td>Sitting still (at anchor or port). Fuel burned here is often waste.</td></tr>
+    <tr><td><b>Idle burn</b></td><td>Fuel used while not moving. A high number is the main waste/theft signal.</td></tr>
+    <tr><td><b>Anomaly / Flag</b></td><td>A report that looks wrong — too much fuel gone, or it doesn't add up.</td></tr>
+    <tr><td><b>Voyage (Voy.)</b></td><td>A trip number the crew gives each journey.</td></tr>
+    <tr><td><b>Drydock</b></td><td>The ship is out of the water for repair/maintenance.</td></tr>
+  </table>
+
+  <h2><span class="n">3</span>How to open it and sign in</h2>
+  <div class="step"><div class="num">1</div><div>Open your web browser and go to <b>pnl-fleet-fuel.vercel.app</b>. You can also “Add to Home Screen” on your phone to use it like an app.</div></div>
+  <div class="step"><div class="num">2</div><div>Type your <b>email</b> and <b>password</b>, then tap <b>Open dashboard</b>.</div></div>
+  <div class="step"><div class="num">3</div><div>No account yet? Tap <b>Sign Up</b>, enter your name, pick your role, and set a password (the bar shows how strong it is). Forgot it later? Use <b>Forgot password?</b> for a reset email.</div></div>
+  <div class="tip"><b>Tip:</b> Tick <b>“Stay logged in”</b> on your own device so you don't sign in each time — but never on a shared computer.</div>
+
+  <div class="page-break"></div>
+
+  <h2><span class="n">4</span>Getting around — the menu</h2>
+  <p>Move between sections using the menu on the left. On a phone, tap the <b>☰</b> button at the top to open
+  it. The <b>Light / Dark</b> switch changes the look; <b>Updates</b> shows recent improvements; <b>Log out</b> signs you off.</p>
+  <div class="grid2">
+    <div class="card"><h3>Overview</h3>The home screen — the big picture, summary tiles, and today's urgent items. Start here each day.</div>
+    <div class="card"><h3>Map</h3>The live GPS map showing where the ships actually are.</div>
+    <div class="card"><h3>Vessel</h3>Deep-dive for one ship: its fuel level over time and its recent reports.</div>
+    <div class="card"><h3>Voyages</h3>Fuel used per voyage, with efficiency (litres per nautical mile).</div>
+    <div class="card"><h3>KPI</h3>Scorecards: reporting compliance, fleet health, and improving-or-worsening trends.</div>
+    <div class="card"><h3>Analytics</h3>The anomaly watch — every report scanned for red flags.</div>
+    <div class="card"><h3>Log</h3>Every report received, newest first — searchable.</div>
+    <div class="card"><h3>Admin</h3>Settings &amp; tools such as fuel prices and AI rules <i>(admins only)</i>.</div>
+  </div>
+
+  <h2><span class="n">5</span>The summary tiles (top of Overview)</h2>
+  <p>Six tiles give the whole fleet at a glance for the period you've chosen:</p>
+  <div class="callouts">
+    <div><b>Fuel burned</b> — total litres used across the fleet.</div>
+    <div><b>Idle burn %</b> — share of fuel wasted sitting still. <b>High is bad.</b></div>
+    <div><b>Fuel cost</b> — peso value of the fuel <i>(admins only)</i>.</div>
+    <div><b>Off-hire burn</b> — fuel spent with no paying client.</div>
+    <div><b>Low-endurance</b> — how many ships are running low on fuel.</div>
+    <div><b>Flags</b> — how many reports need a closer look.</div>
+  </div>
+
+  <h2><span class="n">6</span>Understanding the colors</h2>
+  <p>The whole dashboard uses three colors, like a traffic light. This is the single most important idea —
+  learn it and you understand everything.</p>
+  <table>
+    <tr><th>Color</th><th>Meaning</th><th>What to do</th></tr>
+    <tr><td><span class="pill red">RED</span></td><td>A problem — very low fuel, heavy waste, or a report that doesn't add up.</td><td>Look into it <b>today</b>. Call the vessel if needed.</td></tr>
+    <tr><td><span class="pill amber">AMBER</span></td><td>A caution — worth watching, not urgent yet.</td><td>Keep an eye on it over a day or two.</td></tr>
+    <tr><td><span class="pill green">GREEN</span></td><td>Normal and healthy.</td><td>Nothing to do.</td></tr>
+  </table>
+  <p>Bars follow the same rule: a <b>short red bar</b> for “days of fuel left” means refuel/call now; a
+  <b>long green bar</b> means plenty. On charts, green stretches are earning charters; amber/red stretches
+  are the ones to question.</p>
+
+  <div class="page-break"></div>
+
+  <h2><span class="n">7</span>What each panel tells you</h2>
+  <table>
+    <tr><th>Panel</th><th>What it answers</th></tr>
+    <tr><td><b>Fleet status</b></td><td>Each vessel's latest report — what it's doing, where, on/off-hire, and voyage. Tap a row to drill in.</td></tr>
+    <tr><td><b>Action queue</b></td><td>The ships needing attention right now, worst first. Your daily call list.</td></tr>
+    <tr><td><b>Today's brief</b></td><td>A plain-English summary of what needs attention, from the AI's reading of the reports.</td></tr>
+    <tr><td><b>ROB &amp; endurance</b></td><td>Fuel remaining and days left. Also the burn rate at standby vs sailing — a high standby rate is the waste signal.</td></tr>
+    <tr><td><b>Anomaly watch</b></td><td>Reports flagged as wrong or wasteful: high burn at standby, fuel gone beyond what was reported, or report ≠ GPS.</td></tr>
+    <tr><td><b>Live GPS map</b></td><td>Where the ships really are. A dashed line links GPS to the crew's reported spot; far apart = a mismatch to check.</td></tr>
+    <tr><td><b>Hire timeline</b></td><td>On-hire / off-hire / drydock over the weeks per ship. Long green = good utilisation.</td></tr>
+    <tr><td><b>Cost &amp; idle burn</b></td><td>What fuel is costing and how much is burned idle <i>(prices: admins only)</i>.</td></tr>
+    <tr><td><b>Reporting compliance</b></td><td>Which vessels are reporting every day and which have gaps to chase.</td></tr>
+    <tr><td><b>Fleet health</b></td><td>Are we winning this week? Open flags now vs last week, and how many get handled.</td></tr>
+  </table>
+  <div class="tip"><b>Good to know:</b> almost anywhere you see a ship's name, you can <b>tap it</b> to open a
+  detailed view with its fuel-history chart and recent reports.</div>
+
+  <h2><span class="n">8</span>Everyday things you'll do</h2>
+  <div class="step"><div class="num">A</div><div><b>Check one vessel:</b> find its name in <b>Fleet status</b> and tap it — you'll see its fuel over time.</div></div>
+  <div class="step"><div class="num">B</div><div><b>See what needs attention:</b> read the <b>Action queue</b> and <b>Today's brief</b> — urgent items in plain English.</div></div>
+  <div class="step"><div class="num">C</div><div><b>Get the newest reports:</b> tap <b>↻ Refresh</b>. “Last received” shows how fresh the data is.</div></div>
+  <div class="step"><div class="num">D</div><div><b>Filter the view:</b> use the <b>Company / Vessel / Period / Fuel</b> drop-downs to narrow things down.</div></div>
+  <div class="step"><div class="num">E</div><div><b>Switch Light / Dark</b> with the sun/moon button; tap <b>Updates</b> to see what changed.</div></div>
+
+  <h2><span class="n">9</span>Where the numbers come from</h2>
+  <p>You don't enter anything — here's the journey each report takes automatically:</p>
+  <div class="flow"><b>Ship's crew</b> <span class="arrow">→</span> <b>Telegram group</b> <span class="arrow">→</span> <b>Website reads &amp; checks it</b> <span class="arrow">→</span> <b>You see it on the dashboard</b></div>
+  <p>Because it's automatic, the dashboard is only as fresh as the last report. If reports stop arriving
+  fleet-wide, a <b>red warning banner</b> appears at the top and the status dot turns red — that's your sign
+  to tell the IT office. Tap <b>Refresh</b> any time to pull the very latest.</p>
+
+  <h2><span class="n">10</span>Who can see what</h2>
+  <table>
+    <tr><th>Role</th><th>What they see</th></tr>
+    <tr><td><b>Admin</b></td><td>Everything, including fuel <b>prices</b> and peso costs, plus admin tools (prices, AI rules, officer assignments).</td></tr>
+    <tr><td><b>Operations</b></td><td>All fleet and fuel information — but <b>not</b> the peso prices.</td></tr>
+    <tr><td><b>Cadet</b></td><td>The main fleet views, in a simplified layout — <b>no</b> prices.</td></tr>
+  </table>
+  <p>If a panel you expected is missing, it's probably hidden for your role. That's normal and by design.</p>
+
+  <h2><span class="n">11</span>Questions people often ask</h2>
+  <div class="card"><b>The numbers look old / there's a red warning at the top.</b><br>New reports haven't arrived for a while. Tap Refresh. If the red banner stays, tell the IT office — the data pipeline may need a restart.</div>
+  <div class="card" style="margin-top:8px"><b>I don't see fuel prices or peso costs.</b><br>Those are shown to admins only, on purpose.</div>
+  <div class="card" style="margin-top:8px"><b>The map is empty for a ship.</b><br>Not every vessel has a GPS tracker yet. Those ships still report by Telegram — they just won't show a live dot.</div>
+  <div class="card" style="margin-top:8px"><b>A report shows the wrong time or fuel.</b><br>The crew may have written it in an unusual way. Note the vessel and time and tell the IT office so it can be corrected.</div>
+  <div class="card" style="margin-top:8px"><b>I forgot my password.</b><br>On the sign-in screen tap <b>Forgot password?</b> and follow the email link to set a new one.</div>
+  <div class="card" style="margin-top:8px"><b>Is my data safe?</b><br>Yes. You sign in with your own account, passwords are never shown, and prices stay hidden from non-admins.</div>
+
+  <div class="foot">
+    PNL Fleet Fuel — User Manual · Phil National Lines Inc<br>
+    For more information, contact the PNL IT department.
+  </div>
+
+</body>
+</html>
