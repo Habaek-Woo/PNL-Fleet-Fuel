@@ -1,3 +1,5 @@
+/*! PNL Fleet Fuel — © 2026 John Renzo G. Dacer (IT, Phil National Lines Inc). All rights reserved.
+    Proprietary. See LICENSE. Author: https://github.com/Habaek-Woo */
 const peso=n=>'₱'+Math.round(n).toLocaleString('en-PH'),lit=n=>Math.round(n).toLocaleString('en-US');
 function debounce(fn,ms){let t;return function(){clearTimeout(t);var a=arguments,c=this;t=setTimeout(function(){fn.apply(c,a);},ms);};}
 function throttle(fn,ms){let last=0;return function(){var n=Date.now();if(n-last>=ms){last=n;fn.apply(this,arguments);}};}
@@ -444,6 +446,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-16',t:'up',title:'Clearer, more accessible dashboard',roles:['all'],note:'Three polish passes: (1) panels with nothing to show now say “No data for this view yet” instead of leaving a blank gap, and a failed refresh shows a Retry banner in place instead of bouncing you to the login screen; (2) keyboard users get a visible focus outline when tabbing through buttons, links and rows, and low-contrast secondary text + the amber flag pill were darkened to meet WCAG AA; (3) confirmed wide tables scroll sideways cleanly on phones rather than squashing.'},
   {date:'2026-07-16',t:'up',title:'Smooth Light/Dark switch',roles:['all'],note:'Flipping between Light and Dark now plays a soft circular wipe instead of a hard flash — easier on the eyes, and now snappy: the chart recolouring was moved off the switch itself so the toggle responds instantly instead of feeling heavy. On browsers that don’t support the effect it simply switches instantly, and it’s automatically skipped if you’ve set “reduce motion” on your device.'},
   {date:'2026-07-16',t:'fix',title:'Report time reads the header TIME field reliably',roles:['all'],note:'A report’s time is now read straight from the “TIME =” line, whether the crew writes it as “0600H”, “0600”, “06:00” or “0600HRS”. Before, the time had to end in “H” or it silently fell back to 12:00 noon, and in a report with no header time the reader could pick up a stray time from another line (e.g. the “CURRENT ROB: 1200H” line). Times are anchored to the TIME field now.'},
   {date:'2026-07-15',t:'up',title:'Security hardening',roles:['all'],note:'Pentest pass: the Telegram bot’s webhook secret now lives only in server secrets (no longer written in the code), and the site sends clickjacking + HTTPS-enforcement headers. No change to how anything looks or works.'},
@@ -920,6 +923,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{c
   if(res.status===401){showLoader(false);gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
   document.body.classList.toggle('ops',!IS_ADMIN);$('gate').style.display='none';$('app').style.display='flex';renderUserBadge();
+  var _eb=$('errbox');if(_eb){_eb.className='';_eb.innerHTML='';} // clear any prior refresh-error banner
   ROWS=data.map(x=>({...x,rob:+x.rob,total_cons:x.total_cons==null?null:+x.total_cons,price:+x.price}));
   // precision: drop exact-duplicate reports (backfill produced x2 identical rows) that skewed report counts + the ROB trend
   // when two rows share vessel|ts|fuel|rob, keep the one carrying a correction/voyage — else a correction hides behind its untouched twin after refresh. position = first-seen.
@@ -943,7 +947,11 @@ async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{c
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);gateReset();$('gerr').textContent='Error: '+(e.message||e);}}
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);
+  // A transient fetch failure during a refresh shouldn't dump the user back to the login screen (reads as a
+  // surprise logout). If the app is already open, show an in-app retry banner; only gate on genuine first-load failure.
+  if($('app')&&$('app').style.display!=='none'){var eb=$('errbox');if(eb){eb.className='err';eb.style.margin='12px 0';eb.innerHTML='Couldn’t refresh data: '+esc(e.message||String(e))+' <button class="seg" onclick="var b=this.closest(&quot;.err&quot;);if(b)b.innerHTML=&quot;Retrying…&quot;;load()" style="margin-left:8px">Retry</button>';}}
+  else{gateReset();$('gerr').textContent='Error: '+(e.message||e);}}}
 function hav(a,b,c,d){var R=6371000,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,A=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(A));}
 function normName(s){return (s||'').toUpperCase().replace(/\b(MV|M\/V|MT|M\/T|FB|MB|LCT|PHIL|PHILIPPINE|PHILIPPINES)\b/g,'').replace(/[^A-Z0-9]/g,'');}
 function repGeo(){var g={};ROWS.forEach(function(r){if(r.rep_lat==null||r.rep_lng==null)return;var k=r.vessel,t=+new Date(r.report_ts);if(!g[k]||t>g[k].t)g[k]={lat:+r.rep_lat,lng:+r.rep_lng,t:t,loc:r.location};});return g;}

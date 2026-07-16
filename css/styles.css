@@ -1,7 +1,7 @@
-:root{color-scheme:light;--bg:#f5f5f7;--surface:#ffffff;--text:#1d1d1f;--muted:#6e6e73;--muted2:#86868b;--border:#e5e5ea;--border2:#d2d2d7;--hover:#ececf0;--accent:#0066cc;--accent-fg:#ffffff;
+:root{color-scheme:light;--bg:#f5f5f7;--surface:#ffffff;--text:#1d1d1f;--muted:#6e6e73;--muted2:#707075;--border:#e5e5ea;--border2:#d2d2d7;--hover:#ececf0;--accent:#0066cc;--accent-fg:#ffffff;
   --danger-bg:#fdecec;--danger-fg:#b42318;--warn-bg:#fef6e7;--warn-fg:#b25e09;--ok-bg:#eafaf0;--ok-fg:#1a7f43;--info-bg:#eef4ff;--info-bd:#c7dbff;--attn-bg:#fffaf9;--attn-bd:#f3c6c0}
 /* dark: #121212/#1A1A1A depth, subtly tinted with #03000D personality; text = white@opacity (blends with the tint); colours muted so they don't look dirty on black */
-html[data-theme=dark]{color-scheme:dark;--bg:#0F0E15;--surface:#1A1922;--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.60);--muted2:rgba(255,255,255,.42);--border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.17);--hover:rgba(255,255,255,.055);--accent:#5b93d6;--accent-fg:#ffffff;
+html[data-theme=dark]{color-scheme:dark;--bg:#0F0E15;--surface:#1A1922;--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.60);--muted2:rgba(255,255,255,.48);--border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.17);--hover:rgba(255,255,255,.055);--accent:#5b93d6;--accent-fg:#ffffff;
   --danger-bg:rgba(224,120,120,.16);--danger-fg:#e0928f;--warn-bg:rgba(220,180,90,.15);--warn-fg:#dcc074;--ok-bg:rgba(110,190,150,.15);--ok-fg:#8fc7a6;--info-bg:rgba(120,160,210,.14);--info-bd:rgba(120,160,210,.30);--attn-bg:rgba(224,120,120,.07);--attn-bd:rgba(224,120,120,.30)}
 /* dark: subtle top-light + depth (fakes lighting), and interactive states that don't disappear */
 html[data-theme=dark] .panel,html[data-theme=dark] .card,html[data-theme=dark] .filters,html[data-theme=dark] .botbanner{box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 12px 30px -14px rgba(0,0,0,.7)}
@@ -89,7 +89,7 @@ html[data-theme=dark] .mid{background:rgba(251,146,60,.18);color:#fb923c} /* ora
 .fpill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto;box-shadow:0 0 5px currentColor}
 html[data-theme=dark] .fpill{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 3px rgba(0,0,0,.35)}
 .fpill.red{background:rgba(224,120,120,.14);color:#c0362f;border-color:rgba(224,120,120,.3)}
-.fpill.amber{background:rgba(220,160,60,.16);color:#a5620a;border-color:rgba(220,160,60,.32)}
+.fpill.amber{background:rgba(220,160,60,.16);color:#996009;border-color:rgba(220,160,60,.32)}
 .fpill.green{background:rgba(110,190,150,.16);color:#1a7f43;border-color:rgba(110,190,150,.32)}
 .fpill.teal{background:rgba(45,160,175,.14);color:#0e7490;border-color:rgba(45,160,175,.3)}
 .fpill.indigo{background:rgba(120,110,230,.14);color:#5b3fd0;border-color:rgba(120,110,230,.3)}
@@ -597,3 +597,12 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 ::view-transition-old(root){animation:themeWipe .6s both;transform-origin:top left;z-index:-1}
 @keyframes themeWipe{to{mask-size:350vmax}}
 @media (prefers-reduced-motion:reduce){::view-transition-group(root),::view-transition-new(root),::view-transition-old(root){animation:none}}
+
+/* Keyboard focus ring — a clear outline for tab navigation. :focus-visible so mouse/touch clicks stay clean.
+   Inputs/selects keep their own accent glow (defined above); this covers buttons, links, tabs and clickable rows. */
+a:focus-visible,button:focus-visible,.seg:focus-visible,.btn:focus-visible,.hbtn:focus-visible,.ctab:focus-visible,.thopt:focus-visible,.gpskey:focus-visible,tr[onclick]:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+/* Empty-state: a data container that renders to nothing shows a quiet placeholder instead of a blank gap.
+   :empty matches only genuinely-empty nodes (innerHTML=''), so populated panels are untouched and the
+   initial load — hidden behind the ship loader — never flashes this. Contextual/on-demand boxes are excluded. */
+#tFleet:empty::after,#tEnd:empty::after,#tCost:empty::after,#tOff:empty::after,#anom:empty::after,#repeatOff:empty::after,#compliance:empty::after,#anomTrend:empty::after,#fleetHealth:empty::after,#actionQ:empty::after,#aiBrief:empty::after,#offScore:empty::after,#editMonitor:empty::after,#logTable:empty::after,#fuelVoyage:empty::after,#priceHist:empty::after,#charterHist:empty::after,#oaList:empty::after,#ruleList:empty::after{content:"No data for this view yet";display:block;padding:18px 2px;color:var(--muted2);font-size:12.5px;text-align:center}
