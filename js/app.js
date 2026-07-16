@@ -176,7 +176,12 @@ function renderEditMonitor(){if(!IS_ADMIN)return;var box=$('editMonitor');if(!bo
     rows.map(function(r){var by=r.corrected_by||'',h=avatarHue(by);return '<tr'+vAttr(r.vessel||'',{notab:1})+'><td>'+esc(r.vessel||'')+'</td><td><span class="offcell"><span class="oav" style="background:linear-gradient(135deg,hsl('+h+',58%,52%),hsl('+((h+20)%360)+',56%,42%))">'+esc(initialsOf(by))+'</span>'+esc(by)+'</span></td><td>'+(r.corrected_at?new Date(r.corrected_at).toLocaleString():'—')+'</td><td>'+(r.rob!=null?lit(r.rob):'—')+'</td><td>'+esc(r.location||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';}
 function toggleTheme(){setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');}
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('pnltheme',t);}catch(e){}syncThemeSeg();
-  _vcMap=null;try{if(typeof ROWS!=='undefined'&&ROWS.length)render();}catch(e){}} // icon swap handled by CSS [data-theme]; charts hold baked-in hex, so repaint them on the flip
+  _vcMap=null;
+  // Charts hold baked-in hex, so they need a repaint on the flip. ponytail: keep that full render() OFF
+  // the critical path — running it synchronously here blocked the View-Transition snapshot and stuttered
+  // the wipe (the "heavy" feel). requestIdleCallback repaints once the flip settles, so the toggle is instant.
+  // Upgrade path: drive chart colors from CSS vars and this repaint-on-flip disappears entirely.
+  (window.requestIdleCallback||function(f){return setTimeout(f,200);})(function(){try{if(typeof ROWS!=='undefined'&&ROWS.length)render();}catch(e){}},{timeout:1500});} // icon swap handled by CSS [data-theme]
 function syncThemeSeg(){var cur=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';document.querySelectorAll('.sbtheme .thopt').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur);});}
 function enableDrag(){var panels=[].slice.call(document.querySelectorAll('#app .panel'));if(!panels.length)return;var app=panels[0].parentNode;
   panels.forEach(function(p){if(!p.dataset.k){var h=p.querySelector('h2');p.dataset.k=((h?h.textContent.trim().slice(0,32):'p'+Math.random())).replace(/[^A-Za-z0-9]+/g,'_');}});
@@ -439,6 +444,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-16',t:'up',title:'Smooth Light/Dark switch',roles:['all'],note:'Flipping between Light and Dark now plays a soft circular wipe instead of a hard flash — easier on the eyes, and now snappy: the chart recolouring was moved off the switch itself so the toggle responds instantly instead of feeling heavy. On browsers that don’t support the effect it simply switches instantly, and it’s automatically skipped if you’ve set “reduce motion” on your device.'},
   {date:'2026-07-16',t:'fix',title:'Report time reads the header TIME field reliably',roles:['all'],note:'A report’s time is now read straight from the “TIME =” line, whether the crew writes it as “0600H”, “0600”, “06:00” or “0600HRS”. Before, the time had to end in “H” or it silently fell back to 12:00 noon, and in a report with no header time the reader could pick up a stray time from another line (e.g. the “CURRENT ROB: 1200H” line). Times are anchored to the TIME field now.'},
   {date:'2026-07-15',t:'up',title:'Security hardening',roles:['all'],note:'Pentest pass: the Telegram bot’s webhook secret now lives only in server secrets (no longer written in the code), and the site sends clickjacking + HTTPS-enforcement headers. No change to how anything looks or works.'},
   {date:'2026-07-15',t:'new',title:'Filter the report log by source',roles:['all'],note:'Added a “Source” dropdown beside the report-log search — narrow to just bot, backfill or manual reports. It works together with the search box and the top filters.'},

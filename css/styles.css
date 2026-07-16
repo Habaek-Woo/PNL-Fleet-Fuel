@@ -587,3 +587,13 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
   .auth-signin,.auth.signup-mode .auth-signup{animation:authSlide .4s ease}
 }
 @keyframes authSlide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+
+/* Animated theme flip (View Transitions API) — circular blurred mask wipe on the Light/Dark toggle. Wired by js/theme.js. */
+::view-transition-group(root){animation-timing-function:cubic-bezier(.16,1,.3,1)} /* expo-out */
+::view-transition-new(root){
+  mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><filter id="blur"><feGaussianBlur stdDeviation="2"/></filter></defs><circle cx="0" cy="0" r="18" fill="white" filter="url(%23blur)"/></svg>') top left / 0 no-repeat;
+  mask-origin:content-box;animation:themeWipe .6s both;transform-origin:top left;
+}
+::view-transition-old(root){animation:themeWipe .6s both;transform-origin:top left;z-index:-1}
+@keyframes themeWipe{to{mask-size:350vmax}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(root),::view-transition-new(root),::view-transition-old(root){animation:none}}
