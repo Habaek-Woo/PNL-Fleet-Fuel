@@ -4,6 +4,20 @@ Fuel-monitoring dashboard for PNL / Phil National Lines. Vessels send daily fuel
 reports to a Telegram group → a webhook parses them → an AI pass judges each report →
 the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross-checks.
 
+## Documentation — where to look
+
+| I want to… | Read |
+|---|---|
+| Understand the whole system | this **README** (below) |
+| Deploy, fix an incident, find secrets | **[DEVELOPER.md](DEVELOPER.md)** — the maintainer runbook |
+| Teach a staff member to use the dashboard | **[docs/PNL-Fleet-Fuel-User-Manual.pdf](docs/PNL-Fleet-Fuel-User-Manual.pdf)** (source: `docs/user-manual.html`) |
+| Know the config keys | **`.env.example`** |
+| See the licence / ownership | **[LICENSE](LICENSE)** |
+| See the database schema | `ops/migration-schema.sql` (tables), `ops/live-views.sql` (views), `ops/live-fks.sql` (keys) |
+| Read the frontend logic | `js/app.js` — heavily commented; `js/theme.js` (theme animation) |
+| Read the ingest/AI logic | `supabase/functions/telegram-webhook/` (parse) · `interpret-report/` (AI) |
+| See what changed & when | the in-app **Updates** panel (the `UPDATES` array in `js/app.js`) |
+
 ## Stack
 
 - **Frontend** — static `index.html` + `js/app.js` + `css/styles.css` (no build step). Chart.js + Leaflet via CDN. Installable PWA (`manifest.webmanifest` + `sw.js`).
