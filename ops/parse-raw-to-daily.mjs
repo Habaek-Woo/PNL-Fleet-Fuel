@@ -26,9 +26,63 @@ function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\s*[-\s
 function parseTime(t){const field=t.match(/\bTIME\b\s*[:=]\s*(\d{1,2}[:.]?\d{2})\s*(?:H|HRS?)?/i);const raw=field?field[1]:(t.match(/\b(\d{3,4})\s*H\b/i)||[])[1];if(!raw)return null;const h=raw.replace(/[:.]/g,"").padStart(4,"0");let hh=+h.slice(0,2);const mn=+h.slice(2);if(hh===24)hh=0;return hh<24&&mn<60?`${String(hh).padStart(2,"0")}:${String(mn).padStart(2,"0")}`:null;}
 function findRob(t){const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
 function legStatus(t){const u=t.toUpperCase();if(/\bSAILING\b|AT\s+SEA|STEAMING|\bUNDERWAY\b|EN ?ROUTE|BOUND FOR|PROCEED/.test(u))return "sea";if(/SHIP\s?YARD|DRY\s?DOCK|DRYDOCK/.test(u))return "standby";if(/DISCHARG/.test(u))return "discharging";if(/\bLOADING\b|\bLOAD\b/.test(u))return "loading";if(/ANCHOR/.test(u))return "anchor";if(/DECK.*ENGINE.*WATCH|ENGINE.*WATCH|WATCH ?KEEPING|STAND ?BY/.test(u))return "standby";if(/BERTH|\bPORT\b|JETTY|TERMINAL|PIER|WHARF/.test(u))return "port";return null;}
-function loc(t){const m=t.match(/CURRENT\s*LOCATION\s*[:=]\s*([^\n|]+)/i)||t.match(/\bLOCATION\s*[:=]\s*([^\n|]+)/i);if(!m)return null;let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(DETAILED|STATUS|ACTIVITY|LAT|POSITION|DEP\.|ROB)\b/i)[0].trim();return s.slice(0,50)||null;}
+const dezw=(s)=>(s||"").replace(/[‎‏‪-‮]/g,""); // Balyena's client injects LTR marks; they are not whitespace so trim() leaves them
+// ponytail: Balyena writes no "LOCATION:" label, and has no stable layout either — 4+ shapes across 25
+// messages (place above the date, below it, or after LAT). So do NOT guess by position: a positional
+// rule picks "MANEUVERING FOR DEPARTURE" as a place, and a wrong location beats a blank one only for
+// the person who wrote the rule. Whitelist instead — a line is a place only if it names one.
+// Only reached when the labeled form is absent, so the other 9 vessels (loc ~100%) never touch this.
+// Ceiling: a berth with none of these words stays unparsed — that is the template's job to fix, not
+// another heuristic's. KEEP IN SYNC with telegram-webhook/index.ts.
+const PLACEWORD=/\b(ANCHORAGE|SHIPYARD|DOCKYARD|DRY ?DOCK|BERTH|TERMINAL|JETTY|WHARF|PIER|PORT|HARBOU?R|BAY|ISLAND)\b/i;
+function locFree(t){const L=dezw(t).split("\n").map(x=>x.trim()).filter(Boolean);
+  for(let i=0;i<Math.min(L.length,8);i++){let s=L[i];
+    if(!PLACEWORD.test(s))continue;
+    if(parseDate(s))continue;                       // "JULY 16, 2026 / 0600H" is not a place
+    if(/^(DEP|ARR)\.?\s*ROB|ROB\b/i.test(s))continue;
+    s=s.replace(/^[^:]*\b(PORT OF ORIGIN|DESTINATION|LOCATION)\b\s*[:=]\s*/i,""); // keep the place, drop the label
+    s=s.replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");
+    if(s&&!PLACEWORD.test(s))continue;              // label stripped to nothing meaningful
+    if(s)return s.slice(0,50);}
+  return null;}
+function loc(t){const m=t.match(/CURRENT\s*LOCATION\s*[:=]\s*([^\n|]+)/i)||t.match(/\bLOCATION\s*[:=]\s*([^\n|]+)/i);if(!m)return locFree(t);let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(DETAILED|STATUS|ACTIVITY|LAT|POSITION|DEP\.|ROB)\b/i)[0].trim();return s.slice(0,50)||null;}
 function voy(t){const m=t.match(/VOY[^\d\n]{0,30}(\d{1,5})/i);return m?m[1]:null;}
-function repBy(t){const m=t.match(/REPORTED\s*BY\s*[:=]\s*([^\n|]+)/i);if(!m)return null;let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(VESSEL|DATE|TIME|NOTED|CURRENT|ROB|VOY)\b/i)[0].trim().replace(/[.:\-]+$/,"").trim();return s.slice(0,40)||null;}
+// ---- reported burn (total_cons) ---------------------------------------------------------------
+// Feeds "Unexplained loss" (ROB drop - reported burn > 80 L = fuel gone beyond what was burned).
+// That check was dead on every live row: the parser read ROB and nothing else, so total_cons was
+// null on 100% of bot rows and the `total_cons!=null` guard never passed. The crews type it in
+// every report, in three notations (all real, all in the selftest):
+//   "AE2 FC = 138L"           FUEL CONSUMPTION section  Phil Mindanao, Espada, Bariles, FS-2, Phil Cebu
+//   "AE2 RH: 6H=108L"         litres on the hours line   Modesto, FS-2
+//   "A/E#1: 4x30 = 120 ltrs"  hours x rate = litres      Viana, Balyena, Gindara
+// FS-2 states the SAME litres in both sections, so FC wins and RH litres are only a fallback —
+// summing both doubled its burn (validated against actual ROB drop: median ratio 2.00 -> 1.00).
+// ponytail: engine HOURS are deliberately not extracted — me_hours/aux_hours/pump_hours exist as
+// columns but nothing reads them, and the hour notations are the unreliable part (Viana's
+// "4x8 = 48" does not multiply out). Add when something actually reads them.
+// The trap is tanks: "ME SVC TANK (L) = 770" is an engine-shaped line, so tank/ROB lines go first.
+const BURN_SKIP=/TANK|SVC|SOT|FOT|\bROB\b|GREASE|\bFW\b|\bL\.?O\.?\b|\bH\.?O\.?\b|\bG\.?O\.?\b|DRAFT|SOUNDING/i;
+const isEngine=(s)=>/\bCPE|CPE#|A\.?\s?\/\s?E|\bAE\s?\d|M\s?\/\s?E|\bPME\b|\bSME\b|\bSMR\b/i.test(s);
+function findBurn(t){
+  let fc=0,sawFC=false,rh=0,sawRH=false;
+  for(const line of dezw(t).split("\n")){
+    const s=line.trim();
+    if(!s||BURN_SKIP.test(s)||!isEngine(s))continue;
+    if(/L\s*\/\s*HR/i.test(s))continue;                                   // "AE2 FC: 6L/HR" is a rate, not a total
+    let m;
+    if((m=s.match(/\d+(?:\.\d+)?\s*[xX]\s*\d+(?:\.\d+)?\s*=\s*([\d,]+(?:\.\d+)?)/))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}continue;}
+    if((m=s.match(/\d+(?:\.\d+)?\s*(?:H|HRS?)\s*[-=]\s*([\d,]+(?:\.\d+)?)\s*L/i))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}continue;}
+    if(/\bFC\b|FUEL\s*CONSUM/i.test(s)){if((m=s.match(/[:=]\s*([\d,]+(?:\.\d+)?)\s*L\b/i))){const l=num(m[1]);if(l!=null){fc+=l;sawFC=true;}}continue;}
+    if(/RH\b|RUNNING\s*HOUR/i.test(s))continue;                           // hours only — no litres to take
+    if((m=s.match(/[:=]\s*([\d,]+(?:\.\d+)?)\s*L(?:TRS?)?\b/i))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}}
+  }
+  const v=sawFC?fc:(sawRH?rh:null);
+  return v==null?null:+v.toFixed(1);}
+// ponytail: Balyena signs off "-Capt. Marcelino E. Jaluag" instead of a "Reported by:" field.
+// Gindara and FS-2 carry no name anywhere — no parser can invent one, that needs a template change.
+function repByFree(t){const L=dezw(t).split("\n").map(x=>x.trim()).filter(Boolean);
+  const m=(L[L.length-1]||"").match(/^[-–—]\s*([A-Za-z][A-Za-z.,'’\s]{2,39})$/);return m?m[1].trim():null;}
+function repBy(t){const m=t.match(/REPORTED\s*BY\s*[:=]\s*([^\n|]+)/i);if(!m)return repByFree(t);let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(VESSEL|DATE|TIME|NOTED|CURRENT|ROB|VOY)\b/i)[0].trim().replace(/[.:\-]+$/,"").trim();return s.slice(0,40)||null;}
 
 async function getAll(q){ // page through PostgREST 1000 cap
   let out=[],from=0;for(;;){const r=await fetch(`${U}/rest/v1/${q}`,{headers:{...H,Range:`${from}-${from+999}`}});const j=await r.json();if(!Array.isArray(j)||!j.length)break;out=out.concat(j);if(j.length<1000)break;from+=1000;}return out;}
@@ -41,16 +95,42 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   A(parseDate('M.V VIANA\n0600 H\n13JULY 2026\nVOYAGE 101\n12 July 2026 refilled fresh water'),'2026-07-13'); // header date wins over later body date
   A(parseDate('6X200 = 0000 ltrs'),null);              // not a date
   A(parseDate('refilled fresh water 21 tons'),null);
-  console.log('parseDate selftest: OK'); process.exit(0);
+  // Balyena's label-less format: location is the bare line(s) under the date, name is the sign-off
+  const BAL='Status Report\nMT Balyena \nJULY 17, 2026\nNavotas Anchorage\n\n\nA. DECK DEPARTMENT\n 1. finish transfer\n\n-Capt. Marcelino E. Jaluag';
+  A(loc(BAL),'Navotas Anchorage');
+  A(repBy(BAL),'Capt. Marcelino E. Jaluag');
+  // Balyena's other real layouts — place above the date, below it, and after a LAT line
+  A(loc('0600H\nM/Tkr BALYENA\nLOKANIN ANCHORAGE\nJULY 15, 2026'),'LOKANIN ANCHORAGE');
+  A(loc('0600H\nM/Tkr BALYENA\nJULY 06, 2026\nSEAFRONT SHIPYARD'),'SEAFRONT SHIPYARD');
+  A(loc('JULY 16, 2026 / 0600H\nM/TKR BALYENA\nNAVOTAS ANCHORAGE\nLAT: 14°28.182\'N'),'NAVOTAS ANCHORAGE');
+  A(loc('JULY 15, 2026\n\nMANEUVERING FOR DEPARTURE\nPORT OF ORIGIN: LUCANIN ANCHORAGE'),'LUCANIN ANCHORAGE'); // never "MANEUVERING FOR DEPARTURE"
+  A(loc('CURRENT LOCATION =  R@LT Shipyard \nDETAILED ACTIVITY ='),'R@LT Shipyard'); // labeled form still wins
+  A(loc('Vsl name: MODESTO\nCurrent location:Recodo anch\n\nDetailed activity:'),'Recodo anch');
+  A(repBy('CURRENT LOCATION = x\nReported by: Capt. V. TUGNAO'),'Capt. V. TUGNAO');
+  A(loc('random chatter with no report shape'),null);
+  A(repBy('end of operation 2332H.ooeration will resume tomorrow'),null); // chatter must not become a name
+  A(repByFree('STBD SIDE FOT (L) = 1,067L\nAE SERVICE TANK (L) = 801'),null); // FS-2 tail is data, not a sign-off
+  // findBurn — every notation is a real line lifted from that vessel's messages
+  A(findBurn('FUEL CONSUMPTION\n(AE1 FC)=\n(AE2 FC)= 96 L\n(CPE1 FC) ='),96);              // Espada
+  A(findBurn('AE1  FC=26L\nAE2  FC=L\nCPE1 FC=50L'),76);                                    // Phil Mindanao, sums engines
+  A(findBurn('Engine running Hours\nAE2 RH: 6H=108L\nFuel consumption:\nAE2 FC: 6L/HR'),108); // Modesto: FC is a RATE -> use RH litres
+  A(findBurn('AE2 RUNNING HOURS (AE2 RH) = 6HRS - 138L\nAE2 FUEL CONSUMPTION (AE2 FC)= 138L'),138); // FS-2: same litres twice -> NOT 276
+  A(findBurn('M/E:1: 4X200 = 000 ltrs\nA/E#3: 4x8  =  48 ltrs'),48);                        // Viana
+  A(findBurn('‎A/E#1: 4x30=120\n‎A/E#2: 2x30=60'),180);                           // Balyena (LTR marks)
+  A(findBurn('M/E :  0 L\nE.A/E#4: 12 x 15= 180 L'),180);                                   // Gindara
+  A(findBurn('ME SERVICE TANK (L) = 770\nAE SERVICE TANK (L) = 730'),null);                 // tanks are NOT engine burn
+  A(findBurn('CURRENT ROB: 1200H\nFO: = 9,333L'),null);                                     // the ROB line is not burn
+  A(findBurn('PME FC =\nSME FC =\n(AE1 RH) ='),null);                                       // all blank -> null, not 0
+  console.log('parser selftest: OK'); process.exit(0);
 }
 
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);
 // existing daily_log keys to dedup against
-const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts`);
-const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,ms:+new Date(x.report_ts)}]));
+const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts,location,total_cons`);
+const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,ms:+new Date(x.report_ts),loc:x.location,cons:x.total_cons,vid:x.vessel_id}]));
 const haveVT = new Set(dl.map(x=>x.vessel_id+'|'+ +new Date(x.report_ts))); // key on the instant, not the string form (PostgREST returns +00:00, we emit Z)
 
-let rows=[], patches=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0;
+let rows=[], patches=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0, skipMislink=0;
 for(const m of raw){
   const text=m.raw_text||"";
   const vessel=resolveVessel(text,m.sender);
@@ -69,17 +149,36 @@ for(const m of raw){
   const reportTs = inst?inst.toISOString():msgTs;
   const reportKey = inst?+inst:(msgTs?+new Date(msgTs):0);
   const logDate = d??msgTs?.slice(0,10);
-  const existing = dlByRaw.get(m.id);
-  if(existing){ if(existing.ms!==reportKey)patches.push({id:existing.id,report_ts:reportTs,log_date:logDate}); else skipSame++; continue; }
+  let existing = dlByRaw.get(m.id);
+  // self-heal an existing row two ways: the date changed (the PH-time fix), or the parser can now read
+  // a field it previously left empty (Balyena's label-less location). ponytail: FILL nulls only, never
+  // overwrite — a value already there may be a human correction, and this task must not undo one.
+  // A handful of rows carry a raw_id belonging to ANOTHER vessel's message (bulk-insert off-by-one:
+  // raws 565-567 are shared by two rows each, and Map keeps only the last, so which row a raw_id
+  // resolves to is arbitrary). Never self-heal a row from a message that is not its own: patching
+  // Viana's row off FS-2's report moves its report_ts onto FS-2's slot, and the 23505 branch below
+  // would then DELETE the live row. Treat a cross-vessel link as "no link" and let the (vessel,ts)
+  // dedup below decide — the row already exists, so it is a skip, not an insert.
+  if(existing&&existing.vid!==vessel){skipMislink++;existing=undefined;}
+  if(existing){
+    const _loc=loc(text), _cons=findBurn(text);
+    const dateChanged=existing.ms!==reportKey, locFill=existing.loc==null&&_loc!=null, consFill=existing.cons==null&&_cons!=null;
+    if(dateChanged||locFill||consFill){const p={id:existing.id};
+      if(dateChanged){p.report_ts=reportTs;p.log_date=logDate;}
+      if(locFill)p.location=_loc;
+      if(consFill)p.total_cons=_cons;
+      patches.push(p);}
+    else skipSame++;
+    continue; }
   if(haveVT.has(vessel+'|'+reportKey)){skipDup++;continue;}
   let conf=1.0; if(!d)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
-  rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
+  rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",total_cons:findBurn(text),location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
   haveVT.add(vessel+'|'+reportKey);
 }
 
 console.log(`raw processed since ${SINCE}: ${raw.length}`);
 console.log(`  -> new report rows: ${rows.length}   date-corrections (existing rows): ${patches.length}`);
-console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}`);
+console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}  mislinked-raw_id=${skipMislink}`);
 if(patches.length)console.log('  sample correction:', JSON.stringify(patches[0]));
 const byV={}; rows.forEach(r=>{const n=VESSELS.find(v=>v[1]===r.vessel_id)?.[0]||r.vessel_id;byV[n]=(byV[n]||0)+1;});
 console.log('  by vessel:', JSON.stringify(byV));
@@ -104,12 +203,16 @@ for(let i=0;i<rows.length;i+=200){
 // self-heal: correct report_ts/log_date on existing rows whose date changed (e.g. the PH-time fix)
 let fixed=0;
 for(const p of patches){
-  const r=await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${p.id}`,{method:'PATCH',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify({report_ts:p.report_ts,log_date:p.log_date})});
+  const {id:_pid,...body}=p; // send only the fields that actually changed (date, location, or both)
+  const r=await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${_pid}`,{method:'PATCH',headers:{...H,Prefer:'return=minimal'},body:JSON.stringify(body)});
   if(!r.ok){const t=await r.text();
-    if(/23505|duplicate key/i.test(t)){ // the corrected slot already holds the right row -> p.id is a stale orphan, drop it (index-safe, never crashes the task)
-      await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${p.id}`,{method:'DELETE',headers:{...H,Prefer:'return=minimal'}});
-    } else {console.error('PATCH FAILED id',p.id,r.status,t);process.exit(1);}
+    // Only a report_ts move can hit the (vessel_id,report_ts) index, and only then does "the right row
+    // already occupies that slot -> this one is a stale orphan" hold. A location-only patch cannot
+    // collide, so never let it reach a DELETE: that would drop a live row on an unrelated error.
+    if(/23505|duplicate key/i.test(t)&&body.report_ts){
+      await fetch(`${U}/rest/v1/fuel_daily_log?id=eq.${_pid}`,{method:'DELETE',headers:{...H,Prefer:'return=minimal'}});
+    } else {console.error('PATCH FAILED id',_pid,r.status,t);process.exit(1);}
   }
   fixed++;
 }
-console.log(`\nDONE. ${done} inserted, ${fixed} date-corrected in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);
+console.log(`\nDONE. ${done} inserted, ${fixed} corrected (date and/or location) in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);

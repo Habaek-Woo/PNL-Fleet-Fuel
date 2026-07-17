@@ -23,7 +23,7 @@ body{margin:0;font-family:"Inter",system-ui,-apple-system,BlinkMacSystemFont,"Se
 h1,h2,h3{font-weight:600;letter-spacing:-.022em} /* display 600 + negative tracking, the "Apple tight" headline cadence */
 .wrap{max-width:1120px;margin:0 auto;padding:32px 28px}
 #app{display:flex;flex-direction:column;min-height:100vh;box-sizing:border-box} /* sticky footer: fill the viewport so footer drops to the bottom on short tabs */
-#app>footer{margin-top:auto}
+#app>footer{margin-top:auto;order:99} /* ponytail: buildCockpit/enablePanelDrag appendChild panels onto #app, landing them AFTER the footer — footer then floats mid-page and margin-top:auto eats the slack as a blank gap. order beats DOM order in a flex column, so one line pins the footer last no matter where appendChild drops things. */
 h1{font-size:20px;margin:0 0 2px}.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.dot.on{background:#1a7f43}.dot.off{background:#b6bdc8}
 .userbadge{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:3px 10px 3px 3px;white-space:nowrap;max-width:38vw;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.05)}
