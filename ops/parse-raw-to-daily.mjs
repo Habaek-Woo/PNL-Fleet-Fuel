@@ -4,7 +4,7 @@
 // (vessel_id, report_ts) duplicates so re-runs and the 6/24 backfill don't double up.
 // DRY RUN by default. Pass --commit to actually insert. Supplies its own uuid so it
 // works even before NEW's fuel_daily_log.id default is restored.
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { randomUUID } from 'crypto';
 
 const envPath = new URL('../.env', import.meta.url);
@@ -126,11 +126,14 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
 
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);
 // existing daily_log keys to dedup against
-const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts,location,total_cons`);
+const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts,location,total_cons,rob`);
 const dlByRaw = new Map(dl.filter(x=>x.raw_id!=null).map(x=>[x.raw_id,{id:x.id,ms:+new Date(x.report_ts),loc:x.location,cons:x.total_cons,vid:x.vessel_id}]));
 const haveVT = new Set(dl.map(x=>x.vessel_id+'|'+ +new Date(x.report_ts))); // key on the instant, not the string form (PostgREST returns +00:00, we emit Z)
+// slot -> stored ROB, to tell a harmless resend from a REJECTED DIFFERENT report (safe as a plain Map:
+// the (vessel_id,report_ts) unique index guarantees one row per slot)
+const vtRob = new Map(dl.map(x=>[x.vessel_id+'|'+ +new Date(x.report_ts), x.rob]));
 
-let rows=[], patches=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0, skipMislink=0;
+let rows=[], patches=[], collisions=[], skipDup=0, skipSame=0, skipNoVessel=0, skipNoRob=0, skipMislink=0;
 for(const m of raw){
   const text=m.raw_text||"";
   const vessel=resolveVessel(text,m.sender);
@@ -170,7 +173,14 @@ for(const m of raw){
       patches.push(p);}
     else skipSame++;
     continue; }
-  if(haveVT.has(vessel+'|'+reportKey)){skipDup++;continue;}
+  if(haveVT.has(vessel+'|'+reportKey)){
+    // Crews copy-paste the previous report and forget to update TIME, so a genuinely NEW report claims an
+    // occupied slot and is dropped by the unique index — silently, ~20 reports lost before this existed
+    // (Espada raw676/677: same "0600H", AE2 hours 6H vs 12H — six hours apart). Same ROB = harmless resend;
+    // different ROB = a real report being discarded -> alert the ops group after the write phase.
+    const prior=vtRob.get(vessel+'|'+reportKey);
+    if(prior!=null&&rob!=null&&Math.abs(prior-rob)>0.5)collisions.push({raw:m.id,vessel,ts:reportTs,kept:prior,rejected:rob});
+    skipDup++;continue;}
   let conf=1.0; if(!d)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
   rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",total_cons:findBurn(text),location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
   haveVT.add(vessel+'|'+reportKey);
@@ -178,7 +188,7 @@ for(const m of raw){
 
 console.log(`raw processed since ${SINCE}: ${raw.length}`);
 console.log(`  -> new report rows: ${rows.length}   date-corrections (existing rows): ${patches.length}`);
-console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}  mislinked-raw_id=${skipMislink}`);
+console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}  mislinked-raw_id=${skipMislink}  slot-collisions=${collisions.length}`);
 if(patches.length)console.log('  sample correction:', JSON.stringify(patches[0]));
 const byV={}; rows.forEach(r=>{const n=VESSELS.find(v=>v[1]===r.vessel_id)?.[0]||r.vessel_id;byV[n]=(byV[n]||0)+1;});
 console.log('  by vessel:', JSON.stringify(byV));
@@ -214,5 +224,28 @@ for(const p of patches){
     } else {console.error('PATCH FAILED id',_pid,r.status,t);process.exit(1);}
   }
   fixed++;
+}
+// ---- rejected-report alarm --------------------------------------------------------------------
+// A discarded report never becomes a row, so the dashboard is structurally blind to it — the alert
+// has to come from here. Same contract as ops/stale-alert.mjs: TG_BOT_TOKEN in .env or clean no-op,
+// same ops chat, alert once per raw id (state file). First run BASELINES the historical collisions
+// without sending — otherwise it would spam the group with ~20 messages about weeks-old reports.
+// No process.exit after the send: on Windows it trips a libuv assertion while undici's socket drains.
+if(COMMIT&&collisions.length){
+  const STATE=new URL('./.collision-alert-state.json',import.meta.url);
+  let seen=null; try{seen=JSON.parse(readFileSync(STATE,'utf8'));}catch{/* first run */}
+  const fresh=seen?collisions.filter(c=>!seen.includes(c.raw)):[];
+  const TOKEN=env.TG_BOT_TOKEN, CHAT=env.TG_ALERT_CHAT||'-5238067032';
+  const vname=(id)=>VESSELS.find(v=>v[1]===id)?.[0]||id;
+  if(!seen){console.log(`collision alarm: baselined ${collisions.length} historical collision(s), none sent`);}
+  else if(fresh.length&&!TOKEN){console.log(`collision alarm: ${fresh.length} new, NO TG_BOT_TOKEN in .env — cannot push (add it to activate)`);}
+  else if(fresh.length){
+    const lines=fresh.map(c=>`• ${vname(c.vessel)} — report at ${new Date(c.ts).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} PH rejected: slot already holds ROB ${c.kept} L, new message says ${c.rejected} L (msg #${c.raw})`);
+    const text=`⚠ PNL Fuel bot: ${fresh.length} report(s) DISCARDED — same vessel+date+TIME as an earlier report but different figures. Crew likely copy-pasted the previous report without updating TIME. Ask them to resend with the correct TIME:\n`+lines.join('\n');
+    const send=await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:CHAT,text})});
+    if(send.ok)console.log(`collision alarm: sent ${fresh.length} rejection notice(s)`);
+    else console.error('collision alarm: telegram send failed',send.status,await send.text());
+  }
+  try{writeFileSync(STATE,JSON.stringify([...new Set([...(seen||[]),...collisions.map(c=>c.raw)])]));}catch(e){console.error('collision state write failed',e.message);}
 }
 console.log(`\nDONE. ${done} inserted, ${fixed} corrected (date and/or location) in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);

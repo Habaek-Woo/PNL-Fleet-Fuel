@@ -26,8 +26,14 @@ if (missing.length && !process.argv.includes('--selftest')) {
 // resurrected rows the cadet deleted ("keeps coming back") and clobbered NEW edits. Same latent risk for other
 // dashboard-managed tables (fuel_prices, ai_rules, tank_soundings, vessel_status_log) — pull them from OLD only until
 // their edits move to NEW too, then drop them here as well.
-const TABLES = ['vessels','voyages','fuel_msg_raw','fin_config','fuel_prices','ai_rules','tracksolid_token',
-  'fuel_daily_log','vessel_status_log','tank_soundings','report_log','fuel_bunkering','fuel_engine_log'];
+// ponytail: fuel_msg_raw + fuel_daily_log dropped too (Jul 17 2026) — NEW's own bot already receives every
+// message and parses it with the CURRENT parser; OLD still runs the old buggy one. Both projects assign their
+// own serial fuel_msg_raw.id, so upserting by id let OLD's content overwrite NEW's row when the sequences
+// drifted — that destroyed Espada's Jul-13 VISPET message and orphaned the row parsed from it. And OLD's
+// fuel_daily_log rows still carry the pre-fix dates/units, so pulling them can only revert NEW's corrections
+// (audited: of 544 OLD-only rows, 497 were duplicates, 36 uninsertable collisions, 11 misdated bug rows).
+const TABLES = ['vessels','voyages','fin_config','fuel_prices','ai_rules','tracksolid_token',
+  'vessel_status_log','tank_soundings','report_log','fuel_bunkering','fuel_engine_log'];
 
 // OLD grew columns NEW never got (fuel_daily_log.destination/lat/lng). PostgREST rejects the whole batch on the
 // first unknown key (PGRST204), so ONE extra column silently stops a table from ever syncing again — which is why

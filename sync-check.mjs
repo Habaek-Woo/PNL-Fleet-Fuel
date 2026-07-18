@@ -17,8 +17,12 @@ const FIX = process.argv.includes('--fix');
 
 // charter_periods is NEW-authoritative (edited on the dashboard); OLD's copy is stale by design. Auditing it would
 // report hundreds of false "missing" rows and --fix would resurrect deleted ones. Same exclusion as the sync.
-const TABLES = ['vessels','voyages','fuel_msg_raw','fin_config','fuel_prices','ai_rules','tracksolid_token',
-  'fuel_daily_log','vessel_status_log','tank_soundings','report_log','fuel_bunkering','fuel_engine_log'];
+// fuel_msg_raw + fuel_daily_log excluded too (Jul 17 2026, same exclusion as the sync): NEW is authoritative
+// for both — its own bot ingests every message and its parser is the fixed one. Auditing them against OLD
+// reports OLD's buggy rows as "missing"/"differing" forever, and --fix would import them (misdated, unit-typo)
+// or overwrite NEW's messages at drifted serial ids — the exact corruption that orphaned Espada's Jul-13 row.
+const TABLES = ['vessels','voyages','fin_config','fuel_prices','ai_rules','tracksolid_token',
+  'vessel_status_log','tank_soundings','report_log','fuel_bunkering','fuel_engine_log'];
 
 // --- pure diff logic (selftested) -------------------------------------------------------------------------------
 // Key order differs between PostgREST responses, so sort before hashing or every row looks changed.

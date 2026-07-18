@@ -28,3 +28,4 @@ supabase/.temp/
 .claude/
 
 ops/.stale-alert-state.json
+ops/.collision-alert-state.json
