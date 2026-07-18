@@ -446,6 +446,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-17',t:'new',title:'Reports that need a second look are flagged',roles:['all'],note:'The Report log now marks any report that is missing its location or that the AI reader judged odd (a possible data error, a status that doesn’t match the report, or low confidence) with a ⚠ badge, shows a “N need review” count, and has a “⚠ Needs review” filter to list just those. It never changes any figure — it only surfaces what a person should check. The AI part fills in as the reader catches up on older reports.'},
   {date:'2026-07-17',t:'new',title:'Rejected reports now raise an alarm',roles:['all'],note:'When a crew copy-pastes a previous report and forgets to update the TIME, the second report claims the same slot and used to be discarded silently — about 20 reports were lost this way. The pipeline now spots a rejected report whose figures differ from the one already stored and pushes a Telegram notice to the ops group naming the vessel and the time slot, so someone can ask the crew to resend with the correct TIME.'},
   {date:'2026-07-17',t:'fix',title:'“Unexplained loss” works again on live reports',roles:['all'],note:'The crews write their engine fuel consumption in every report, but the reader only ever took the ROB figure — so “Unexplained loss” and “Boilerplate reporting” had no burn figure to compare against and quietly showed nothing for every report since the bot took over. Consumption is now read from all report styles and filled in on past reports too. Flagged gaps still need checking by eye: a report filed under the wrong time can look like a loss when it is not.'},
   {date:'2026-07-17',t:'fix',title:'Fuel burned no longer inflated by a units mix-up',roles:['all'],note:'Phil Cebu’s crew wrote its fuel as “774 KL” where the same report’s tank soundings show 774 litres, so the reader stored 774,000 L. The drop back to 774 was then counted as 773,226 L of fuel burned — over half the fleet’s reported total, and most of the off-hire cost. Those 5 reports are corrected, and a step this extreme (a 100× collapse in one report) is now flagged in Anomaly watch as a unit error instead of being counted as fuel burned or cost.'},
@@ -764,19 +765,34 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   tOff.innerHTML=off.length?'<div class="lux">'+tbl(IS_ADMIN?['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','Idle cost','% of its fuel']:['Vessel','Off-hire total (L)','Idle burn (L)','Sailing (L)','% of its fuel'],off.map(x=>{var _p='<span class="pill '+(x.consumed&&x.offhire/x.consumed>0.5?'hot':'warn')+'">'+(x.consumed?Math.round(100*x.offhire/x.consumed):0)+'%</span>';var _idle=x.offhireIdle>500?'<b style="color:#b42318">'+lit(x.offhireIdle)+'</b>':lit(x.offhireIdle);return IS_ADMIN?[esc(x.vessel),lit(x.offhire),_idle,lit(x.offhireSail),peso(x.offhireIdleCost),_p]:[esc(x.vessel),lit(x.offhire),_idle,lit(x.offhireSail),_p];}),off)+'</div>':'<div class="hint">No off-hire burn in this view.</div>';
   renderFleet();renderGantt();renderLog();drill();}
 var _logSearch='',_logSource='';
+// Data-quality flags on a report the crew already sent — surfaces what needs a human look without
+// touching the numbers. Deterministic (no location) + the AI's own verdict (ai_concern/ai_confidence,
+// already computed by interpret-report). ponytail: deliberately NOT flagging missing reporter/voyage —
+// Gindara & FS-2 never send a reporter and Bariles often blanks voyage, so a blanket check is pure noise
+// for those vessels; that is a per-vessel template issue, not a per-report anomaly. no-ROB messages never
+// became rows (webhook drops them), so they surface via the Telegram collision alarm, not here.
+function reportFlags(r){var f=[];
+  if(!r.location)f.push('no location');
+  if(r.ai_concern==='data_error')f.push('AI: possible data error');
+  else if(r.ai_concern==='status_mismatch')f.push('AI: status ≠ report');
+  if(r.ai_confidence!=null&&r.ai_confidence<0.5)f.push('AI unsure ('+Math.round(r.ai_confidence*100)+'%)');
+  return f;}
+var REVIEW='__review__';
 function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().slice().sort(function(a,b){var c=new Date(b.report_ts)-new Date(a.report_ts);return c||(new Date(b.created_at||0)-new Date(a.created_at||0));}); // sort on report_ts — the column the table shows; created_at only breaks ties // ponytail: paginated now (25/page), so no DOM-cost cap needed — only a page renders at a time
+  var reviewN=all.filter(function(r){return reportFlags(r).length;}).length;
   var sel=$('logSource'); // Source filter — distinct parsed_by; rebuilt only when the set changes (data.sig guard) so keystrokes don't churn it
-  if(sel){var srcs=Array.from(new Set(all.map(function(r){return r.parsed_by;}).filter(Boolean))).sort(),sig=srcs.join('|');
-    if(sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.innerHTML='<option value="">All sources</option>'+srcs.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>';}).join('');sel.value=_logSource;}}
-  if(_logSource)all=all.filter(function(r){return r.parsed_by===_logSource;});
+  if(sel){var srcs=Array.from(new Set(all.map(function(r){return r.parsed_by;}).filter(Boolean))).sort(),sig=srcs.join('|')+'|rev'+reviewN;
+    if(sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.innerHTML='<option value="">All sources</option>'+(reviewN?'<option value="'+REVIEW+'">⚠ Needs review ('+reviewN+')</option>':'')+srcs.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>';}).join('');sel.value=_logSource;}}
+  if(_logSource===REVIEW)all=all.filter(function(r){return reportFlags(r).length;});
+  else if(_logSource)all=all.filter(function(r){return r.parsed_by===_logSource;});
   var q=(_logSearch||'').trim().toLowerCase();
   if(q)all=all.filter(function(r){return [r.vessel,r.location,r.reported_by,r.leg_status,r.hire_status,r.fuel_type,r.parsed_by].some(function(f){return String(f||'').toLowerCase().indexOf(q)>=0;});}); // free-text filter across the visible text columns
-  if($('logCount'))$('logCount').textContent=all.length+(all.length===1?' report':' reports');
+  if($('logCount'))$('logCount').textContent=all.length+(all.length===1?' report':' reports')+(reviewN&&_logSource!==REVIEW?' · '+reviewN+' need review':'');
   if(!all.length){box.innerHTML='<div class="hint">'+(q?'No reports match “'+esc(_logSearch.trim())+'”.':'No reports in this view.')+'</div>';return;} // was rendering a bare header row with nothing under it
   var pg=pageWrap('log',all,25);
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
-  pg.rows.forEach(function(r){h+='<tr data-id="'+esc(r.id)+'" style="cursor:pointer"'+vAttr(r.vessel)+'><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+esc(r.vessel)+'</td><td>'+esc(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+esc(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#0071e3;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#0071e3;font-weight:600">fix</a></td></tr>';});
+  pg.rows.forEach(function(r){var _fl=reportFlags(r),_flb=_fl.length?' <span class="pill hot" title="'+esc(_fl.join(' · '))+'">⚠</span>':'';h+='<tr data-id="'+esc(r.id)+'" style="cursor:pointer"'+vAttr(r.vessel)+'><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+esc(r.vessel)+_flb+'</td><td>'+esc(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+esc(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#0071e3;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#0071e3;font-weight:600">fix</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
