@@ -160,6 +160,158 @@ body.ops .adminonly{display:none!important}
 tr.loghi{background:var(--warn-bg)!important;transition:background .4s}
 .chartbox.big{height:600px}
 .panel.dragging{opacity:.45;outline:2px dashed #0071e3}
+/* Report detail modal. Theme vars throughout — this used to be inline light-only hex and stayed
+   white in dark mode. The status colours below are the one exception: green/amber/red have to keep
+   meaning something, so each gets an explicit dark variant rather than a var. */
+.logmodal{position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:9999;overflow:auto}
+.lmbar{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--border);padding:14px 18px;display:flex;align-items:center;gap:14px;z-index:2}
+.lmback{border:1px solid var(--border2);background:var(--hover);color:var(--text);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
+.lmback:hover{border-color:var(--accent);color:var(--accent)}
+.lmtitle{font-size:16px;font-weight:700}
+.lmbody{max-width:760px;margin:0 auto;padding:22px 18px 60px}
+.lmh{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.04em;margin-bottom:8px}
+.lmh-2{margin:26px 0 4px}
+/* Extracted data: three lead figures, then grouped detail. Replaces a flat 13-row ledger
+   where the ROB reading and "Source: bot" carried identical visual weight. */
+.lmstats{margin:10px 0 18px}
+.lmstats .dstat{padding:15px 17px}
+/* Location and status are words, not figures — 21px numerals would wrap and shout.
+   Doubled class: .dstat .dv is defined later in this file and ties on specificity otherwise. */
+.dstat.dstat-txt .dv{font-size:15px;font-weight:700;letter-spacing:0;line-height:1.35}
+.dsec{margin-bottom:14px}
+.dsech{display:flex;align-items:center;gap:6px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:var(--muted2);margin:0 0 6px 2px}
+.dsecico{width:13px;height:13px;flex:0 0 13px;opacity:.85}
+.dsecb{background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.drow{display:flex;align-items:baseline;justify-content:space-between;gap:18px;padding:11px 16px;border-bottom:1px solid var(--border)}
+.drow:last-child{border-bottom:0}
+.drow:hover{background:var(--hover)}
+.drk{font-size:13px;color:var(--muted);white-space:nowrap}
+.drv{font-size:14px;font-weight:600;text-align:right;word-break:break-word;color:var(--text)}
+/* tabular-nums keeps timestamps and money aligned down the column instead of jittering. */
+.drv.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.drv.strong{font-size:15px;font-weight:800}
+.drv.hi{color:#b42318}
+html[data-theme=dark] .drv.hi{color:#ff8a80}
+.lmtable{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px 14px}
+.lmk{padding:9px 14px 9px 0;color:var(--muted);white-space:nowrap;vertical-align:top;border-bottom:1px solid var(--border)}
+.lmv{padding:9px 0;font-weight:600;word-break:break-word;border-bottom:1px solid var(--border);text-align:right}
+.lmv-hi{color:#b42318}
+html[data-theme=dark] .lmv-hi{color:#ff8a80}
+.lmacts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.lmbtn{background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+.lmbtn:hover{border-color:var(--accent);color:var(--accent)}
+.lmbtn-p,.lmbtn-p:hover{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+/* Shared card chrome for the Correct-report and anomaly dialogs — same hardcoded-light bug. */
+.dlgcard{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;max-width:440px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlgcard-wide{max-width:640px;max-height:88vh;overflow:auto}
+.dlghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.dlghead-top{align-items:flex-start;margin-bottom:6px}
+.dlgtitle{font-size:17px;font-weight:700}
+.dlgsub{font-size:12px;color:var(--muted)}
+.dlgx{border:0;background:var(--hover);color:var(--text);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer}
+.dlgx:hover{color:var(--accent)}
+.dlglbl{font-size:12px;color:var(--muted);font-weight:600;margin-top:12px;display:block}
+.dlgfld{display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--border2);border-radius:8px;font-size:14px;margin-top:4px;background:var(--bg);color:var(--text)}
+.dlgfld:focus{outline:none;border-color:var(--accent)}
+.dlgmsg{font-size:12px;margin-top:10px;min-height:14px}
+.dlgnext{margin-top:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px}
+.dlgnext-h{font-weight:700;color:#9a3412;font-size:13px;margin-bottom:4px}
+.dlgnext-b{font-size:13px;color:#7c2d12;line-height:1.5}
+html[data-theme=dark] .dlgnext{background:rgba(234,88,12,.14);border-color:rgba(234,88,12,.42)}
+html[data-theme=dark] .dlgnext-h,html[data-theme=dark] .dlgnext-b{color:#fdba74}
+.lmk-tight{padding:4px 12px 4px 0;border-bottom:0}
+.lmv-tight{padding:4px 0;border-bottom:0;text-align:left}
+/* "Why this report is flagged" — the answer to the ⚠ in the log, plus a ready-to-send crew note. */
+.whycard{background:var(--surface);border:1px solid var(--border);border-left:3px solid #d92d20;border-radius:13px;padding:16px 18px;margin-bottom:20px}
+.whyh{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;color:#b42318;margin-bottom:11px}
+.whyico{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(217,45,32,.13);font-size:12px}
+html[data-theme=dark] .whyh{color:#fca5a5}
+.whylist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.whylist li{display:flex;flex-direction:column;gap:2px;padding-left:13px;position:relative;font-size:13px;line-height:1.5}
+.whylist li::before{content:"";position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:#d92d20}
+.whylist b{font-weight:700;color:var(--text)}
+.whylist span{color:var(--muted)}
+.whyai{margin-top:13px;padding:11px 13px;border-radius:10px;background:var(--hover);font-size:13px;line-height:1.55;font-style:italic;color:var(--text)}
+.whyai-l{display:block;font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--muted2);margin-bottom:4px}
+.whyai-c{font-style:normal;font-size:11px;color:var(--muted2);white-space:nowrap}
+.whyfixh{display:flex;align-items:center;gap:10px;margin:16px 0 6px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--muted2)}
+.whycopy{margin-left:auto;border:1px solid var(--border2);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;padding:4px 10px;border-radius:7px;cursor:pointer;text-transform:none;letter-spacing:0}
+.whycopy:hover{border-color:var(--accent);color:var(--accent)}
+/* The note is pre-wrapped: officers paste it verbatim, so the line breaks are the content. */
+.whymsg{margin:0;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:13px 15px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.6;color:var(--text)}
+/* Per-field format review on the original Telegram message. */
+.rvchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.rvchip{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid;letter-spacing:.01em;white-space:nowrap;cursor:help}
+.rv-ok{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.rv-loose{background:#fffaeb;border-color:#fedf89;color:#b54708}
+.rv-missing{background:#fef3f2;border-color:#fecdca;color:#b42318}
+.rvsum{font-size:13px;line-height:1.55;padding:11px 14px;border-radius:10px;border:1px solid;margin-bottom:10px}
+.rvsum-ok{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.rvsum-warn{background:#fffaeb;border-color:#fedf89;color:#b54708}
+.rvsum-bad{background:#fef3f2;border-color:#fecdca;color:#b42318}
+html[data-theme=dark] .rv-ok,html[data-theme=dark] .rvsum-ok{background:rgba(16,163,74,.16);border-color:rgba(16,163,74,.42);color:#6ee7a8}
+html[data-theme=dark] .rv-loose,html[data-theme=dark] .rvsum-warn{background:rgba(234,179,8,.16);border-color:rgba(234,179,8,.42);color:#fcd34d}
+html[data-theme=dark] .rv-missing,html[data-theme=dark] .rvsum-bad{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.42);color:#fca5a5}
+/* The message is framed as one card: title bar, review, then the verbatim text.
+   It keeps its dark terminal body in both themes — it's a quote of what the crew sent, not chrome. */
+.rvcard{background:#0b1120;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.rvbar{display:flex;align-items:center;gap:9px;padding:10px 14px;background:rgba(255,255,255,.045);border-bottom:1px solid rgba(255,255,255,.07)}
+.rvdot{width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.16);flex:0 0 9px}
+.rvbar-t{font-size:12.5px;font-weight:700;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rvbar-m{margin-left:auto;font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rvcopy{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#cbd5e1;font-size:11px;font-weight:700;padding:4px 10px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
+.rvcopy:hover{background:rgba(255,255,255,.12);color:#fff}
+.rvcard .rvchips{padding:12px 14px 0;margin:0}
+.rvcard .rvsum{margin:10px 14px 12px}
+.rvraw{background:transparent;border:0;border-top:1px solid rgba(255,255,255,.07);border-radius:0;padding:12px 0 14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.65;overflow:auto}
+.rvline{display:flex;gap:14px;padding:0 16px;white-space:pre-wrap;word-break:break-word}
+/* Gutter rule turns the numbers into a real gutter instead of floating digits. */
+.rvno{flex:0 0 26px;text-align:right;color:#475569;user-select:none;font-size:11.5px;line-height:inherit;border-right:1px solid rgba(255,255,255,.06);padding-right:10px}
+.rvtxt{flex:1;color:#e2e8f0}
+/* Amber bar + tint marks the line itself, so a long message shows where the gap is without hunting. */
+.rvline-empty{background:rgba(234,179,8,.14);box-shadow:inset 3px 0 0 #eab308}
+.rvline-empty .rvtxt{color:#fde68a}
+.rvflag{margin-left:10px;font-size:10.5px;font-weight:700;background:#eab308;color:#422006;padding:1px 7px;border-radius:999px;vertical-align:middle}
+.rvsender{color:var(--muted);font-size:12px;margin-top:8px}
+.rvnone{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:14px;color:#7c2d12;font-size:13px;line-height:1.5}
+html[data-theme=dark] .rvnone{background:rgba(234,88,12,.14);border-color:rgba(234,88,12,.42);color:#fdba74}
+
+/* Entrance. CSS-only with nth-child stagger — GSAP is loaded but this needs no timeline, and a
+   fixed count of blocks means no JS bookkeeping. Everything lands within ~0.4s. */
+@keyframes lmRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.logmodal .whycard,.logmodal .rvcard,.logmodal .lmstats .dstat,.logmodal .dsec,.logmodal .lmacts{animation:lmRise .34s cubic-bezier(.22,.61,.36,1) both}
+.logmodal .whycard{animation-delay:0s}
+.logmodal .rvcard{animation-delay:.05s}
+.logmodal .lmstats .dstat:nth-child(1){animation-delay:.07s}
+.logmodal .lmstats .dstat:nth-child(2){animation-delay:.11s}
+.logmodal .lmstats .dstat:nth-child(3){animation-delay:.15s}
+.dsecs .dsec:nth-child(1){animation-delay:.18s}
+.dsecs .dsec:nth-child(2){animation-delay:.22s}
+.dsecs .dsec:nth-child(3){animation-delay:.26s}
+.dsecs .dsec:nth-child(4){animation-delay:.30s}
+.logmodal .lmacts{animation-delay:.34s}
+/* The flagged line pulses twice so the eye lands on it, then stops — no permanent motion. */
+@keyframes rvPing{0%,100%{box-shadow:inset 3px 0 0 #eab308}50%{box-shadow:inset 3px 0 0 #eab308,0 0 0 2px rgba(234,179,8,.22)}}
+.rvline-empty{animation:rvPing 1.5s ease .55s 2}
+.dsecb .drow{transition:background .14s}
+@media (prefers-reduced-motion:reduce){
+  .logmodal .whycard,.logmodal .rvcard,.logmodal .lmstats .dstat,.logmodal .dsec,.logmodal .lmacts,.rvline-empty{animation:none}
+}
+/* Export buttons — :has() decides visibility, so a panel whose table hasn't rendered yet shows nothing. */
+.panel > h2{display:flex;align-items:center;gap:8px}
+.expwrap{margin-left:auto;display:flex;gap:6px}
+.panel:not(:has(table)) .expwrap{display:none}
+.expbtn{border:1px solid var(--border2);background:var(--surface);color:var(--muted);font-size:11px;font-weight:600;padding:4px 10px;border-radius:7px;cursor:pointer;letter-spacing:.01em}
+.expbtn:hover{color:var(--accent);border-color:var(--accent)}
+.expbtn:disabled{opacity:.55;cursor:default}
+.expbtn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.expbtn-primary:hover{color:var(--accent-fg);filter:brightness(1.08)}
+@media print{
+  body *{visibility:hidden}
+  .panel.printing,.panel.printing *{visibility:visible}
+  .panel.printing{position:absolute;inset:0 auto auto 0;width:100%;border:0;box-shadow:none;padding:0}
+  .panel.printing .expwrap,.panel.printing .note{display:none}
+}
 #cockpitTabs{display:flex;gap:6px;margin:6px 0 16px;flex-wrap:wrap;position:sticky;top:0;z-index:50;background:var(--bg);padding:8px 0}
 .ctab{padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
 .ctab.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
@@ -535,6 +687,21 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .auth-reqs{margin:6px 0 0;padding:0;font-size:11px;line-height:1.7}
 .auth-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px}
 .auth-links a{color:var(--muted);cursor:pointer}.auth-links a:hover{color:var(--accent)}
+/* Forgot-password / resend dialog — native <dialog>, so ::backdrop, ESC and focus come free */
+.pwdlg{border:1px solid var(--border2);border-radius:16px;padding:0;width:min(92vw,380px);background:var(--surface);color:var(--text);box-shadow:0 24px 60px -12px rgba(0,0,0,.55)}
+.pwdlg::backdrop{background:rgba(9,14,26,.62);backdrop-filter:blur(3px)}
+.pwdlg[open]{animation:pwdlgIn .22s ease}
+@keyframes pwdlgIn{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.pwdlg form{position:relative;display:flex;flex-direction:column;padding:26px 26px 24px;text-align:left}
+.pwdlg-h{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.pwdlg-sub{margin:6px 0 14px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.pwdlg input[type=email]{width:100%;box-sizing:border-box;padding:11px 12px;margin-top:4px;border:1px solid var(--border2);border-radius:9px;background:var(--bg,var(--surface));color:var(--text);font-size:14px}
+.pwdlg input[type=email]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.18)}
+.pwdlg-ok{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 26px 26px}
+.pwdlg-ok .auth-btn{width:100%}
+.pwdlg-tick{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:#0f7b3f;background:rgba(16,163,74,.14);margin-bottom:12px}
+.pwdlg-x{position:absolute;top:12px;right:14px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.pwdlg-x:hover{color:var(--text);background:var(--border)}
 .auth-overlay{position:absolute;top:0;left:50%;width:50%;height:100%;overflow:hidden;transition:transform .6s ease;z-index:100}
 .auth.signup-mode .auth-overlay{transform:translateX(-100%)}
 .auth-overlay-inner{position:relative;left:-100%;width:200%;height:100%;transform:translateX(0);transition:transform .6s ease;background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 45%,#3882F6 100%);color:var(--accent-fg)}

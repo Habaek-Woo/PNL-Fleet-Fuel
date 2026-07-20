@@ -66,6 +66,24 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
     </form>
   </div>
 
+  <dialog id="pwDlg" class="pwdlg">
+    <form id="pwDlgForm" method="dialog">
+      <button type="button" class="pwdlg-x" onclick="document.getElementById('pwDlg').close()" aria-label="Close">&times;</button>
+      <h3 id="pwDlgH" class="pwdlg-h"></h3>
+      <p id="pwDlgSub" class="pwdlg-sub"></p>
+      <label for="pwDlgEmail" class="auth-lbl">Email</label>
+      <input id="pwDlgEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com">
+      <div id="pwDlgErr" class="auth-err"></div>
+      <button type="submit" id="pwDlgGo" class="auth-btn"></button>
+    </form>
+    <div id="pwDlgOk" class="pwdlg-ok" hidden>
+      <div class="pwdlg-tick" aria-hidden="true">&#10003;</div>
+      <h3 class="pwdlg-h">Check your inbox</h3>
+      <p id="pwDlgOkMsg" class="pwdlg-sub"></p>
+      <button type="button" class="auth-btn" onclick="document.getElementById('pwDlg').close()">Done</button>
+    </div>
+  </dialog>
+
   <div class="auth-form auth-signup">
     <form onsubmit="createAccount();return false">
       <h2 class="auth-h">Create Account</h2>

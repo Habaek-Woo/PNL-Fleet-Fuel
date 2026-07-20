@@ -81,18 +81,16 @@ function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===S
   var offOpts='<option value="">— who is making this correction —</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Cadet">Cadet</option><option value="Admin">Admin</option>';
   var ov=document.createElement('div');ov.id='fixModal';ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function(e){if(e.target===ov)ov.remove();};
-  var fld='display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d0d5dd;border-radius:8px;font-size:14px;margin-top:4px';
-  var lbl='font-size:12px;color:#667085;font-weight:600;margin-top:12px;display:block';
-  ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-size:17px;font-weight:700">Correct report — '+(r.vessel||'')+'</div><button onclick="document.getElementById(\'fixModal\').remove()" style="border:0;background:#f2f4f7;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
-    '<div style="font-size:12px;color:#98a2b3">'+(r.report_ts?new Date(r.report_ts).toLocaleString():'')+'</div>'+
-    '<label style="'+lbl+'">ROB (litres)</label><input id="fxRob" type="text" value="'+esc(r.rob)+'" style="'+fld+'">'+
-    '<label style="'+lbl+'">Location (as it should read)</label><input id="fxLoc" type="text" value="'+esc(r.location)+'" style="'+fld+'">'+
-    '<label style="'+lbl+'">Reported by</label><input id="fxBy" type="text" value="'+esc(r.reported_by)+'" style="'+fld+'">'+
-    '<label style="'+lbl+'">Voyage no.</label><input id="fxVoy" type="text" value="'+esc(r.voyage_no||r.voyage||'')+'" placeholder="e.g. 42" style="'+fld+'">'+
-    '<label style="'+lbl+'">Corrected by (officer) *</label><select id="fxOfficer" style="'+fld+'">'+offOpts+'</select>'+
-    '<div id="fxMsg" style="font-size:12px;margin-top:10px;min-height:14px"></div>'+
-    '<div style="display:flex;gap:8px;margin-top:6px"><button id="fxSave" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;flex:1">Save correction</button><button onclick="document.getElementById(\'fixModal\').remove()" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Cancel</button></div></div>';
+  ov.innerHTML='<div class="dlgcard">'+
+    '<div class="dlghead"><div class="dlgtitle">Correct report — '+(r.vessel||'')+'</div><button class="dlgx" onclick="document.getElementById(\'fixModal\').remove()">×</button></div>'+
+    '<div class="dlgsub">'+(r.report_ts?new Date(r.report_ts).toLocaleString():'')+'</div>'+
+    '<label class="dlglbl">ROB (litres)</label><input id="fxRob" type="text" value="'+esc(r.rob)+'" class="dlgfld">'+
+    '<label class="dlglbl">Location (as it should read)</label><input id="fxLoc" type="text" value="'+esc(r.location)+'" class="dlgfld">'+
+    '<label class="dlglbl">Reported by</label><input id="fxBy" type="text" value="'+esc(r.reported_by)+'" class="dlgfld">'+
+    '<label class="dlglbl">Voyage no.</label><input id="fxVoy" type="text" value="'+esc(r.voyage_no||r.voyage||'')+'" placeholder="e.g. 42" class="dlgfld">'+
+    '<label class="dlglbl">Corrected by (officer) *</label><select id="fxOfficer" class="dlgfld">'+offOpts+'</select>'+
+    '<div id="fxMsg" class="dlgmsg"></div>'+
+    '<div class="lmacts"><button id="fxSave" class="lmbtn lmbtn-p" style="flex:1">Save correction</button><button class="lmbtn" onclick="document.getElementById(\'fixModal\').remove()">Cancel</button></div></div>';
   document.body.appendChild(ov);
   document.getElementById('fxSave').onclick=function(){
     var vv=String(document.getElementById('fxRob').value).replace(/[, ]/g,'');var m=document.getElementById('fxMsg');
@@ -341,14 +339,26 @@ function createAccount(){
      m.textContent='';window.alert('Account created. Check '+email+' for the confirmation link, then log in.');b.disabled=false;
    }).catch(function(){m.style.color='#b42318';m.textContent='Network error';b.disabled=false;});
 }
-function authEmailAction(path,extra,okMsg,q){ // ponytail: forgot-pw + resend are email-account actions; prompt is fine for rare flows, Supabase rate-limits server-side
-  var email=window.prompt('Enter your account email:');if(!email)return;
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){window.alert('Enter a valid email');return;}
-  fetch(SB_URL+'/auth/v1/'+path+(q||''),{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({email:email.trim()},extra))})
-   .then(function(){window.alert(okMsg);}).catch(function(){window.alert('Network error — try again.');});}
+// ponytail: native <dialog> — free backdrop, ESC-close and focus trap, no modal library
+function authEmailAction(path,extra,okMsg,q,title,sub,cta){
+  var d=$('pwDlg'),f=$('pwDlgForm'),i=$('pwDlgEmail'),e=$('pwDlgErr'),b=$('pwDlgGo'),ok=$('pwDlgOk');
+  $('pwDlgH').textContent=title;$('pwDlgSub').textContent=sub;b.textContent=cta;
+  e.textContent='';ok.hidden=true;f.hidden=false;i.value=($('signinEmail')||{}).value||'';
+  f.onsubmit=function(){
+    var email=i.value.trim();e.textContent='';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){e.textContent='Enter a valid email address.';i.focus();return false;}
+    b.disabled=true;b.textContent='Sending…';
+    fetch(SB_URL+'/auth/v1/'+path+(q||''),{method:'POST',headers:{apikey:SB_PUBKEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({email:email},extra))})
+     .then(function(){$('pwDlgOkMsg').textContent=okMsg;f.hidden=true;ok.hidden=false;})
+     .catch(function(){e.textContent='Network error — try again.';})
+     .then(function(){b.disabled=false;b.textContent=cta;});
+    return false;
+  };
+  d.showModal();i.focus();i.select();
+}
 // redirect_to brings the reset link back to this app so the recovery handler (near boot) can set the new password.
-function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).','?redirect_to='+encodeURIComponent(location.origin+location.pathname));}
-function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation link resent — check inbox & spam.');}
+function forgotPw(){authEmailAction('recover',{},'If that email has an account, a reset link is on the way (check spam).','?redirect_to='+encodeURIComponent(location.origin+location.pathname),'Reset your password','Enter your account email and we’ll send a secure reset link.','Send reset link');}
+function resendConfirm(){authEmailAction('resend',{type:'signup'},'Confirmation link resent — check inbox & spam.','','Resend confirmation','Enter your account email and we’ll send the confirmation link again.','Resend link');}
 function gateReset(){var b=$('gateBtn');if(b){b.disabled=false;b.textContent='Open dashboard';}}
 // ponytail: removed cadetToggle/cadetSignIn — charterers now use the same email Sign In (role comes from their account); the shared PNLFLCcadet default password is gone.
 function cadetMode(){if(sessionStorage.getItem('pnlrole')!=='cadet')return; // ported from boss updateJul1: charterer sees only charter-update panels
@@ -446,6 +456,15 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-20',t:'improved',title:'Crew message now shows a finished example to copy',roles:['all'],note:'The message for the crew used to say things like “please put this label on the line”, which is only clear if you already know the format. It now shows the actual finished lines, built from that vessel’s own figures, between two dividers so the crew can copy them straight across — for example “CURRENT ROB” on one line with “FO:  2,806 L” underneath. It spells out that CURRENT ROB is a heading with the litres on the line below, since that is the one place the same-line rule does not apply and it caused most of the confusion. When the report was flagged for a reason the crew cannot fix by reformatting, the note quotes what the office system actually said and asks them to confirm the fuel figure and what the vessel was doing.'},
+  {date:'2026-07-20',t:'new',title:'Flagged reports now explain themselves, with a message for the crew',roles:['all'],note:'The ⚠ beside a vessel in the Report log told you something was wrong but never what. Opening that report now starts with a “Why this report is flagged” panel: each reason in plain words — no location, a figure the AI thinks is wrong, a status that contradicts the message, a low-confidence read, or fields that could not be read — and the AI’s own reading of the message in its own words, with its confidence. Underneath is a ready-made message for the crew that names the exact labels they should type, such as “DATE:” and “CURRENT ROB / FO:”, with a Copy button so you can paste it straight into the vessel’s Telegram group without retyping anything. Reports that are not flagged show no panel.'},
+  {date:'2026-07-20',t:'fix',title:'Format check stopped crying wolf on blank optional lines',roles:['all'],note:'The first version highlighted every label that had nothing after it. On a normal arrival report that meant Speed, rpm, Co, DTG and ETA all lit up amber — a vessel in port has none of those, so the blanks were correct and six warnings appeared for nothing. It also flagged a second blank “Date:” further down while the Date chip said the date was read fine, which was simply contradictory. A blank line is now highlighted only when it maps to a field the dashboard needs and that field genuinely came back empty. Lines with numbers in the label, like “AE1 RH:”, are recognised the same as any other, so the marking is consistent.'},
+  {date:'2026-07-20',t:'improved',title:'Original message is now a proper card, with a Copy button',roles:['all'],note:'The crew’s message sits in a framed card with a title bar showing who sent it, how many lines it has and how many fields were read, plus a Copy button that puts the original text on your clipboard — handy for pasting back into Telegram when you need to query a report. Line numbers now have a gutter rule, the section headings carry small icons, and the panels fade in one after another when the page opens. A line missing its value pulses twice to catch your eye, then settles. All motion is skipped if your system is set to reduce motion.'},
+  {date:'2026-07-20',t:'improved',title:'Report detail reads like a report, not a list',roles:['all'],note:'The extracted data used to be one flat list of thirteen rows where the ROB reading looked exactly as important as “Source: bot”. It now opens with the three figures you actually came for — ROB, location and status — as cards across the top, with the hire status tucked under the status card. Everything else is grouped under Vessel, Report, Cost and System headings, so you can find a field without reading all thirteen. Nothing was removed; timestamps and money now line up in a column instead of jittering.'},
+  {date:'2026-07-20',t:'fix',title:'Pop-up windows stayed white in dark mode',roles:['all'],note:'The report detail page, the “Correct report” box and the anomaly box were built with fixed light colours, so they stayed white and glaring even with dark mode on. All three now follow the theme. The original Telegram message keeps its dark background in both themes on purpose — it is a verbatim copy of what the crew sent, not part of the dashboard.'},
+  {date:'2026-07-20',t:'new',title:'Report detail now checks the message format',roles:['all'],note:'Opening a report with “view” now shows a format review above the original Telegram message. A row of chips says, field by field, whether the crew sent it properly: green means the label was there and the value was read, amber means the value was recovered by a fallback because the standard label was missing, red means nothing could be read at all. A summary line spells out what went wrong, and any label sent with no value after it — “DATE:” followed by nothing — is highlighted directly on that line in the message, with line numbers so you can point the crew at it. The message itself is unchanged; this only marks it up.'},
+  {date:'2026-07-20',t:'new',title:'Export any table to Excel, CSV or PDF',roles:['all'],note:'Every panel that shows a table now has Excel, CSV and PDF buttons in its heading. All three export exactly what is on screen, so whatever Company, Vessel, Period and Fuel filters you have set are already applied. Excel gives a proper .xlsx workbook: titled header band, frozen headers, filter dropdowns, banded rows and sized columns — and figures come through as real numbers, money and dates, so you can sum and sort them straight away instead of retyping. CSV is the plain version. PDF opens your browser’s print dialog with just that one table on the page, where you choose “Save as PDF”. Nothing is sent anywhere; every file is built inside your browser.'},
+  {date:'2026-07-20',t:'improved',title:'“Forgot password” now opens a proper dialog',roles:['all'],note:'Asking for a password-reset link used to pop up the browser’s plain grey prompt box. It now opens a styled dialog that matches the sign-in screen, pre-fills whatever email you already typed, shows validation and network errors inline instead of in an alert, and closes with Esc or the × button. Same change applies to resending a confirmation link.'},
   {date:'2026-07-18',t:'new',title:'Reports that need a second look are flagged',roles:['all'],note:'The Report log now marks any report that is missing its location or that the AI reader judged odd (a possible data error, a status that doesn’t match the report, or low confidence) with a ⚠ badge, shows a “N need review” count, and has a “⚠ Needs review” filter to list just those. It never changes any figure — it only surfaces what a person should check. The AI part fills in as the reader catches up on older reports.'},
   {date:'2026-07-18',t:'new',title:'Rejected reports now raise an alarm',roles:['all'],note:'When a crew copy-pastes a previous report and forgets to update the TIME, the second report claims the same slot and used to be discarded silently — about 20 reports were lost this way. The pipeline now spots a rejected report whose figures differ from the one already stored and pushes a Telegram notice to the ops group naming the vessel and the time slot, so someone can ask the crew to resend with the correct TIME.'},
   {date:'2026-07-18',t:'fix',title:'“Unexplained loss” works again on live reports',roles:['all'],note:'The crews write their engine fuel consumption in every report, but the reader only ever took the ROB figure — so “Unexplained loss” and “Boilerplate reporting” had no burn figure to compare against and quietly showed nothing for every report since the bot took over. Consumption is now read from all report styles and filled in on past reports too. Flagged gaps still need checking by eye: a report filed under the wrong time can look like a loss when it is not.'},
@@ -715,7 +734,7 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;closeAnom();var doing={sea
   var pcol=win.map(function(r,i){return i===hit?'#b42318':'#0071e3';}),prad=win.map(function(r,i){return i===hit?6:3;});
   var sc={3:'hot',2:'warn',1:'ok'};
   var cur=win[hit]||{},prev=win[hit-1]||{};
-  var rowsHtml='';function add(k,val){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td style="padding:4px 12px 4px 0;color:#667085;white-space:nowrap;vertical-align:top">'+k+'</td><td style="padding:4px 0;font-weight:600">'+val+'</td></tr>';}
+  var rowsHtml='';function add(k,val){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td class="lmk lmk-tight">'+k+'</td><td class="lmv lmv-tight">'+val+'</td></tr>';}
   add('Vessel',e.v);add('Officer',OFFMAP[e.v]||'—');add('When',new Date(e.ts).toLocaleString());
   add('Where',e.loc||'—');add('Status',doing[cur.leg_status]||cur.leg_status||'—');
   add('ROB before',prev.rob!=null?lit(prev.rob)+' L':'—');add('ROB at flag',cur.rob!=null?lit(cur.rob)+' L':'—');
@@ -727,14 +746,14 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;closeAnom();var doing={sea
   add('Reported by',cur.reported_by);
   var ov=document.createElement('div');ov.id='anomModal';ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function( e2){if(e2.target===ov){closeAnom();}};
-  ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'+
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px"><div>'+flagPill(e)+' <span style="font-size:17px;font-weight:700;margin-left:6px">'+e.v+'</span><div style="color:#475467;font-size:13px;margin-top:4px">'+e.d+'</div></div><button onclick="closeAnom()" style="border:0;background:#f2f4f7;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer">×</button></div>'+
+  ov.innerHTML='<div class="dlgcard dlgcard-wide">'+
+    '<div class="dlghead dlghead-top"><div>'+flagPill(e)+' <span class="dlgtitle" style="margin-left:6px">'+e.v+'</span><div class="dlgsub" style="margin-top:4px">'+e.d+'</div></div><button class="dlgx" onclick="closeAnom()">×</button></div>'+
     '<div style="height:220px;margin:12px 0"><canvas id="anomChart"></canvas></div>'+
-    '<table style="width:100%;border-collapse:collapse;font-size:14px"><tbody>'+rowsHtml+'</tbody></table>'+
-    '<div style="margin-top:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px"><div style="font-weight:700;color:#9a3412;font-size:13px;margin-bottom:4px">WHAT TO DO NEXT</div><div style="font-size:13px;color:#7c2d12;line-height:1.5">'+(ANOMACT[e.t]||'Investigate this report against GPS and the vessel log.')+'</div></div>'+
-    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button onclick="closeAnom();fixReport(\''+(cur.id||e.id)+'\','+(cur.rob!=null?cur.rob:0)+')" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Fix this entry</button>'+
-    '<button onclick="closeAnom();viewLog(\''+(cur.id||e.id)+'\')" style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">View full report</button>'+
-    '<button'+vAttr(e.v,{close:'anomModal'})+' style="background:#f2f4f7;color:#1d2939;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
+    '<table class="lmtable" style="border:0;background:none"><tbody>'+rowsHtml+'</tbody></table>'+
+    '<div class="dlgnext"><div class="dlgnext-h">WHAT TO DO NEXT</div><div class="dlgnext-b">'+(ANOMACT[e.t]||'Investigate this report against GPS and the vessel log.')+'</div></div>'+
+    '<div class="lmacts"><button class="lmbtn lmbtn-p" onclick="closeAnom();fixReport(\''+(cur.id||e.id)+'\','+(cur.rob!=null?cur.rob:0)+')">Fix this entry</button>'+
+    '<button class="lmbtn" onclick="closeAnom();viewLog(\''+(cur.id||e.id)+'\')">View full report</button>'+
+    '<button class="lmbtn"'+vAttr(e.v,{close:'anomModal'})+'>Open vessel trend</button></div></div>';
   document.body.appendChild(ov);
   try{window._ANOMC=new Chart(document.getElementById('anomChart').getContext('2d'),{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:'#94a3b8',borderWidth:2,pointBackgroundColor:pcol,pointBorderColor:pcol,pointRadius:prad,pointHoverRadius:8,pointHitRadius:30,tension:.25,fill:false}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},hover:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:function(c){return lit(c.parsed.y)+' L';},afterLabel:function(c){var w=win[c.dataIndex];return w&&w.location?'📍 '+w.location:'';}}}},scales:{y:{ticks:{callback:function(v){return (v/1000)+'k';}}},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6,font:{size:10}}}}}});}catch(err){}}
 function renderActionQueue(rs,S){var box=$('actionQ');if(!box)return;var ev=scanAnomalies(rs),now=Date.now(); // ported from boss updateJul1
@@ -794,31 +813,242 @@ function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().sli
   var h='<table><thead><tr><th>When</th><th>Vessel</th><th>Location</th><th>Doing</th><th>Hire</th><th>Fuel</th><th>ROB (L)</th><th>Reported by</th><th>Src</th><th>View</th><th>Fix</th></tr></thead><tbody>';
   pg.rows.forEach(function(r){var _fl=reportFlags(r),_flb=_fl.length?' <span class="pill hot" title="'+esc(_fl.join(' · '))+'">⚠</span>':'';h+='<tr data-id="'+esc(r.id)+'" style="cursor:pointer"'+vAttr(r.vessel)+'><td>'+new Date(r.report_ts).toLocaleString()+'</td><td>'+esc(r.vessel)+_flb+'</td><td>'+esc(r.location||'—')+'</td><td>'+(doing[r.leg_status]||r.leg_status||'—')+'</td><td>'+(r.hire_status||'—')+'</td><td>'+(r.fuel_type||'—')+'</td><td>'+lit(r.rob)+'</td><td>'+esc(r.reported_by||'—')+'</td><td>'+(r.parsed_by||'—')+'</td><td><a href="#" onclick="event.stopPropagation();viewLog(\''+r.id+'\');return false;" style="color:#0071e3;font-weight:600">view</a></td><td><a href="#" onclick="event.stopPropagation();fixReport(\''+r.id+'\','+r.rob+');return false;" style="color:#0071e3;font-weight:600">fix</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;}
+// Section icons. Inline SVG keyed by section title — no icon library for four glyphs, and
+// currentColor means they follow the theme without a dark-mode variant each.
+var _ico=function(d){return '<svg class="dsecico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';};
+var SECICO={
+  Vessel:_ico('<path d="M3 16h18l-2 5H5z"/><path d="M6 16V9h12v7"/><path d="M12 9V4"/>'),
+  Report:_ico('<path d="M7 3h7l4 4v14H7z"/><path d="M10 12h6M10 16h6"/>'),
+  Cost:_ico('<path d="M12 3v18"/><path d="M8 7h5a3 3 0 010 6H8"/>'),
+  System:_ico('<rect x="4" y="5" width="16" height="6" rx="1.5"/><rect x="4" y="13" width="16" height="6" rx="1.5"/><path d="M7.5 8h.01M7.5 16h.01"/>')
+};
+// Copy an element's text to the clipboard. Used for the raw message and for the crew note —
+// the whole point of both is pasting into Telegram, so one function serves both.
+function copyEl(btn,id){
+  var el=document.getElementById(id);if(!el)return;
+  var lines=el.querySelectorAll('.rvtxt');
+  var txt=lines.length?[].map.call(lines,function(t){return t.textContent.replace(/no value$/,'');}).join('\n'):el.textContent;
+  var was=btn.textContent;
+  var done=function(ok){btn.textContent=ok?'Copied':'Copy failed';setTimeout(function(){btn.textContent=was;},1600);};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){done(true);},function(){done(false);});
+  else done(false);
+}
+// Why the ⚠ badge is on this report, in words an ops officer can act on.
+// reportFlags() decides the badge; this only explains the same verdict, so the two can't disagree.
+function flagReasons(r,review){
+  var out=[];
+  if(!r.location)out.push({t:'No location',d:'The message has no readable location line, so this report can’t be placed on the map or checked against GPS.'});
+  if(r.ai_concern==='data_error')out.push({t:'A figure looks wrong',d:'Reading the whole message, the AI judged one of the numbers inconsistent with the rest of the report.'});
+  else if(r.ai_concern==='status_mismatch'){
+    // Only claim a status-vs-status disagreement when the two actually differ. They often match,
+    // and the mismatch is elsewhere in the narrative — saying "says standby, reads as standby" is nonsense.
+    var differs=r.ai_status&&r.leg_status&&String(r.ai_status).toLowerCase()!==String(r.leg_status).toLowerCase();
+    out.push({t:'Status doesn’t match the message',d:differs
+      ? 'The status on the report says “'+esc(r.leg_status)+'”, but the message reads as “'+esc(r.ai_status)+'”. One of the two is wrong.'
+      : 'Something in the message contradicts the status as filed — see the AI’s reading below and compare it against what the crew wrote.'});
+  }
+  if(r.ai_confidence!=null&&r.ai_confidence<0.5)out.push({t:'Low confidence read ('+Math.round(r.ai_confidence*100)+'%)',d:'The layout of this message is far enough from the standard format that the AI wasn’t sure it read it correctly. Usually means labels are missing or renamed.'});
+  var missing=review.filter(function(f){return f.state==='missing';}),loose=review.filter(function(f){return f.state==='loose';});
+  if(missing.length)out.push({t:missing.length+' field'+(missing.length>1?'s':'')+' could not be read',d:missing.map(function(f){return f.name;}).join(', ')+' — nothing was stored for '+(missing.length>1?'these':'this')+'.'});
+  if(loose.length)out.push({t:loose.length+' field'+(loose.length>1?'s':'')+' had no standard label',d:loose.map(function(f){return f.name;}).join(', ')+' — recovered by a fallback this time, which is not guaranteed to work next time.'});
+  return out;
+}
+// A message the officer pastes straight into the vessel's Telegram group.
+// Written for a reader who is not comfortable with computers: short sentences, no jargon, and a
+// finished example to copy rather than an instruction to follow. Sections are shouty caps because
+// that is how these reports are already written on the bridge.
+function crewNote(r,review){
+  var head=(r.vessel||'VESSEL')+' — report '+egDate(r)+' '+egTime(r);
+  var wrong=[],examples=[];
+  review.forEach(function(f){
+    var spec=RAWSPEC.filter(function(s){return s.id===f.id;})[0];
+    if(!spec||f.state==='ok')return;
+    wrong.push((wrong.length+1)+'. '+spec.name+' — '+(f.state==='missing'
+      ? 'we could not find this line at all, so nothing was recorded.'
+      : 'the line was there but without its label, so the computer had to guess.'));
+    examples.push(spec.eg(r));
+  });
+  var out=head+'\n';
+  if(wrong.length){
+    out+='\nWHAT WAS WRONG\n'+wrong.join('\n')
+      +'\n\nPLEASE WRITE IT LIKE THIS NEXT TIME.\nCopy these lines exactly:\n\n'
+      +'------------------------------\n'+examples.join('\n')+'\n------------------------------\n'
+      +'\nPLEASE REMEMBER\n'
+      +'- Write the value on the SAME line as its label.\n'
+      // The ROB block is the one deliberate exception, and it's in nearly every note. Saying
+      // "same line" without this reads as a contradiction against the example right above it.
+      +(examples.some(function(e){return e.indexOf('CURRENT ROB')===0;})
+        ?'- "CURRENT ROB" is a heading on its own line. Put "FO:" and the litres on the line under it, exactly as shown above.\n':'')
+      +'- Do not change the spelling of the labels.\n'
+      +'- If a figure is zero, write 0. Do not leave it blank.\n';
+  }
+  // Non-format flags: the crew can't fix a label, but they can confirm the figure. Quote the
+  // system's own words so the officer doesn't have to explain the anomaly from memory.
+  if(r.ai_concern&&r.ai_concern!=='none'){
+    out+='\nPLEASE CHECK AND CONFIRM\n'
+      +'The office system marked this report for checking.\n'
+      +(r.ai_summary?'It says: "'+r.ai_summary+'"\n':'')
+      +'Please confirm the fuel figure (ROB) and what the vessel was doing at this time.\n';
+  }
+  if(!wrong.length&&!r.ai_concern)out+='\nThis report was marked for checking. Please confirm the fuel figure (ROB) and what the vessel was doing at this time.\n';
+  return out+'\nThank you.';
+}
+// Which labels the crew is supposed to send, and which dashboard field each one feeds.
+// `got` reads the value the parser already extracted — this never re-parses, so the review
+// can't disagree with what the dashboard actually stored.
+// ponytail: labels only, no positional rules. Vessels legitimately reorder these lines
+// (see ops/parse-raw-to-daily.mjs) and a position check would flag every Balyena report.
+// `lbl` is the exact label to quote back to the crew — the crew note is only useful if it names
+// the literal text they should type, not our internal field name.
+// `eg(r)` returns a worked example using this vessel's own figures. Crews who aren't comfortable
+// with computers copy a sample far more reliably than they follow a written instruction, so the
+// note shows the finished line rather than describing it.
+var RAWSPEC=[
+  {id:'vessel',name:'Vessel name',lbl:'VESSEL NAME:',re:/(VESSEL\s*NAME|^\s*M[\/. ]?(V|T|TKR)\b)/im,
+    got:function(r){return r.vessel;},eg:function(r){return 'VESSEL NAME:  '+(r.vessel||'AMELIA').toUpperCase();}},
+  {id:'date',name:'Date',lbl:'DATE:',re:/^\s*DATE\s*[:=]/im,
+    got:function(r){return r.report_ts;},eg:function(r){return 'DATE:  '+egDate(r);}},
+  {id:'time',name:'Time',lbl:'TIME:',re:/^\s*TIME\s*[:=]/im,
+    got:function(r){return r.report_ts;},eg:function(r){return 'TIME:  '+egTime(r);}},
+  {id:'voy',name:'Voyage no.',lbl:'VOY. NO.:',re:/VOY/i,
+    got:function(r){return r.voyage_no||r.voyage;},eg:function(r){return 'VOY. NO.:  '+(r.voyage_no||r.voyage||'101');}},
+  {id:'loc',name:'Current location',lbl:'CURRENT LOCATION:',re:/(CURRENT\s*)?LOCATION\s*[:=]/i,
+    got:function(r){return r.location;},eg:function(r){return 'CURRENT LOCATION:  '+(r.location||'MPI CEBU');}},
+  {id:'rob',name:'Current ROB',lbl:'CURRENT ROB',re:/(CURRENT\s*ROB|^\s*FO\s*[:=])/im,
+    got:function(r){return r.rob;},eg:function(r){return 'CURRENT ROB\nFO:  '+(r.rob!=null?lit(r.rob):'24,414')+' L';}},
+  {id:'by',name:'Reported by',lbl:'REPORTED BY:',re:/REPORTED\s*BY/i,
+    got:function(r){return r.reported_by;},eg:function(r){return 'REPORTED BY:  '+(r.reported_by||'C/O J. SANTOS');}}
+];
+// Example date/time in the exact shape the parser is happiest with, taken from this report.
+function egDate(r){
+  var d=r.report_ts?new Date(r.report_ts):new Date();
+  var M=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+  return d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear();
+}
+function egTime(r){
+  var d=r.report_ts?new Date(r.report_ts):new Date();
+  return ('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2)+'H';
+}
+// Three states, and they mean different things to whoever is fixing the report:
+//   ok      — label present, value extracted. Nothing to do.
+//   loose   — value extracted, but the standard label is missing; a fallback rescued it.
+//             Worth telling the crew, because the fallback is not guaranteed to hold next time.
+//   missing — nothing extracted. This one actually costs data.
+function rawReview(raw,r){
+  return RAWSPEC.map(function(s){
+    var v=s.got(r),has=v!==null&&v!==undefined&&v!=='';
+    return {id:s.id,name:s.name,state:has?(s.re.test(raw)?'ok':'loose'):'missing'};
+  });
+}
+// A label with nothing after it, and nothing on the next line either — "DATE:" then blank.
+// Structural test only; whether that blank actually matters is decided by emptyLabelHurts.
+function isEmptyLabel(line,next){
+  if(!/^\s*[A-Za-z][A-Za-z0-9 .\/()]{1,28}\s*[:=]\s*$/.test(line))return false;
+  return !next||!next.trim()||/^\s*[A-Za-z][A-Za-z0-9 .\/()]{1,28}\s*[:=]/.test(next);
+}
+// A blank label is only worth flagging when it cost us a field.
+// A vessel in port has no Speed, rpm, Co, DTG or ETA — those blanks are correct, and highlighting
+// six of them per report is how people learn to ignore the highlight. Likewise a second empty
+// "Date:" further down is harmless when the header DATE gave us the timestamp.
+// So: flag a blank label only if it maps to an expected field AND that field came back missing.
+function emptyLabelHurts(line,review){
+  for(var i=0;i<RAWSPEC.length;i++){
+    if(RAWSPEC[i].re.test(line)){
+      var f=review.filter(function(x){return x.id===RAWSPEC[i].id;})[0];
+      return f&&f.state==='missing'?RAWSPEC[i].name:null;
+    }
+  }
+  return null; // not a field we need — optional narrative line, leave it alone
+}
 function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0];if(!r){alert('Report not found');return;}
   var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
-  var rowsHtml='';function add(k,val,hi){if(val===undefined||val===null||val==='')return;rowsHtml+='<tr><td style="padding:9px 14px 9px 0;color:#667085;white-space:nowrap;vertical-align:top;border-bottom:1px solid #f0f1f4">'+k+'</td><td style="padding:9px 0;font-weight:600;word-break:break-word;border-bottom:1px solid #f0f1f4'+(hi?';color:#b42318':'')+'">'+esc(val)+'</td></tr>';}
-  add('Vessel',r.vessel);add('Company',r.company);
-  add('Report time',new Date(r.report_ts).toLocaleString());
-  add('ROB (litres)',lit(r.rob));
-  add('Location',r.location);
-  add('Status',(doing[r.leg_status]||r.leg_status||''));
-  add('Hire status',HIRELBL[r.hire_status]||r.hire_status);add('Voyage',r.voyage_no||r.voyage);
-  add('Reported by',r.reported_by);
-  if(IS_ADMIN){add('Price / litre',r.price?peso(r.price):'');add('Fuel value',r.price&&r.rob?peso(r.price*r.rob):'');}
-  add('Logged into system',r.created_at?new Date(r.created_at).toLocaleString():'');
-  add('Source',r.parsed_by==='telegram_bot'?'Telegram bot (live)':(r.parsed_by||'—'));
-  if(r.corrected_by)add('Corrected by',r.corrected_by+(r.corrected_at?' on '+new Date(r.corrected_at).toLocaleString():''),true);
+  // The flat 13-row ledger gave ROB the same weight as "Source: bot". Lead with the three figures
+  // anyone opens this page for, then group the rest by what it answers.
+  // ponytail: reuses the existing dstat() cards from the vessel drill-down — same component, no new one.
+  var statsHtml=dstat('ROB',r.rob!=null?lit(r.rob)+'<em> L</em>':'—')
+    +dstat('Location',esc(r.location||'—'),'dstat-txt')
+    +dstat('Status',esc(doing[r.leg_status]||r.leg_status||'—'),'dstat-txt',HIRELBL[r.hire_status]||r.hire_status||'');
+  var secs='';
+  function sec(title,rows){var body=rows.filter(Boolean).join('');if(body)secs+='<div class="dsec"><div class="dsech">'+(SECICO[title]||'')+title+'</div><div class="dsecb">'+body+'</div></div>';}
+  function row(k,val,cls){if(val===undefined||val===null||val==='')return '';
+    return '<div class="drow"><span class="drk">'+k+'</span><span class="drv'+(cls?' '+cls:'')+'">'+esc(val)+'</span></div>';}
+  sec('Vessel',[row('Vessel',r.vessel),row('Company',r.company),row('Voyage',r.voyage_no||r.voyage,'num')]);
+  sec('Report',[row('Report time',new Date(r.report_ts).toLocaleString(),'num'),row('Reported by',r.reported_by)]);
+  if(IS_ADMIN)sec('Cost',[row('Price / litre',r.price?peso(r.price):'','num'),row('Fuel value',r.price&&r.rob?peso(r.price*r.rob):'','num strong')]);
+  sec('System',[row('Logged into system',r.created_at?new Date(r.created_at).toLocaleString():'','num'),
+    row('Source',r.parsed_by==='telegram_bot'?'Telegram bot (live)':(r.parsed_by||'—')),
+    r.corrected_by?row('Corrected by',r.corrected_by+(r.corrected_at?' on '+new Date(r.corrected_at).toLocaleString():''),'hi'):'']);
+  // Sections get their own wrapper so nth-child can stagger them; they share .lmbody with other
+  // divs, and nth-of-type counts by tag name, so every delay resolved to 0 without this.
+  var rowsHtml='<div class="dstats lmstats">'+statsHtml+'</div><div class="dsecs">'+secs+'</div>';
   var raw=r.raw_text||'';
-  var rawBlock=raw?'<pre style="white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5;margin:0;overflow:auto">'+esc(raw)+'</pre>'+(r.raw_sender?'<div style="color:#98a2b3;font-size:12px;margin-top:6px">Telegram sender: '+esc(r.raw_sender)+'</div>':'')
-    :'<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:14px;color:#7c2d12;font-size:13px;line-height:1.5">The original message text isn’t stored for this report — it was imported in bulk from your earlier Telegram export, so only the extracted fields were kept. Every <b>new</b> report the bot receives from now on stores its full message, which will show here.</div>';
-  var ov=document.createElement('div');ov.id='logModal';ov.style.cssText='position:fixed;inset:0;background:#f4f5f7;color:#1d2939;z-index:9999;overflow:auto';
-  ov.innerHTML='<div style="position:sticky;top:0;background:#fff;border-bottom:1px solid #e4e7ec;padding:14px 18px;display:flex;align-items:center;gap:14px;z-index:2"><button onclick="document.getElementById(\'logModal\').remove()" style="border:1px solid #d0d5dd;background:#f2f4f7;color:#1d2939;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px">← Back to log</button><div style="font-size:16px;font-weight:700">'+esc(r.vessel)+' — report detail</div></div>'+
-    '<div style="max-width:760px;margin:0 auto;padding:22px 18px 60px">'+
-    '<div style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.04em;margin-bottom:8px">ORIGINAL TELEGRAM MESSAGE</div>'+rawBlock+
-    '<div style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.04em;margin:26px 0 4px">DATA EXTRACTED FROM THIS MESSAGE</div>'+
-    '<table style="width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:4px 14px"><tbody>'+rowsHtml+'</tbody></table>'+
-    '<div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><button onclick="document.getElementById(\'logModal\').remove();fixReport(\''+r.id+'\','+(r.rob!=null?r.rob:0)+')" style="background:#0071e3;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Fix this report</button><button'+vAttr(r.vessel,{close:'logModal'})+' style="background:#fff;border:1px solid #d0d5dd;color:#1d2939;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Open vessel trend</button></div></div>';
+  var review=rawReview(raw,r); // needed by the flag panel too, so compute it before the raw block
+  var rawBlock='';
+  if(raw){
+    var lines=raw.replace(/\r/g,'').split('\n');
+    var bad=review.filter(function(f){return f.state==='missing';}),loose=review.filter(function(f){return f.state==='loose';});
+    var chips=review.map(function(f){
+      var ic=f.state==='ok'?'✓':(f.state==='loose'?'~':'✗');
+      return '<span class="rvchip rv-'+f.state+'" title="'+(f.state==='ok'?'Label present and value read':f.state==='loose'?'Value was read, but the standard label is missing from the message':'Nothing could be read for this field')+'">'+ic+' '+esc(f.name)+'</span>';
+    }).join('');
+    // Empty labels are counted here so the summary can never say "Format OK" while a line is flagged.
+    // Which line numbers to highlight, and what each blank actually costs.
+    var hurt={},empties=[];
+    lines.forEach(function(ln,i){
+      if(!isEmptyLabel(ln,lines[i+1]))return;
+      var name=emptyLabelHurts(ln,review);
+      if(name){hurt[i]=true;empties.push(ln.trim().replace(/\s*[:=]\s*$/,''));}
+    });
+    var summary=(bad.length||loose.length||empties.length)
+      ? '<div class="rvsum '+(bad.length?'rvsum-bad':'rvsum-warn')+'">'
+        +(bad.length?'<b>'+bad.length+' field'+(bad.length>1?'s':'')+' could not be read:</b> '+bad.map(function(f){return esc(f.name);}).join(', ')+'. ':'')
+        +(loose.length?'<b>'+loose.length+' field'+(loose.length>1?'s':'')+' sent without the standard label:</b> '+loose.map(function(f){return esc(f.name);}).join(', ')+' — read by a fallback, so ask the crew to use the label. ':'')
+        +(empties.length?'<b>'+empties.length+' label'+(empties.length>1?'s':'')+' sent with no value:</b> '+empties.map(esc).join(', ')+' — highlighted below.':'')
+        +'</div>'
+      : '<div class="rvsum rvsum-ok"><b>Format OK</b> — every expected field was labelled and read.</div>';
+    var body=lines.map(function(ln,i){
+      var empty=hurt[i];
+      return '<div class="rvline'+(empty?' rvline-empty':'')+'">'
+        +'<span class="rvno">'+(i+1)+'</span>'
+        +'<span class="rvtxt">'+esc(ln)+(empty?'<span class="rvflag">no value</span>':'')+'</span></div>';
+    }).join('');
+    // The message is now a framed card: title bar with sender, line count and a copy button,
+    // then the verbatim text. Previously a bare dark <div> that floated with no edges.
+    var okCount=review.filter(function(f){return f.state==='ok';}).length;
+    rawBlock='<div class="rvcard">'
+      +'<div class="rvbar">'
+        +'<span class="rvdot"></span>'
+        +'<span class="rvbar-t">'+(r.raw_sender?esc(r.raw_sender):'Telegram message')+'</span>'
+        +'<span class="rvbar-m">'+lines.length+' lines · '+okCount+'/'+review.length+' fields</span>'
+        +'<button type="button" class="rvcopy" onclick="copyEl(this,\'rvRaw\')">Copy</button>'
+      +'</div>'
+      +'<div class="rvchips">'+chips+'</div>'+summary
+      +'<div class="rvraw" id="rvRaw">'+body+'</div>'
+      +'</div>';
+  }
+  else rawBlock='<div class="rvnone">The original message text isn’t stored for this report — it was imported in bulk from your earlier Telegram export, so only the extracted fields were kept. Every <b>new</b> report the bot receives from now on stores its full message, which will show here.</div>';
+  // The ⚠ in the log tells you something is wrong but not what. This panel answers that, and
+  // hands over a message the officer can send the crew without retyping anything.
+  var whyBlock='';
+  if(reportFlags(r).length){
+    var reasons=flagReasons(r,review);
+    whyBlock='<div class="whycard">'
+      +'<div class="whyh"><span class="whyico">⚠</span>Why this report is flagged</div>'
+      +'<ul class="whylist">'+reasons.map(function(x){return '<li><b>'+x.t+'</b><span>'+x.d+'</span></li>';}).join('')+'</ul>'
+      +(r.ai_summary?'<div class="whyai"><span class="whyai-l">AI read of the message</span>“'+esc(r.ai_summary)+'”'+(r.ai_confidence!=null?' <span class="whyai-c">'+Math.round(r.ai_confidence*100)+'% confidence</span>':'')+'</div>':'')
+      +'<div class="whyfixh">Message for the crew<button type="button" class="whycopy" onclick="copyEl(this,\'crewMsg\')">Copy message</button></div>'
+      +'<pre class="whymsg" id="crewMsg">'+esc(crewNote(r,review))+'</pre>'
+      +'</div>';
+  }
+  // ponytail: classes, not inline colours — the app has a theme toggle and inline hex ignores it.
+  var ov=document.createElement('div');ov.id='logModal';ov.className='logmodal';
+  ov.innerHTML='<div class="lmbar"><button class="lmback" onclick="document.getElementById(\'logModal\').remove()">← Back to log</button><div class="lmtitle">'+esc(r.vessel)+' — report detail</div></div>'+
+    '<div class="lmbody">'+
+    whyBlock+
+    '<div class="lmh">ORIGINAL TELEGRAM MESSAGE</div>'+rawBlock+
+    '<div class="lmh lmh-2">DATA EXTRACTED FROM THIS MESSAGE</div>'+rowsHtml+
+    '<div class="lmacts"><button class="lmbtn lmbtn-p" onclick="document.getElementById(\'logModal\').remove();fixReport(\''+r.id+'\','+(r.rob!=null?r.rob:0)+')">Fix this report</button><button class="lmbtn"'+vAttr(r.vessel,{close:'logModal'})+'>Open vessel trend</button></div></div>';
   document.body.appendChild(ov);window.scrollTo(0,0);}
 function dstat(label,val,cls,sub){return '<div class="dstat'+(cls?' '+cls:'')+'"><div class="dl">'+label+'</div><div class="dv">'+val+'</div>'+(sub?'<div class="ds">'+sub+'</div>':'')+'</div>';}
 function drill(){const v=fVessel.value;if(!v){drillTitle.textContent='Vessel ROB trend';drillNote.textContent='Select a vessel to see its tank level over time.';if(LINE){LINE.destroy();LINE=null;}if($('sndhist'))$('sndhist').innerHTML='';if($('drillStats'))$('drillStats').innerHTML='';return;}
@@ -1105,6 +1335,170 @@ function initMotion(){if(window._motion||!window.gsap)return;window._motion=true
     g.from('.cards .card',{opacity:0,y:16,duration:.55,stagger:.06,delay:.05,clearProps:'all'}); // overview cards fade-up (always visible on the default tab)
   }catch(e){}}
 function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
+
+// ---- Export: reads the table already on screen, so it exports exactly what you filtered to.
+// ponytail: no jsPDF — PDF is the browser's own print-to-PDF. CSV is hand-rolled (5 lines).
+// .xlsx uses ExcelJS because styled OOXML means hand-writing a ZIP container + CRC32 + 6 XML parts;
+// that is a 3am bug farm, and SheetJS's free build cannot style cells at all. Loaded on first click only.
+// A cell is UI-only when everything in it sits inside a link/button — the "view"/"fix" columns.
+// Exporting those gives a spreadsheet full of the word "fix", so drop the whole column.
+function isActionCell(c){
+  if(!c.querySelector)return false; // plain object in tests
+  var a=c.querySelector('a,button');
+  return !!a && (c.textContent||'').trim()===(a.textContent||'').trim();
+}
+function dataCols(t){
+  var body=[].filter.call(t.rows,function(r,i){return i>0;});
+  var n=t.rows[0]?t.rows[0].cells.length:0,keep=[];
+  for(var i=0;i<n;i++){
+    // Blank cells don't vote — the price-book "remove" column is empty on baseline rows.
+    var col=body.map(function(r){return r.cells[i];})
+      .filter(function(c){return c&&(c.textContent||'').trim();});
+    if(!col.length||!col.every(isActionCell))keep.push(i); // header-only tables keep everything
+  }
+  return keep;
+}
+// Rows as plain text, action columns already dropped. Both CSV and xlsx go through this.
+function tableMatrix(t){
+  var keep=dataCols(t);
+  return [].map.call(t.rows,function(r){
+    return keep.map(function(i){
+      var c=r.cells[i];
+      return c?(c.textContent||'').replace(/\s+/g,' ').trim():'';
+    });
+  });
+}
+function tableCsv(t){
+  return tableMatrix(t).map(function(r){
+    return r.map(function(s){return '"'+s.replace(/"/g,'""')+'"';}).join(',');
+  }).join('\r\n');
+}
+function expName(panel,ext){
+  var h=panel.querySelector('h2'),name='export';
+  if(h){h=h.cloneNode(true);h.querySelectorAll('.expwrap,.note').forEach(function(w){w.remove();});name=h.textContent;} // buttons and the sub-note live in the h2 — keep both out of the filename
+  return name.replace(/[^\w ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,60)
+    +'-'+new Date().toISOString().slice(0,10)+'.'+ext;
+}
+function exportCsv(panel){
+  var t=panel.querySelector('table');if(!t)return;
+  var url=URL.createObjectURL(new Blob(['﻿'+tableCsv(t)],{type:'text/csv;charset=utf-8'})); // BOM so Excel reads ₱/° as UTF-8
+  var a=document.createElement('a');a.href=url;a.download=expName(panel,'csv');a.click();
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+// Excel should get numbers and dates as numbers and dates, not text — otherwise nobody can sum a column.
+// Strips ₱ , % and thousands separators; leaves anything ambiguous (IDs, "19,850 L", codes) as text.
+function cellValue(s){
+  s=(s||'').replace(/\s+/g,' ').trim();
+  if(!s||s==='—'||s==='-')return null;
+  var n=s.replace(/[₱$,\s]/g,'');
+  if(/^-?\d+(\.\d+)?%$/.test(n))return {v:parseFloat(n)/100,fmt:'0.0%'};
+  if(/^-?\d+(\.\d+)?$/.test(n)&&!/^0\d/.test(n)) // leading zero => an ID, keep it text
+    return {v:parseFloat(n),fmt:/[₱$]/.test(s)?'#,##0.00':(n.indexOf('.')>-1?'#,##0.00':'#,##0')};
+  // Two shapes only, both anchored: ISO, and what toLocaleString() emits (every table here renders that).
+  // Anchored so a vessel name or a code can never be fed to Date.parse and come back as a bogus date.
+  var iso=/^(\d{4}-\d{2}-\d{2})([ T](\d{2}:\d{2})(:\d{2})?)?$/.exec(s);
+  if(iso){var di=new Date(s.replace(' ','T'));if(!isNaN(di))return {v:di,fmt:iso[3]?'yyyy-mm-dd hh:mm':'yyyy-mm-dd'};}
+  var loc=/^(\d{1,2}\/\d{1,2}\/\d{4})(,?\s+(\d{1,2}:\d{2})(:\d{2})?(\s*[AaPp]\.?[Mm]\.?)?)?$/.exec(s);
+  if(loc){var dl=new Date(s.replace(',',''));if(!isNaN(dl))return {v:dl,fmt:loc[3]?'yyyy-mm-dd hh:mm':'yyyy-mm-dd'};}
+  return {v:s,fmt:null};
+}
+// ExcelJS converts a Date to an Excel serial via UTC, but an .xlsx serial has no timezone — it is
+// wall-clock. Without this shift a 06:45 Manila report writes as 22:45 the previous day (UTC+8).
+// ponytail: shift at the write boundary only; cellValue keeps returning the true Date.
+function xlDate(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000);}
+var _xlsxLoading=null;
+function loadExcelJs(){
+  if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
+  if(_xlsxLoading)return _xlsxLoading;
+  _xlsxLoading=new Promise(function(res,rej){
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload=function(){window.ExcelJS?res(window.ExcelJS):rej(new Error('ExcelJS missing'));};
+    s.onerror=function(){_xlsxLoading=null;rej(new Error('offline'));};
+    document.head.appendChild(s);
+  });
+  return _xlsxLoading;
+}
+function exportXlsx(panel,btn){
+  var t=panel.querySelector('table');if(!t)return;
+  var label=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='…';}
+  return loadExcelJs().then(function(ExcelJS){
+    var wb=new ExcelJS.Workbook();wb.creator='PNL Fleet Fuel';wb.created=new Date();
+    var title=expName(panel,'').replace(/-\d{4}-\d{2}-\d{2}\.$/,'').replace(/-/g,' ')
+      .replace(/\b\w/g,function(m){return m.toUpperCase();});
+    var ws=wb.addWorksheet(title.slice(0,28)||'Export',{views:[{state:'frozen',ySplit:2,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+
+    var rows=tableMatrix(t);
+    var head=rows.shift()||[];
+    // ponytail: first row is the header. Every table here is built by tbl()/innerHTML with a real <thead>, so this holds.
+
+    ws.mergeCells(1,1,1,Math.max(head.length,1));
+    var band=ws.getCell(1,1);
+    band.value=title+'  —  '+new Date().toLocaleString();
+    band.font={bold:true,size:13,color:{argb:'FFFFFFFF'}};
+    band.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0F172A'}};
+    band.alignment={vertical:'middle',horizontal:'left',indent:1};
+    ws.getRow(1).height=26;
+
+    ws.addRow(head).eachCell(function(c){
+      c.font={bold:true,color:{argb:'FFFFFFFF'}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E3A8A'}};
+      c.alignment={vertical:'middle',horizontal:'center',wrapText:true};
+      c.border={bottom:{style:'thin',color:{argb:'FF0F172A'}}};
+    });
+    ws.getRow(2).height=20;
+
+    rows.forEach(function(r,i){
+      var row=ws.addRow(r.map(function(x){var p=cellValue(x);if(!p)return null;return p.v instanceof Date?xlDate(p.v):p.v;}));
+      row.eachCell({includeEmpty:true},function(c,n){
+        var p=cellValue(r[n-1]);
+        if(p&&p.fmt)c.numFmt=p.fmt;
+        // Dates are objects, not numbers — they were falling through to left. Excel right-aligns both.
+        var num=typeof c.value==='number'||c.value instanceof Date;
+        // indent 1 keeps a right-aligned value off the next column's text ("06:00Gindara")
+        c.alignment={vertical:'middle',horizontal:num?'right':'left',indent:1,wrapText:false};
+        c.border={bottom:{style:'hair',color:{argb:'FFD8DEE9'}}};
+        if(i%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF6F8FB'}}; // banded rows
+      });
+    });
+
+    // Width from the longest cell in each column, clamped so one long note can't blow out the sheet.
+    ws.columns.forEach(function(col,i){
+      var w=String(head[i]||'').length+4; // +4 so the autofilter arrow can't clip the header text
+      rows.forEach(function(r){w=Math.max(w,String(r[i]==null?'':r[i]).length);});
+      col.width=Math.min(Math.max(w+3,12),42);
+    });
+    if(head.length)ws.autoFilter={from:{row:2,column:1},to:{row:2,column:head.length}};
+
+    return wb.xlsx.writeBuffer().then(function(buf){
+      var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      var a=document.createElement('a');a.href=url;a.download=expName(panel,'xlsx');a.click();
+      setTimeout(function(){URL.revokeObjectURL(url);},1000);
+    });
+  }).catch(function(){
+    window.alert('Could not load the Excel builder (you may be offline). Falling back to CSV — it opens in Excel too.');
+    exportCsv(panel);
+  }).then(function(){if(btn){btn.disabled=false;btn.textContent=label;}});
+}
+function exportPdf(panel){
+  document.querySelectorAll('.printing').forEach(function(el){el.classList.remove('printing');});
+  panel.classList.add('printing');
+  window.print(); // print CSS hides everything else; user picks "Save as PDF"
+  setTimeout(function(){panel.classList.remove('printing');},500);
+}
+// One delegated listener for every panel, now and after any re-render.
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest&&ev.target.closest('.expbtn');if(!b)return;
+  var panel=b.closest('.panel');if(!panel)return;
+  if(b.dataset.k==='xlsx')exportXlsx(panel,b);
+  else if(b.dataset.k==='pdf')exportPdf(panel);
+  else exportCsv(panel);
+});
+// Buttons are injected once; CSS :has(table) hides them on panels that have no table yet.
+try{document.querySelectorAll('#app .panel > h2').forEach(function(h){
+  if(h.querySelector('.expbtn'))return;
+  h.insertAdjacentHTML('beforeend','<span class="expwrap"><button type="button" class="expbtn expbtn-primary" data-k="xlsx" title="Download this table as a formatted Excel workbook">Excel</button><button type="button" class="expbtn" data-k="csv" title="Download this table as plain CSV">CSV</button><button type="button" class="expbtn" data-k="pdf" title="Print or save this table as PDF">PDF</button></span>');
+});}catch(e){}
 try{document.querySelectorAll('.pweye').forEach(function(b){b.innerHTML=SVG_EYE;});if(window.caStrength)caStrength();}catch(e){} // init eye icons + signup strength meter
 // premium calendar popup. dateFormat Y-m-d keeps input.value identical to the old <input type=date>, so every read/write site stays as-is.
 // If the CDN is blocked or we're offline, .dp is a bare type=text box — free-text where a date belongs. Fall back to the
