@@ -10,3 +10,5 @@ ops
 sync-from-old.mjs
 sync-check.mjs
 node_modules
+pentest_findings.db
+reports

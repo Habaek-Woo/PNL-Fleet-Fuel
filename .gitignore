@@ -29,3 +29,7 @@ supabase/.temp/
 
 ops/.stale-alert-state.json
 ops/.collision-alert-state.json
+
+# pentest-ai tool output — our own scan findings, never commit or serve
+pentest_findings.db
+reports/
