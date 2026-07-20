@@ -169,11 +169,47 @@ function renderOfficer(rs,S){var box=$('offScore');if(!box)return;var ev=scanAno
   var light=function(n){var c=n===0?'#1a7f43':n<=2?'#b54708':'#b42318';return '<span class="scoredot" style="background:'+c+'"></span><span style="color:'+c+';font-weight:600">'+n+'</span>';};
   var fmtH=function(h){return h==null?'—':h<48?Math.round(h)+'h':(h/24).toFixed(1)+'d';};
   box.innerHTML=rows.length?'<div class="lux"><table><thead><tr><th>Officer</th><th>Vessels</th><th>Open flags (need action)</th><th>Avg response</th><th>Total flags</th><th>Idle burn</th><th>Off-hire burn</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+esc(r.o)+'</td><td>'+r.n+'</td><td>'+light(r.open)+'</td><td>'+fmtH(r.resp)+'</td><td>'+r.a+'</td><td style="color:'+idleColor({idlePct:r.i})+';font-weight:600">'+r.i+'%</td><td>'+lit(r.off)+' L</td></tr>';}).join('')+'</tbody></table></div>':'<div class="hint">No data.</div>';}
+// Field names as ops says them, and how each value should read in the before→after cell.
+var EDITLBL={rob:'ROB',location:'Location',reported_by:'Reported by',voyage:'Voyage',handled_note:'Note'};
+// A blank before-value must read "(empty)", not "—", or it looks like the field is unknown rather
+// than deliberately filled in. Numbers go through lit() so 24414 reads 24,414 like everywhere else.
+function editVal(field,v){
+  if(v===null||v===undefined||v==='')return '(empty)';
+  if(field==='rob'){var n=Number(v);return isNaN(n)?String(v):lit(n)+' L';}
+  return String(v);
+}
+// One line per changed field: "ROB  24,414 L → 24,441 L". Returns [] when nothing changed, so a
+// malformed entry renders as nothing rather than an empty box with a stray arrow.
+function editLines(changes){
+  if(!changes||typeof changes!=='object')return [];
+  return Object.keys(changes).map(function(k){
+    var c=changes[k]||{};
+    return {field:EDITLBL[k]||k,from:editVal(k,c.from),to:editVal(k,c.to)};
+  });
+}
+var EDITS=[];
+function loadEdits(){
+  if(!IS_ADMIN)return Promise.resolve();
+  return authFetch(CHARTERAPI+'?edits=1').then(function(r){return r.ok?r.json():[];})
+    .then(function(d){EDITS=Array.isArray(d)?d:[];}).catch(function(){EDITS=[];});
+}
 function renderEditMonitor(){if(!IS_ADMIN)return;var box=$('editMonitor');if(!box)return;
-  var rows=ROWS.filter(function(r){return r.corrected_by;}).sort(function(a,b){return new Date(b.corrected_at||0)-new Date(a.corrected_at||0);});
-  if(!rows.length){box.innerHTML='<div class="hint">No corrections yet.</div>';return;}
-  box.innerHTML='<div class="lux"><table><thead><tr><th>Vessel</th><th>Corrected by</th><th>When</th><th>ROB (L)</th><th>Location</th></tr></thead><tbody>'+
-    rows.map(function(r){var by=r.corrected_by||'',h=avatarHue(by);return '<tr'+vAttr(r.vessel||'',{notab:1})+'><td>'+esc(r.vessel||'')+'</td><td><span class="offcell"><span class="oav" style="background:linear-gradient(135deg,hsl('+h+',58%,52%),hsl('+((h+20)%360)+',56%,42%))">'+esc(initialsOf(by))+'</span>'+esc(by)+'</span></td><td>'+(r.corrected_at?new Date(r.corrected_at).toLocaleString():'—')+'</td><td>'+(r.rob!=null?lit(r.rob):'—')+'</td><td>'+esc(r.location||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+  if(!EDITS.length){box.innerHTML='<div class="hint">No corrections recorded yet. Edits made from “Fix this report” appear here with their before and after values.</div>';return;}
+  box.innerHTML='<div class="lux"><table><thead><tr><th>Vessel</th><th>Signed in as</th><th>Attributed to</th><th>When</th><th>What changed</th></tr></thead><tbody>'+
+    EDITS.map(function(e){
+      var act=e.actor_email||'—',att=e.attributed_to||'',h=avatarHue(att||act);
+      // The account that made the edit is the fact; the officer named in the dialog is a claim.
+      // Showing them side by side is the point — a mismatch is exactly what an audit is for.
+      var mismatch=att&&act!=='—'&&act.toLowerCase().indexOf(String(att).toLowerCase().split(' ')[0].toLowerCase())<0;
+      var lines=editLines(e.changes).map(function(l){
+        return '<div class="edchg"><span class="edf">'+esc(l.field)+'</span><span class="edfrom">'+esc(l.from)+'</span><span class="edarr">→</span><span class="edto">'+esc(l.to)+'</span></div>';
+      }).join('')||'<span class="hint">—</span>';
+      return '<tr'+vAttr(e.vessel||'',{notab:1})+'><td>'+esc(e.vessel||'—')+'</td>'
+        +'<td><span class="offcell"><span class="oav" style="background:linear-gradient(135deg,hsl('+h+',58%,52%),hsl('+((h+20)%360)+',56%,42%))">'+esc(initialsOf(att||act))+'</span>'+esc(act)+'</span>'+(e.actor_role?' <span class="hint">'+esc(e.actor_role)+'</span>':'')+'</td>'
+        +'<td>'+(att?esc(att)+(mismatch?' <span class="edwarn" title="The officer named in the dialog does not match the signed-in account. Not necessarily wrong — shared machines are common — but it is worth knowing.">≠</span>':''):'<span class="hint">—</span>')+'</td>'
+        +'<td>'+(e.edited_at?new Date(e.edited_at).toLocaleString():'—')+'</td>'
+        +'<td>'+lines+'</td></tr>';
+    }).join('')+'</tbody></table></div>';}
 function toggleTheme(){setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');}
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('pnltheme',t);}catch(e){}syncThemeSeg();
   _vcMap=null;
@@ -456,6 +492,8 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-07-20',t:'improved',title:'Report log search now looks inside the original message',roles:['all'],note:'The search box in the Report log used to match only the columns you can see — vessel, location, who reported, status, fuel and source. It now also searches the crew’s original Telegram message, plus the voyage number, the sender and any note left on a correction. So you can search for a term like EOSP, a port the system never managed to pull out into the Location column, or a name mentioned in the narrative, and still find the report. Searching stays instant; nothing is sent to the server.'},
+  {date:'2026-07-20',t:'new',title:'Audit trail — every correction is now recorded, with its before value',roles:['admin'],note:'Until now a corrected report only kept the last edit: the previous ROB was overwritten, a second correction erased the first, and the name against it was whatever was typed in the box — anyone signed in could put anyone’s name there. Since this system is used to judge whether fuel went missing, that record is evidence, so it now has to be solid. Every correction writes a permanent entry recording what changed from what to what, the account that was actually signed in (taken from the login, so it cannot be typed in or faked), and separately the officer chosen in the dialog. The Edit monitor shows all of it, and marks the row when the signed-in account and the named officer do not match — not an accusation, since shared machines are normal, just something worth seeing. Entries can never be edited or deleted, only added.'},
   {date:'2026-07-20',t:'improved',title:'Crew message now shows a finished example to copy',roles:['all'],note:'The message for the crew used to say things like “please put this label on the line”, which is only clear if you already know the format. It now shows the actual finished lines, built from that vessel’s own figures, between two dividers so the crew can copy them straight across — for example “CURRENT ROB” on one line with “FO:  2,806 L” underneath. It spells out that CURRENT ROB is a heading with the litres on the line below, since that is the one place the same-line rule does not apply and it caused most of the confusion. When the report was flagged for a reason the crew cannot fix by reformatting, the note quotes what the office system actually said and asks them to confirm the fuel figure and what the vessel was doing.'},
   {date:'2026-07-20',t:'new',title:'Flagged reports now explain themselves, with a message for the crew',roles:['all'],note:'The ⚠ beside a vessel in the Report log told you something was wrong but never what. Opening that report now starts with a “Why this report is flagged” panel: each reason in plain words — no location, a figure the AI thinks is wrong, a status that contradicts the message, a low-confidence read, or fields that could not be read — and the AI’s own reading of the message in its own words, with its confidence. Underneath is a ready-made message for the crew that names the exact labels they should type, such as “DATE:” and “CURRENT ROB / FO:”, with a Copy button so you can paste it straight into the vessel’s Telegram group without retyping anything. Reports that are not flagged show no panel.'},
   {date:'2026-07-20',t:'fix',title:'Format check stopped crying wolf on blank optional lines',roles:['all'],note:'The first version highlighted every label that had nothing after it. On a normal arrival report that meant Speed, rpm, Co, DTG and ETA all lit up amber — a vessel in port has none of those, so the blanks were correct and six warnings appeared for nothing. It also flagged a second blank “Date:” further down while the Date chip said the date was read fine, which was simply contradictory. A blank line is now highlighted only when it maps to a field the dashboard needs and that field genuinely came back empty. Lines with numbers in the label, like “AE1 RH:”, are recognised the same as any other, so the marking is consistent.'},
@@ -805,7 +843,14 @@ function renderLog(){var box=$('logTable');if(!box)return;var all=filtered().sli
   if(_logSource===REVIEW)all=all.filter(function(r){return reportFlags(r).length;});
   else if(_logSource)all=all.filter(function(r){return r.parsed_by===_logSource;});
   var q=(_logSearch||'').trim().toLowerCase();
-  if(q)all=all.filter(function(r){return [r.vessel,r.location,r.reported_by,r.leg_status,r.hire_status,r.fuel_type,r.parsed_by].some(function(f){return String(f||'').toLowerCase().indexOf(q)>=0;});}); // free-text filter across the visible text columns
+  // Free-text filter. Now includes the crew's original message, so "EOSP", a port the parser never
+  // extracted, or a name mentioned in the narrative are all findable — that is what people actually
+  // search for, and the columns alone could not answer it.
+  // ponytail: pure client-side scan over the loaded rows. Fine at this volume (measured well under a
+  // frame on ~1300 reports); it rides on raw_text already being in vw_fuel_rows.
+  // CEILING: raw_text is slated to be dropped from that view for egress. When that happens this loses
+  // message search — move it to a Postgres full-text index on fuel_msg_raw behind the edge function.
+  if(q)all=all.filter(function(r){return [r.vessel,r.location,r.reported_by,r.leg_status,r.hire_status,r.fuel_type,r.parsed_by,r.voyage,r.voyage_no,r.handled_note,r.raw_sender,r.raw_text].some(function(f){return String(f||'').toLowerCase().indexOf(q)>=0;});});
   if($('logCount'))$('logCount').textContent=all.length+(all.length===1?' report':' reports')+(reviewN&&_logSource!==REVIEW?' · '+reviewN+' need review':'');
   if(!all.length){box.innerHTML='<div class="hint">'+(q?'No reports match “'+esc(_logSearch.trim())+'”.':'No reports in this view.')+'</div>';return;} // was rendering a bare header row with nothing under it
   var pg=pageWrap('log',all,25);
@@ -1214,7 +1259,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{c
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN)loadRules();if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN){loadRules();loadEdits().then(renderEditMonitor);} /* ponytail: audit trail is its own table, so it loads after the first paint. Block comment, not // — this line packs many statements. */ if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);
   // A transient fetch failure during a refresh shouldn't dump the user back to the login screen (reads as a
   // surprise logout). If the app is already open, show an in-app retry banner; only gate on genuine first-load failure.
   if($('app')&&$('app').style.display!=='none'){var eb=$('errbox');if(eb){eb.className='err';eb.style.margin='12px 0';eb.innerHTML='Couldn’t refresh data: '+esc(e.message||String(e))+' <button class="seg" onclick="var b=this.closest(&quot;.err&quot;);if(b)b.innerHTML=&quot;Retrying…&quot;;load()" style="margin-left:8px">Retry</button>';}}

@@ -221,6 +221,16 @@ html[data-theme=dark] .dlgnext{background:rgba(234,88,12,.14);border-color:rgba(
 html[data-theme=dark] .dlgnext-h,html[data-theme=dark] .dlgnext-b{color:#fdba74}
 .lmk-tight{padding:4px 12px 4px 0;border-bottom:0}
 .lmv-tight{padding:4px 0;border-bottom:0;text-align:left}
+/* Audit trail — one before→after line per changed field. */
+.edchg{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:12.5px;line-height:1.7}
+.edf{font-weight:700;color:var(--muted);min-width:74px}
+.edfrom{font-variant-numeric:tabular-nums;color:var(--muted2);text-decoration:line-through}
+.edarr{color:var(--muted2)}
+.edto{font-variant-numeric:tabular-nums;font-weight:700;color:var(--text)}
+/* The signed-in account is the fact, the named officer is a claim. Flag the disagreement quietly —
+   shared bridge machines make this common, so it is a prompt to look, not an accusation. */
+.edwarn{display:inline-block;margin-left:4px;font-weight:800;color:#b54708;cursor:help}
+html[data-theme=dark] .edwarn{color:#fcd34d}
 /* "Why this report is flagged" — the answer to the ⚠ in the log, plus a ready-to-send crew note. */
 .whycard{background:var(--surface);border:1px solid var(--border);border-left:3px solid #d92d20;border-radius:13px;padding:16px 18px;margin-bottom:20px}
 .whyh{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;color:#b42318;margin-bottom:11px}
