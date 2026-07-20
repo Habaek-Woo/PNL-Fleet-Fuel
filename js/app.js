@@ -74,11 +74,17 @@ function setDate(id,v){var el=$(id);if(!el)return;if(el._flatpickr)el._flatpickr
 function isISODate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;var d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
 function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';setDate('cStart','');setDate('cEnd','');if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';}
 function delCharter(id){if(!id)return;authFetch(CHARTERAPI+'?id='+id,{method:'DELETE'}).then(function(){loadCharters().then(load);rtPing();});}
+// Officer dropdown, shared by the Fix dialog and the anomaly Acknowledge row: assigned officers
+// for this vessel (the usual one pre-selected) + Cadet/Admin. `lead` is the placeholder option label.
+function offOpts(vessel,lead){
+  var esc=function(s){return String(s==null?'':s).replace(/"/g,'&quot;');};
+  var offs=Array.from(new Set(Object.values(OFFMAP||{}).filter(Boolean))).sort(),defOff=OFFMAP[vessel]||'';
+  return '<option value="">'+esc(lead||'— who —')+'</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Cadet">Cadet</option><option value="Admin">Admin</option>';
+}
 function fixReport(id,rob){var r=ROWS.filter(function(x){return String(x.id)===String(id);})[0]||{rob:rob};
   var esc=function(s){return String(s==null?'':s).replace(/"/g,'&quot;');};
   // ported from boss updateJul4: attribute the correction to a named officer (assigned officers + Admin), not a generic role
-  var offs=Array.from(new Set(Object.values(OFFMAP||{}).filter(Boolean))).sort(),defOff=OFFMAP[r.vessel]||'';
-  var offOpts='<option value="">— who is making this correction —</option>'+offs.map(function(o){return '<option'+(o===defOff?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Cadet">Cadet</option><option value="Admin">Admin</option>';
+  var offOpts='<option value="">— who is making this correction —</option>'+Array.from(new Set(Object.values(OFFMAP||{}).filter(Boolean))).sort().map(function(o){return '<option'+(o===(OFFMAP[r.vessel]||'')?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="Cadet">Cadet</option><option value="Admin">Admin</option>';
   var ov=document.createElement('div');ov.id='fixModal';ov.style.cssText='position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function(e){if(e.target===ov)ov.remove();};
   ov.innerHTML='<div class="dlgcard">'+
@@ -493,6 +499,7 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
   {date:'2026-07-20',t:'improved',title:'Report log search now looks inside the original message',roles:['all'],note:'The search box in the Report log used to match only the columns you can see — vessel, location, who reported, status, fuel and source. It now also searches the crew’s original Telegram message, plus the voyage number, the sender and any note left on a correction. So you can search for a term like EOSP, a port the system never managed to pull out into the Location column, or a name mentioned in the narrative, and still find the report. Searching stays instant; nothing is sent to the server.'},
+  {date:'2026-07-20',t:'new',title:'Mark an anomaly “reviewed” without changing anything',roles:['all'],note:'Until now the only way to clear a flagged report off the open list was to Fix it, which forced you to change the ROB — so a flag you had checked and found perfectly correct (rang the vessel, looked at the GPS, the figure is right) stayed showing as “Open” forever, and dragged down the officer’s open-flag count. The anomaly box now has a “Mark reviewed” line: type the reason, pick who checked it, and it records that the flag was handled without touching a single figure. The report then reads as Handled, the officer scorecard counts it, and the reason is written to the same audit trail as a real correction — so “who cleared this and why” is on the record even when no number changed.'},
   {date:'2026-07-20',t:'new',title:'Audit trail — every correction is now recorded, with its before value',roles:['admin'],note:'Until now a corrected report only kept the last edit: the previous ROB was overwritten, a second correction erased the first, and the name against it was whatever was typed in the box — anyone signed in could put anyone’s name there. Since this system is used to judge whether fuel went missing, that record is evidence, so it now has to be solid. Every correction writes a permanent entry recording what changed from what to what, the account that was actually signed in (taken from the login, so it cannot be typed in or faked), and separately the officer chosen in the dialog. The Edit monitor shows all of it, and marks the row when the signed-in account and the named officer do not match — not an accusation, since shared machines are normal, just something worth seeing. Entries can never be edited or deleted, only added.'},
   {date:'2026-07-20',t:'improved',title:'Crew message now shows a finished example to copy',roles:['all'],note:'The message for the crew used to say things like “please put this label on the line”, which is only clear if you already know the format. It now shows the actual finished lines, built from that vessel’s own figures, between two dividers so the crew can copy them straight across — for example “CURRENT ROB” on one line with “FO:  2,806 L” underneath. It spells out that CURRENT ROB is a heading with the litres on the line below, since that is the one place the same-line rule does not apply and it caused most of the confusion. When the report was flagged for a reason the crew cannot fix by reformatting, the note quotes what the office system actually said and asks them to confirm the fuel figure and what the vessel was doing.'},
   {date:'2026-07-20',t:'new',title:'Flagged reports now explain themselves, with a message for the crew',roles:['all'],note:'The ⚠ beside a vessel in the Report log told you something was wrong but never what. Opening that report now starts with a “Why this report is flagged” panel: each reason in plain words — no location, a figure the AI thinks is wrong, a status that contradicts the message, a low-confidence read, or fields that could not be read — and the AI’s own reading of the message in its own words, with its confidence. Underneath is a ready-made message for the crew that names the exact labels they should type, such as “DATE:” and “CURRENT ROB / FO:”, with a Copy button so you can paste it straight into the vessel’s Telegram group without retyping anything. Reports that are not flagged show no panel.'},
@@ -762,6 +769,35 @@ function renderAnom(rs){var box=$('anom');if(!box)return;var ev=scanAnomalies(rs
 var ANOMACT={'Likely typo':'A dip that recovered next report = almost certainly a keying error, not lost fuel. Open the report, hit Fix, and correct the ROB. No theft investigation needed.','ROB jumped up':'Fuel went UP. If a bunkering/refuel happened here, confirm the delivery receipt matches the litres added. If no bunkering was scheduled, it is a wrong entry — Fix it.','Unexplained loss':'More fuel disappeared than the vessel reported burning. This is the theft/leak signal. Cross-check against GPS (was it moving?), ask the vessel for the bunker log, and confirm no transfer happened. If it stays unexplained and the new level becomes the baseline, treat as pilferage.','High burn at standby':'Heavy fuel drop while at port/anchor — main engine should be off. Either the report mislabels the status (it was actually sailing), or fuel left the tank while idle. Check GPS for movement; if truly idle, call the vessel.','Excess burn at sea':'Burn rate is more than double this vessel’s normal. Possible dumping en route (barrels over the side) or a gauge/entry error. Check the GPS track for unusual stops and compare with the next 2 reports.','Main engine while idle':'The AI read the report and judged the main engine was running while the vessel was anchored or alongside with no maneuvering reason — it should have been on the auxiliary engine to conserve fuel. Confirm with the vessel and instruct aux-only at standby.','Status mismatch (AI)':'The AI’s reading of the full message disagrees with the simple status label — e.g. the report says port but the narrative shows sailing/maneuvering. Open the full report; the AI summary explains what it actually saw.','Possible transfer':'The AI flagged a likely fuel transfer out of the tank (to another vessel or an unlogged movement) rather than consumption. Cross-check the bunker/transfer log and demand a physical sounding.','Impossible burn':'The drop is faster than this vessel could physically burn even with main engine, generators and cargo pump all running at once. So it is NOT real consumption — it is either a keying error in the ROB, or fuel was physically moved out of the tank (transfer to another vessel, unlogged bunker, or theft). Check the original message; if the next report does not return to the trend line, treat it as a tank event and demand a physical sounding.','Report ≠ GPS':'The crew’s reported status does not match the GPS track. If GPS shows the vessel moving while the report says idle/port/anchor, it was actually sailing — correct the status (any idle-burn flag from this report is false) and note the discrepancy to the officer. If GPS shows it stationary while reported sailing, verify the position; persistent mismatches mean the reports can’t be trusted for this vessel.'};
 function closeAnom(){if(window._ANOMC){try{window._ANOMC.destroy();}catch(e){}window._ANOMC=null;} // destroy the chart, not just the modal: a removed canvas with a live chart leaks event listeners that crash on the next mousemove
   var m=document.getElementById('anomModal');if(m)m.remove();}
+// "This flag is handled but nothing was miskeyed" — e.g. checked GPS / called the vessel and the
+// figure is genuinely right. Records who + why WITHOUT changing a number, so the flag stops reading
+// as open. Routes through set:'correct' (note only, no rob) so Status, fleet health, the officer
+// scorecard and the audit trail all update through the one path they already use.
+// ponytail: the correct handler already writes handled_note + corrected_by; a note-only payload is
+// the whole feature. No new endpoint, no new column.
+function ackPayload(id,by,reason){return {set:'correct',id:id,by:by,note:(reason||'').trim()||'Reviewed — no data change'};}
+function ackBlock(id,cur){
+  var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;').replace(/"/g,'&quot;');};
+  if(cur&&cur.corrected_by){
+    return '<div class="ackdone">✓ Reviewed by <b>'+esc(cur.corrected_by)+'</b>'
+      +(cur.corrected_at?' on '+new Date(cur.corrected_at).toLocaleString():'')
+      +(cur.handled_note?' — “'+esc(cur.handled_note)+'”':'')+'</div>';
+  }
+  return '<div class="ackrow">'
+    +'<div class="ackrow-h">Checked it and the figure is correct? Mark it reviewed — this records why, without changing anything.</div>'
+    +'<div class="ackrow-in"><input id="ackReason" type="text" class="dlgfld" placeholder="Reason, e.g. confirmed with vessel by radio, ROB is correct" style="margin:0;flex:1">'
+    +'<select id="ackBy" class="dlgfld" style="margin:0;width:auto">'+offOpts(cur&&cur.vessel,'— who —')+'</select>'
+    +'<button class="lmbtn" onclick="ackReport(\''+id+'\')">Mark reviewed</button></div>'
+    +'<div id="ackMsg" class="dlgmsg"></div></div>';
+}
+function ackReport(id){
+  var reason=(document.getElementById('ackReason')||{}).value,by=(document.getElementById('ackBy')||{}).value,m=document.getElementById('ackMsg');
+  if(!by){if(m){m.style.color='#b42318';m.textContent='Pick who is marking this reviewed.';}return;}
+  if(m){m.style.color='var(--muted)';m.textContent='Saving…';}
+  authFetch(CHARTERAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ackPayload(id,by,reason))})
+    .then(function(r){return r.json();}).then(function(d){if(d&&d.error){if(m){m.style.color='#b42318';m.textContent=d.error;}return;}closeAnom();load();})
+    .catch(function(){if(m){m.style.color='#b42318';m.textContent='Failed — try again.';}});
+}
 function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;closeAnom();var doing={sea:'Sailing',anchor:'At anchor',port:'In port',loading:'Loading',discharging:'Discharging',standby:'Standby'};
   var ser=ROWS.filter(function(r){return r.vessel===e.v;}).sort(function(a,b){return new Date(a.report_ts)-new Date(b.report_ts);});
   var ci=-1;for(var i=0;i<ser.length;i++){if(String(ser[i].id)===String(e.id)){ci=i;break;}}
@@ -789,6 +825,7 @@ function anomDetail(ix){var e=ANOMEV[ix];if(!e)return;closeAnom();var doing={sea
     '<div style="height:220px;margin:12px 0"><canvas id="anomChart"></canvas></div>'+
     '<table class="lmtable" style="border:0;background:none"><tbody>'+rowsHtml+'</tbody></table>'+
     '<div class="dlgnext"><div class="dlgnext-h">WHAT TO DO NEXT</div><div class="dlgnext-b">'+(ANOMACT[e.t]||'Investigate this report against GPS and the vessel log.')+'</div></div>'+
+    ackBlock(cur.id||e.id,cur)+
     '<div class="lmacts"><button class="lmbtn lmbtn-p" onclick="closeAnom();fixReport(\''+(cur.id||e.id)+'\','+(cur.rob!=null?cur.rob:0)+')">Fix this entry</button>'+
     '<button class="lmbtn" onclick="closeAnom();viewLog(\''+(cur.id||e.id)+'\')">View full report</button>'+
     '<button class="lmbtn"'+vAttr(e.v,{close:'anomModal'})+'>Open vessel trend</button></div></div>';
