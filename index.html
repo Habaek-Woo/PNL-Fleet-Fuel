@@ -142,17 +142,6 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
       <span id="sMsg" class="hint"></span>
     </div>
   </div>
-  <div class="panel adminonly"><h2><img src="asset/fuel-icon-voyage.png" alt="" class="h2ico">Fuel price book <span class="note" style="font-weight:400">— cost uses the price in effect on each report's date</span></h2><div class="note">Add a price point whenever your bunker cost changes (from your PO / receipt). Every cost figure on the dashboard recalculates by date automatically — no flat assumption.</div>
-    <div class="sndform">
-      <span><label>Fuel</label><br><select id="pFuel" class="fin"><option>FO</option><option>DO</option></select></span>
-      <span><label>Price / L (₱)</label><br><input id="pPrice" type="number" step="0.01" class="fin" placeholder="e.g. 58.50"></span>
-      <span><label>Effective from</label><br><input id="pFrom" type="text" class="fin dp" placeholder="Pick a date"></span>
-      <span><label>Source</label><br><input id="pSrc" type="text" class="fin" placeholder="PO # / market"></span>
-      <button class="btn" onclick="submitPrice()">Add price</button>
-      <span id="pMsg" class="hint"></span>
-    </div>
-    <div id="priceHist" style="margin-top:12px"><div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
-  </div>
   <div class="panel cadetok"><h2><img src="asset/charter-icon.png" alt="" class="h2ico">Charter / hire status <span class="note" style="font-weight:400">— Manual override · The source of truth for on/off-hire</span></h2><div class="note">Set the real charter status per vessel with start/end dates. This <b>overrides the location-based guess</b> everywhere on the dashboard. Leave "end" blank for an ongoing period. (Later this auto-fills from fixture notes.)</div>
     <div class="sndform">
       <span><label>Vessel</label><br><select id="cVessel" class="fin"></select></span>
