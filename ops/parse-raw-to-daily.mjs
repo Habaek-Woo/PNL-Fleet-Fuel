@@ -24,9 +24,14 @@ function resolveVessel(t,sender){const m=t.match(/(?:VESSEL|VSL)\s*NAME\s*[:=]\s
 function num(s){if(!s)return null;const v=parseFloat(s.replace(/[ ,]/g,""));return isNaN(v)?null:v;}
 function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\s*[-\s]?\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
 function parseTime(t){const field=t.match(/\bTIME\b\s*[:=]\s*(\d{1,2}[:.]?\d{2})\s*(?:H|HRS?)?/i);const raw=field?field[1]:(t.match(/\b(\d{3,4})\s*H\b/i)||[])[1];if(!raw)return null;const h=raw.replace(/[:.]/g,"").padStart(4,"0");let hh=+h.slice(0,2);const mn=+h.slice(2);if(hh===24)hh=0;return hh<24&&mn<60?`${String(hh).padStart(2,"0")}:${String(mn).padStart(2,"0")}`:null;}
-function findRob(t){const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
+// "ROB BEFORE DISCHARGING: FO 24,414 L" is the CARGO in-transit figure, not the vessel's bunkers —
+// but it contains "ROB" and a litre figure, so lastIndexOf("ROB") below would grab it whenever the
+// discharge block sits after CURRENT ROB, and store the wrong fuel number. Same class as BURN_SKIP.
+// KEEP IN SYNC with supabase/functions/telegram-webhook/index.ts.
+const DIS_ROB_LINE=/IN[\s-]?TRANSIT|BEFORE\s+DISCHARG/i;
+function findRob(t){t=t.split("\n").filter(l=>!DIS_ROB_LINE.test(l)).join("\n");const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
 function legStatus(t){const u=t.toUpperCase();if(/\bSAILING\b|AT\s+SEA|STEAMING|\bUNDERWAY\b|EN ?ROUTE|BOUND FOR|PROCEED/.test(u))return "sea";if(/SHIP\s?YARD|DRY\s?DOCK|DRYDOCK/.test(u))return "standby";if(/DISCHARG/.test(u))return "discharging";if(/\bLOADING\b|\bLOAD\b/.test(u))return "loading";if(/ANCHOR/.test(u))return "anchor";if(/DECK.*ENGINE.*WATCH|ENGINE.*WATCH|WATCH ?KEEPING|STAND ?BY/.test(u))return "standby";if(/BERTH|\bPORT\b|JETTY|TERMINAL|PIER|WHARF/.test(u))return "port";return null;}
-const dezw=(s)=>(s||"").replace(/[‎‏‪-‮]/g,""); // Balyena's client injects LTR marks; they are not whitespace so trim() leaves them
+const dezw=(s)=>(s||"").replace(/[\u200E\u200F\u202A-\u202E]/g,""); // Balyena's client injects LTR marks; they are not whitespace so trim() leaves them
 // ponytail: Balyena writes no "LOCATION:" label, and has no stable layout either — 4+ shapes across 25
 // messages (place above the date, below it, or after LAT). So do NOT guess by position: a positional
 // rule picks "MANEUVERING FOR DEPARTURE" as a place, and a wrong location beats a blank one only for
@@ -35,18 +40,52 @@ const dezw=(s)=>(s||"").replace(/[‎‏‪-‮]/g,""); // Balyena's client inje
 // Ceiling: a berth with none of these words stays unparsed — that is the template's job to fix, not
 // another heuristic's. KEEP IN SYNC with telegram-webhook/index.ts.
 const PLACEWORD=/\b(ANCHORAGE|SHIPYARD|DOCKYARD|DRY ?DOCK|BERTH|TERMINAL|JETTY|WHARF|PIER|PORT|HARBOU?R|BAY|ISLAND)\b/i;
+// A place line often carries the position right after it: "NAVOTAS ANCHORAGE, LAT. 14°38.505N LONG.
+// 120°56.424E". loc() trimmed that tail but locFree() did not, so Balyena's one-line form stored the
+// whole string and the Report log row grew three lines tall. The asymmetry WAS the bug — one
+// definition now, used by both paths. KEEP IN SYNC with telegram-webhook/index.ts.
+const LOC_TAIL=/\b(DETAILED|STATUS|ACTIVITY|LAT(?:ITUDE)?|LONG(?:ITUDE)?|POSITION|DEP\.|ROB)\b/i;
+const locTail=(s)=>s.split(LOC_TAIL)[0].replace(/\s+/g," ").trim().replace(/^[.,:\-]+|[.,:\-]+$/g,"");
 function locFree(t){const L=dezw(t).split("\n").map(x=>x.trim()).filter(Boolean);
   for(let i=0;i<Math.min(L.length,8);i++){let s=L[i];
     if(!PLACEWORD.test(s))continue;
     if(parseDate(s))continue;                       // "JULY 16, 2026 / 0600H" is not a place
     if(/^(DEP|ARR)\.?\s*ROB|ROB\b/i.test(s))continue;
     s=s.replace(/^[^:]*\b(PORT OF ORIGIN|DESTINATION|LOCATION)\b\s*[:=]\s*/i,""); // keep the place, drop the label
-    s=s.replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");
+    s=locTail(s);                                   // drop any LAT/LONG/position tail on the same line
     if(s&&!PLACEWORD.test(s))continue;              // label stripped to nothing meaningful
     if(s)return s.slice(0,50);}
   return null;}
-function loc(t){const m=t.match(/CURRENT\s*LOCATION\s*[:=]\s*([^\n|]+)/i)||t.match(/\bLOCATION\s*[:=]\s*([^\n|]+)/i);if(!m)return locFree(t);let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(DETAILED|STATUS|ACTIVITY|LAT|POSITION|DEP\.|ROB)\b/i)[0].trim();return s.slice(0,50)||null;}
+function loc(t){const m=t.match(/CURRENT\s*LOCATION\s*[:=]\s*([^\n|]+)/i)||t.match(/\bLOCATION\s*[:=]\s*([^\n|]+)/i);if(!m)return locFree(t);const s=locTail(m[1]);return s.slice(0,50)||null;}
 function voy(t){const m=t.match(/VOY[^\d\n]{0,30}(\d{1,5})/i);return m?m[1]:null;}
+// ---- Phase 4: the form, and the bot answering back ----------------------------------------------
+// ONE table drives three things that must never disagree: the blank form /discharge hands out, the
+// worked example under it, and the "what's missing" list in the acknowledgement. The selftest
+// re-parses this table through discharge(), so a label the parser can no longer read fails the
+// build instead of the vessel. KEEP IN SYNC with telegram-webhook/index.ts.
+const DIS_FORM=[
+  ["CARGO PUMP & ENGINE USED","dis_pump_used","CP#1 / A/E#2"],
+  ["SPARE PUMP & ENGINE LAST USED","dis_spare_last","CP#2 / A/E#1 - 05 AUG 2026"],
+  ["ROB BEFORE DISCHARGING","dis_rob_before","FO 24,414 L"],
+  ["MANIFOLD PRESSURE","dis_manifold","4.5 BAR"],
+  ["DISCHARGE RATE","dis_rate","350 M3/HR"],
+];
+const disForm=(filled)=>"DISCHARGING REPORT\n"+DIS_FORM.map(([lab,,eg])=>lab+": "+(filled?eg:"")).join("\n");
+// resolveVessel() falls back to the sender's Telegram display name, so gating on that would make the
+// bot reply to every chat message from anyone whose name contains a vessel name. Gate on the text.
+const looksLikeReport=(t)=>/\bROB\b/i.test(t)||/(?:VESSEL|VSL)\s*NAME\s*[:=]/i.test(t);
+// What to say back, or null to stay quiet. Pure — no I/O — so the selftest can pin every branch.
+function ackText(t,vessel,rob,dis,leg){
+  if(!looksLikeReport(t))return null;                       // ordinary group chatter — say nothing
+  if(!vessel)return "⚠ Not recorded — could not tell which vessel this is. Add a line: VESSEL NAME: <name>";
+  if(rob===null)return "⚠ Not recorded — could not read the fuel figure. Use: CURRENT ROB then FO: 24,414 L on the next line";
+  const done="✅ Recorded"+(rob!=null?" — ROB "+rob.toLocaleString("en-US")+" L":"");
+  if(leg!=="discharging")return done;
+  const missing=DIS_FORM.filter(([,key])=>!dis[key]).map(([lab])=>lab);
+  if(!missing.length)return done+". Discharging report complete — all 5 points received.";
+  return done+".\n⚠ Discharging report missing "+missing.length+" of 5:\n"+
+    missing.map((l)=>"  "+l+":").join("\n")+"\nReply with those lines to complete it.";
+}
 // ---- reported burn (total_cons) ---------------------------------------------------------------
 // Feeds "Unexplained loss" (ROB drop - reported burn > 80 L = fuel gone beyond what was burned).
 // That check was dead on every live row: the parser read ROB and nothing else, so total_cons was
@@ -83,6 +122,36 @@ function findBurn(t){
 function repByFree(t){const L=dezw(t).split("\n").map(x=>x.trim()).filter(Boolean);
   const m=(L[L.length-1]||"").match(/^[-–—]\s*([A-Za-z][A-Za-z.,'’\s]{2,39})$/);return m?m[1].trim():null;}
 function repBy(t){const m=t.match(/REPORTED\s*BY\s*[:=]\s*([^\n|]+)/i);if(!m)return repByFree(t);let s=m[1].replace(/\s+/g," ").trim().replace(/^[.:\-]+|[.:\-]+$/g,"");s=s.split(/\b(VESSEL|DATE|TIME|NOTED|CURRENT|ROB|VOY)\b/i)[0].trim().replace(/[.:\-]+$/,"").trim();return s.slice(0,40)||null;}
+// ---- discharging report: the five points ops asked for ------------------------------------------
+// No vessel sends these today, so these labels ARE the template the crew gets — parser and form are
+// one spec. Kept as TEXT exactly as written: "4.5 BAR" and "350 M3/HR" carry units the crews are not
+// consistent about, and a wrong unit guess silently corrupts a contract figure.
+// ORDER MATTERS: SPARE is tested before PUMP…USED, or "SPARE PUMP & ENGINE LAST USED" — which
+// contains both PUMP and USED — lands in dis_pump_used and the two fields swap.
+// KEEP IN SYNC with supabase/functions/telegram-webhook/index.ts. This copy holds the selftest.
+const DIS_FIELDS=[
+  ["dis_spare_last",/\bSPARE\b/i],
+  ["dis_pump_used",/\bPUMP\b[^\n]*\bUSED\b/i],
+  ["dis_rob_before",DIS_ROB_LINE], // same regex findRob uses to EXCLUDE the line — one definition, no drift
+  ["dis_manifold",/\bMANIFOLD\b/i],
+  ["dis_rate",/DISCHARG\w*\s*RATE/i],
+];
+function discharge(t){
+  const out={};
+  for(const line of dezw(t).split("\n")){
+    // Label must be the whole left side of one line: "[^\n]*" not "[\s\S]*" so an empty label can
+    // never swallow the next line's answer into the wrong field.
+    const m=line.match(/^\s*([^:=\n]{3,48}?)\s*[:=]\s*([^\n]*)$/);
+    if(!m)continue;
+    const lab=m[1],val=m[2].replace(/\s+/g," ").trim();
+    if(!val)continue;                       // "MANIFOLD PRESSURE:" with nothing after it = not stated, stays NULL
+    for(const [k,re] of DIS_FIELDS){
+      if(out[k])continue;                   // first occurrence wins — a later restatement never overwrites
+      if(re.test(lab)){out[k]=val.slice(0,120);break;}
+    }
+  }
+  return out;
+}
 
 async function getAll(q){ // page through PostgREST 1000 cap
   let out=[],from=0;for(;;){const r=await fetch(`${U}/rest/v1/${q}`,{headers:{...H,Range:`${from}-${from+999}`}});const j=await r.json();if(!Array.isArray(j)||!j.length)break;out=out.concat(j);if(j.length<1000)break;from+=1000;}return out;}
@@ -104,6 +173,11 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   A(loc('0600H\nM/Tkr BALYENA\nJULY 06, 2026\nSEAFRONT SHIPYARD'),'SEAFRONT SHIPYARD');
   A(loc('JULY 16, 2026 / 0600H\nM/TKR BALYENA\nNAVOTAS ANCHORAGE\nLAT: 14°28.182\'N'),'NAVOTAS ANCHORAGE');
   A(loc('JULY 15, 2026\n\nMANEUVERING FOR DEPARTURE\nPORT OF ORIGIN: LUCANIN ANCHORAGE'),'LUCANIN ANCHORAGE'); // never "MANEUVERING FOR DEPARTURE"
+  // Balyena also writes the position on the SAME line as the place — locFree used to keep the whole
+  // string, which is what made the Report log row three lines tall.
+  A(loc('0600H\nM/TKR BALYENA\nNAVOTAS ANCHORAGE, LAT. 14°38.505N LONG. 120°56.424E\nAUGUST 08, 2026'),'NAVOTAS ANCHORAGE');
+  A(loc('M/TKR BALYENA\nLUCANIN ANCHORAGE LATITUDE 14°28.1N'),'LUCANIN ANCHORAGE');
+  A(loc('CURRENT LOCATION: MPI CEBU, LAT 10°18.0N'),'MPI CEBU');                     // labeled path trims the same tail
   A(loc('CURRENT LOCATION =  R@LT Shipyard \nDETAILED ACTIVITY ='),'R@LT Shipyard'); // labeled form still wins
   A(loc('Vsl name: MODESTO\nCurrent location:Recodo anch\n\nDetailed activity:'),'Recodo anch');
   A(repBy('CURRENT LOCATION = x\nReported by: Capt. V. TUGNAO'),'Capt. V. TUGNAO');
@@ -121,7 +195,124 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   A(findBurn('ME SERVICE TANK (L) = 770\nAE SERVICE TANK (L) = 730'),null);                 // tanks are NOT engine burn
   A(findBurn('CURRENT ROB: 1200H\nFO: = 9,333L'),null);                                     // the ROB line is not burn
   A(findBurn('PME FC =\nSME FC =\n(AE1 RH) ='),null);                                       // all blank -> null, not 0
-  console.log('parser selftest: OK'); process.exit(0);
+  // ---- findRob: the DIS_ROB_LINE filter runs on EVERY report, not just discharge ones, so the
+  // ordinary shapes must come back untouched. Without these, that guard could silently change the
+  // bunker figure on all 25 vessels and nothing would have caught it.
+  const R=(t,e)=>{const g=findRob(t);const got={rob:g.rob,ft:g.ft,flag:g.flag};if(JSON.stringify(got)!==JSON.stringify(e))throw new Error(`findRob FAIL got ${JSON.stringify(got)} want ${JSON.stringify(e)}`);};
+  R('CURRENT ROB: 1200H\nFO: = 9,333L',{rob:9333,ft:'FO',flag:null});            // ordinary report, unchanged
+  R('CURRENT ROB\nFO:  24,414 L\nDO: 1,200 L',{rob:24414,ft:'FO',flag:null});    // FO wins over DO
+  R('CURRENT ROB\nF.O. 774 KL',{rob:774000,ft:'FO',flag:'kl_conv'});             // Phil Cebu's KL trap still converts
+  R('random chatter, no figures at all',{rob:null,ft:null,flag:'no_rob'});
+  // the discharge case: the cargo in-transit line must NOT become the vessel's bunkers
+  R('ROB BEFORE DISCHARGING: FO 24,414 L\nCURRENT ROB\nFO: 23900 L',{rob:23900,ft:'FO',flag:null});
+  // ...and it is still excluded when it sits AFTER the real ROB (lastIndexOf would have grabbed it)
+  R('CURRENT ROB\nFO: 23900 L\nROB BEFORE DISCHARGING: FO 24,414 L',{rob:23900,ft:'FO',flag:null});
+  // a narrative "in transit" line carrying no figure must not eat the ROB either
+  R('VESSEL IN TRANSIT TO LIMAY\nCURRENT ROB\nFO: 9,333L',{rob:9333,ft:'FO',flag:null});
+  // ---- discharge(): the five points. No vessel sends these yet, so the template below IS the spec.
+  const D=(t,k,e)=>{const g=discharge(t)[k];if(g!==e)throw new Error(`discharge.${k} FAIL got ${JSON.stringify(g)} want ${JSON.stringify(e)}`);};
+  const DIS='M/T PHIL CEBU\nDATE: 10 AUG 2026\nTIME: 1400H\nCURRENT LOCATION: PETRON LIMAY\n'+
+    'DISCHARGING REPORT\nCARGO PUMP & ENGINE USED: CP#1 / A/E#2\nSPARE PUMP & ENGINE LAST USED: CP#2 / A/E#1 - 05 AUG 2026\n'+
+    'ROB BEFORE DISCHARGING: FO 24,414 L\nMANIFOLD PRESSURE: 4.5 BAR\nDISCHARGE RATE: 350 M3/HR\n'+
+    'CURRENT ROB\nFO: 23,900 L\nREPORTED BY: C/O J. SANTOS';
+  D(DIS,'dis_pump_used','CP#1 / A/E#2');
+  D(DIS,'dis_spare_last','CP#2 / A/E#1 - 05 AUG 2026');   // must NOT land in dis_pump_used
+  D(DIS,'dis_rob_before','FO 24,414 L');                  // the "FO: 23,900 L" ROB line must not win it
+  D(DIS,'dis_manifold','4.5 BAR');
+  D(DIS,'dis_rate','350 M3/HR');                          // must NOT land in dis_rob_before
+  // an ordinary report invents nothing
+  A(Object.keys(discharge('VESSEL NAME: AMELIA\nCURRENT ROB\nFO: 9,333L\nREPORTED BY: C/O SANTOS')).length,0);
+  // a label with nothing after it is "not stated", and must not swallow the next line's answer
+  D('MANIFOLD PRESSURE:\nDISCHARGE RATE: 350 M3/HR','dis_manifold',undefined);
+  D('MANIFOLD PRESSURE:\nDISCHARGE RATE: 350 M3/HR','dis_rate','350 M3/HR');
+  // "=" instead of ":", and the shorter wordings crews actually type
+  D('PUMP USED = CP#2\nINTRANSIT FIGURES = 1,250 M3\nDISCHARGING RATE = 300 M3/HR','dis_pump_used','CP#2');
+  D('PUMP USED = CP#2\nINTRANSIT FIGURES = 1,250 M3\nDISCHARGING RATE = 300 M3/HR','dis_rob_before','1,250 M3');
+  D('PUMP USED = CP#2\nINTRANSIT FIGURES = 1,250 M3\nDISCHARGING RATE = 300 M3/HR','dis_rate','300 M3/HR');
+  D('SPARE PUMP LAST USED: CP#1','dis_spare_last','CP#1');
+  A(discharge('SPARE PUMP LAST USED: CP#1').dis_pump_used,undefined); // the swap this guards against
+  // first statement wins — a restatement further down never overwrites
+  D('MANIFOLD PRESSURE: 4.5 BAR\nMANIFOLD PRESSURE: 9.9 BAR','dis_manifold','4.5 BAR');
+  // The in-transit line must never be mistaken for the vessel's bunkers, in EITHER order. Before this
+  // guard, putting the discharge block after CURRENT ROB stored 24,414 as the ROB instead of 23,900.
+  {
+    const DIS='CARGO PUMP & ENGINE USED: CP#1 / A/E#2\nROB BEFORE DISCHARGING: FO 24,414 L\nMANIFOLD PRESSURE: 4.5 BAR';
+    const CUR='CURRENT ROB\nFO: 23,900 L';
+    A(findRob(DIS+'\n'+CUR).rob,23900);   // block first  — the template's own order
+    A(findRob(CUR+'\n'+DIS).rob,23900);   // block second — the order that used to corrupt the figure
+    A(findRob('CURRENT ROB\nFO: 9,333L').rob,9333);            // ordinary report untouched
+    A(discharge(DIS).dis_rob_before,'FO 24,414 L');            // still captured as its own field
+  }
+  // ---- Phase 4: the form the crew is handed must parse with the parser that reads it back.
+  // This is the whole point of one table: if a label here drifts from what discharge() recognises,
+  // crews fill the form correctly and the fields still land empty. That fails here instead.
+  for(const [lab,key,eg] of DIS_FORM){
+    const got=discharge(lab+": "+eg)[key];
+    if(got!==eg)throw new Error(`DIS_FORM label "${lab}" does not parse into ${key}: got ${JSON.stringify(got)}`);
+  }
+  { const all=discharge(disForm(true));                       // the whole worked example in one go
+    for(const [lab,key,eg] of DIS_FORM) if(all[key]!==eg) throw new Error(`worked example failed for ${key} (${lab})`);
+    A(Object.keys(discharge(disForm(false))).length,0);       // the BLANK form must capture nothing
+  }
+  // ---- ackText: every branch. Silence on chatter is as important as the warnings.
+  const AK=(lab,got,want)=>{if(got!==want)throw new Error(`ack ${lab} FAIL\n got: ${JSON.stringify(got)}\nwant: ${JSON.stringify(want)}`);};
+  const FULL=Object.fromEntries(DIS_FORM.map(([,k,eg])=>[k,eg]));
+  AK('chatter stays silent',ackText('ok noted thanks boss, will do later',null,null,{},null),null);
+  AK('chatter naming a vessel stays silent',ackText('BALYENA crew going ashore now',
+      '2d1b080d-ef33-4140-8b06-28c3d18dca2d',null,{},null),null);   // vessel resolves, but no ROB/label -> not a report
+  AK('unknown vessel is told so',ackText('CURRENT ROB\nFO: 900 L',null,900,{},null),
+     '⚠ Not recorded — could not tell which vessel this is. Add a line: VESSEL NAME: <name>');
+  AK('unreadable ROB is told so',ackText('VESSEL NAME: AMELIA\nno figures here',
+      '12ec4a84-8621-43e7-9b40-24f0a9c4e47f',null,{},null),
+     '⚠ Not recorded — could not read the fuel figure. Use: CURRENT ROB then FO: 24,414 L on the next line');
+  AK('plain report acknowledged',ackText('VESSEL NAME: AMELIA\nCURRENT ROB\nFO: 9,333 L','v',9333,{},'anchor'),
+     '✅ Recorded — ROB 9,333 L');
+  AK('complete discharge report',ackText('VESSEL NAME: PHIL CEBU\nCURRENT ROB\nFO: 23900 L','v',23900,FULL,'discharging'),
+     '✅ Recorded — ROB 23,900 L. Discharging report complete — all 5 points received.');
+  { const partial={dis_pump_used:'CP#1 / A/E#2',dis_rob_before:'FO 24,414 L'};
+    const got=ackText('VESSEL NAME: PHIL CEBU\nCURRENT ROB\nFO: 23900 L','v',23900,partial,'discharging');
+    if(!/missing 3 of 5/.test(got))throw new Error('ack must count the missing points: '+got);
+    for(const l of ['SPARE PUMP & ENGINE LAST USED','MANIFOLD PRESSURE','DISCHARGE RATE'])
+      if(!got.includes(l))throw new Error(`ack must name the missing point "${l}": `+got);
+    if(got.includes('CARGO PUMP & ENGINE USED'))throw new Error('ack must not list a point that WAS sent: '+got);
+  }
+  // The webhook carries its own copy of DIS_FIELDS (edge functions can't import from ops/). "KEEP IN
+  // SYNC" in a comment is a wish; this makes it fail loudly. Drift here means live reports and
+  // re-parsed reports disagree about which field is which — silent, and only visible months later.
+  {
+    const { readFileSync } = await import('node:fs');
+    const wh = readFileSync(new URL('../supabase/functions/telegram-webhook/index.ts', import.meta.url), 'utf8');
+    const me = readFileSync(new URL(import.meta.url), 'utf8');
+    const body = (s) => { const m = s.match(/DIS_FIELDS[^=]*=\s*\[([\s\S]*?)\];/); if (!m) throw new Error('DIS_FIELDS not found — renamed?'); return m[1].replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ''); };
+    if (body(wh) !== body(me)) throw new Error('DIS_FIELDS drifted between telegram-webhook and parse-raw-to-daily:\n  webhook: ' + body(wh) + '\n  parser:  ' + body(me));
+    // DIS_ROB_LINE guards the ROB figure itself — drift here silently stores a cargo number as bunkers.
+    const robLine = (s) => { const m = s.match(/DIS_ROB_LINE\s*=\s*(\/[^\n]*?\/i)/); if (!m) throw new Error('DIS_ROB_LINE not found — renamed?'); return m[1]; };
+    if (robLine(wh) !== robLine(me)) throw new Error('DIS_ROB_LINE drifted:\n  webhook: ' + robLine(wh) + '\n  parser:  ' + robLine(me));
+    // LOC_TAIL decides where a location string stops — drift stores a lat/long tail as the place.
+    const locT = (s) => { const m = s.match(/LOC_TAIL\s*=\s*(\/[^\n]*?\/i)/); if (!m) throw new Error('LOC_TAIL not found — renamed?'); return m[1]; };
+    if (locT(wh) !== locT(me)) throw new Error('LOC_TAIL drifted:\n  webhook: ' + locT(wh) + '\n  parser:  ' + locT(me));
+    // DIS_FORM is the form the CREW is handed. If the deployed webhook hands out different labels
+    // from the ones tested above, crews fill it in correctly and the columns still land empty.
+    const form = (s) => { const m = s.match(/DIS_FORM[^=]*=\s*\[([\s\S]*?)\];/); if (!m) throw new Error('DIS_FORM not found — renamed?'); return m[1].replace(/\s+/g, ''); };
+    if (form(wh) !== form(me)) throw new Error('DIS_FORM drifted:\n  webhook: ' + form(wh) + '\n  parser:  ' + form(me));
+    // ackText is what the vessel actually reads. Drift = the two copies tell crews different things.
+    // Compare the BODY only — the signatures legitimately differ (TS is typed, the port is not).
+    const ack = (s) => { const m = s.match(/function ackText\([^)]*\)[^{]*\{([\s\S]*?)\n\}/); if (!m) throw new Error('ackText not found — renamed?'); return m[1].replace(/\s+/g, ''); };
+    if (ack(wh) !== ack(me)) throw new Error('ackText drifted between webhook and parser');
+
+    // The five names are a contract across four places: this parser writes them, the webhook writes
+    // them, the SQL creates the columns AND lists them in vw_fuel_rows, and the dashboard reads them.
+    // Rename one and nothing errors — the column just stays blank forever. So check all four.
+    const sql = readFileSync(new URL('./discharge-report.sql', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+    const view = sql.slice(sql.indexOf('CREATE OR REPLACE VIEW'));
+    for (const [k] of DIS_FIELDS) {
+      if (!new RegExp('ADD COLUMN IF NOT EXISTS\\s+' + k + '\\b').test(sql)) throw new Error(`${k} has no column in discharge-report.sql`);
+      if (!new RegExp('f\\.' + k + '\\b').test(view)) throw new Error(`${k} is missing from vw_fuel_rows — the dashboard would never see it`);
+      if (!new RegExp('r\\.' + k + '\\b').test(app)) throw new Error(`${k} is never read in js/app.js — captured but never shown`);
+    }
+  }
+  console.log('parser selftest: OK (incl. discharge + webhook sync)'); process.exit(0);
 }
 
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);

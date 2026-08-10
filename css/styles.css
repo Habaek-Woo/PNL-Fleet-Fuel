@@ -673,31 +673,50 @@ html[data-theme=dark] .themeToggle .ic-sun{opacity:0;transform:rotate(-90deg) sc
 /* smooth color ease when theme flips */
 body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition:background-color .35s ease,color .35s ease,border-color .35s ease}
 /* ===== sliding Sign In / Sign Up auth panel (overlay design) ===== */
-#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
-.auth{position:relative;width:760px;max-width:96vw;min-height:540px;background:var(--surface);border-radius:20px;box-shadow:0 24px 70px -12px rgba(15,23,42,.35);border:1px solid var(--border);overflow:hidden}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px;isolation:isolate}
+/* ambient depth: two slow accent blooms behind the card. Blur+transform only, no image, no layout cost. */
+#gate::before,#gate::after{content:"";position:absolute;width:52vmax;height:52vmax;border-radius:50%;filter:blur(90px);opacity:.34;pointer-events:none;z-index:-1}
+#gate::before{background:radial-gradient(circle,rgba(56,130,246,.55),transparent 70%);top:-18vmax;left:-14vmax;animation:gateDrift 22s ease-in-out infinite}
+#gate::after{background:radial-gradient(circle,rgba(30,58,138,.5),transparent 70%);bottom:-20vmax;right:-16vmax;animation:gateDrift 26s ease-in-out infinite reverse}
+html[data-theme=dark] #gate::before,html[data-theme=dark] #gate::after{opacity:.5}
+@keyframes gateDrift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4vmax,3vmax,0) scale(1.14)}}
+.auth{position:relative;width:820px;max-width:96vw;min-height:560px;background:var(--surface);border-radius:26px;box-shadow:0 40px 90px -30px rgba(15,23,42,.45),0 2px 10px -4px rgba(15,23,42,.12);border:1px solid var(--border);overflow:hidden;animation:authIn .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes authIn{from{opacity:0;transform:translateY(24px) scale(.97);filter:blur(6px)}}
 /* toggle floats over blue overlay OR white form depending on mode — subtle chip reads on both */
-.authTheme{position:absolute;top:12px;right:12px;width:34px;height:34px;z-index:120;border:0;padding:0;border-radius:50%;background:rgba(148,163,184,.22);backdrop-filter:blur(4px)}
+.authTheme{position:absolute;top:14px;right:14px;width:36px;height:36px;z-index:120;border:0;padding:0;border-radius:50%;background:rgba(148,163,184,.24);backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+.authTheme:hover{background:rgba(148,163,184,.4);transform:scale(1.08)}
 /* sign-up slides the form to the right half, so its heading lands under a top-right toggle. Follow the blue overlay to the left. */
 #auth.signup-mode .authTheme{right:auto;left:12px}
-.auth-form{position:absolute;top:0;height:100%;width:50%;display:flex;align-items:center;justify-content:center;transition:transform .6s ease,opacity .6s ease;padding:0 40px;box-sizing:border-box}
+.auth-form{position:absolute;top:0;height:100%;width:50%;display:flex;align-items:center;justify-content:center;transition:transform .72s cubic-bezier(.76,0,.24,1),opacity .48s ease;padding:0 44px;box-sizing:border-box}
 .auth-form form{width:100%;display:flex;flex-direction:column;text-align:left}
 .auth-signin{left:0;z-index:2}
 /* signup form is taller than the box — top-align + scroll so 'Create account' never clips (signin stays centered) */
-.auth-signup{left:0;opacity:0;z-index:1;align-items:flex-start;overflow-y:auto;padding:30px 40px}
+.auth-signup{left:0;opacity:0;z-index:1;align-items:flex-start;overflow-y:auto;padding:30px 44px;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+.auth-signup::-webkit-scrollbar{width:6px}.auth-signup::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}.auth-signup::-webkit-scrollbar-track{background:transparent}
 .auth.signup-mode .auth-signin{transform:translateX(100%);opacity:0;z-index:1}
 .auth.signup-mode .auth-signup{transform:translateX(100%);opacity:1;z-index:5}
-.auth-h{font-size:22px;margin:0 0 14px;color:var(--text)}
-.auth-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-top:10px;display:block}
-.auth-inwrap{position:relative;margin-top:4px}
-.auth-form input[type=text],.auth-form input[type=email],.auth-form input[type=password],.auth-form select{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border2);border-radius:9px;font-size:14px;margin-top:4px;background:var(--surface);color:var(--text)}
-.auth-inwrap input{margin-top:0;padding-right:42px}
-.auth-form input:focus,.auth-form select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.18)}
-.eyebtn{position:absolute;right:0;top:0;height:100%;width:40px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center}
-.auth-row{display:flex;gap:10px}.auth-row>div{flex:1}
-.auth-remember{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:12px;color:var(--muted);cursor:pointer}.auth-remember input{width:auto}
-.auth-btn{margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.02em;box-shadow:0 6px 18px -4px rgba(0,102,204,.5);transition:filter .15s,transform .15s}
-.auth-btn:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+.auth-h{font-size:29px;font-weight:600;margin:0;color:var(--text);letter-spacing:-.028em}
+.auth-sub{margin:6px 0 18px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.auth-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-top:12px;display:block;letter-spacing:.01em}
+.auth-inwrap{position:relative;margin-top:6px}
+.auth-form input[type=text],.auth-form input[type=email],.auth-form input[type=password],.auth-form select{width:100%;box-sizing:border-box;padding:12px 14px;min-height:46px;border:1px solid var(--border2);border-radius:12px;font-size:15px;margin-top:6px;background:var(--hover);color:var(--text);transition:border-color .2s,box-shadow .2s,background .2s}
+.auth-inwrap input{margin-top:0;padding-right:46px}
+.auth-form input:hover,.auth-form select:hover{border-color:var(--muted2)}
+.auth-form input:focus,.auth-form select:focus{outline:none;background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 4px rgba(0,102,204,.16)}
+html[data-theme=dark] .auth-form input:focus,html[data-theme=dark] .auth-form select:focus{box-shadow:0 0 0 4px rgba(91,147,214,.26)}
+.eyebtn{position:absolute;right:0;top:0;height:100%;width:44px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:color .2s}
+.eyebtn:hover{color:var(--accent)}
+.auth-row{display:flex;gap:12px}.auth-row>div{flex:1}
+.auth-remember{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:12.5px;color:var(--muted);cursor:pointer;min-height:24px}
+.auth-remember input{width:auto;height:17px;width:17px;accent-color:var(--accent);cursor:pointer}
+/* primary CTA: gradient + a sheen that sweeps once on hover, spring-ish press. Transform/opacity only. */
+.auth-btn{position:relative;overflow:hidden;margin-top:18px;padding:14px;min-height:50px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--accent),#1e40af);color:var(--accent-fg);font-size:14.5px;font-weight:700;cursor:pointer;letter-spacing:.02em;box-shadow:0 12px 26px -10px rgba(0,102,204,.6),0 1px 0 rgba(255,255,255,.22) inset;transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,filter .2s}
+.auth-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 32%,rgba(255,255,255,.34) 50%,transparent 68%);transform:translateX(-130%);transition:transform .65s ease}
+.auth-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 34px -12px rgba(0,102,204,.65),0 1px 0 rgba(255,255,255,.22) inset}
+.auth-btn:hover:not(:disabled)::after{transform:translateX(130%)}
+.auth-btn:active:not(:disabled){transform:translateY(0) scale(.985)}
 .auth-btn:disabled{opacity:.6;cursor:default}
+.auth-btn:disabled::after{display:none}
 .auth-err{font-size:12px;color:#b42318;margin-top:8px;min-height:14px}
 .auth-mini{font-size:11px;margin-top:3px;min-height:13px}
 .auth-bar{height:6px;border-radius:4px;background:var(--border);margin-top:8px;overflow:hidden}.auth-bar>div{height:100%;width:0;background:#b42318;transition:width .2s,background .2s}
@@ -719,12 +738,26 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .pwdlg-tick{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:#0f7b3f;background:rgba(16,163,74,.14);margin-bottom:12px}
 .pwdlg-x{position:absolute;top:12px;right:14px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
 .pwdlg-x:hover{color:var(--text);background:var(--border)}
-.auth-overlay{position:absolute;top:0;left:50%;width:50%;height:100%;overflow:hidden;transition:transform .6s ease;z-index:100}
+.auth-overlay{position:absolute;top:0;left:50%;width:50%;height:100%;overflow:hidden;transition:transform .72s cubic-bezier(.76,0,.24,1);z-index:100;will-change:transform}
 .auth.signup-mode .auth-overlay{transform:translateX(-100%)}
-.auth-overlay-inner{position:relative;left:-100%;width:200%;height:100%;transform:translateX(0);transition:transform .6s ease;background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 45%,#3882F6 100%);color:var(--accent-fg)}
+/* MORPH: while the panel crosses, it squashes and its corners melt into a blob, then re-form square.
+   Uses the independent `scale` property (not transform) so it composes with the translate above
+   instead of clobbering it — no wrapper element needed. */
+.auth.morphing .auth-overlay{animation:authMorph .72s cubic-bezier(.76,0,.24,1)}
+@keyframes authMorph{
+  0%{border-radius:0;scale:1;filter:blur(0)}
+  45%{border-radius:34% 38% 32% 36%/40% 34% 38% 32%;scale:.89 .955;filter:blur(1.2px)}
+  70%{border-radius:16% 19% 14% 17%/19% 16% 17% 14%;scale:1.025 .992;filter:blur(.35px)}
+  100%{border-radius:0;scale:1;filter:blur(0)}
+}
+.auth-overlay-inner{position:relative;left:-100%;width:200%;height:100%;transform:translateX(0);transition:transform .72s cubic-bezier(.76,0,.24,1);background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 45%,#3882F6 100%);color:var(--accent-fg);overflow:hidden}
 .auth.signup-mode .auth-overlay-inner{transform:translateX(50%)}
-.auth-panel{position:absolute;top:0;height:100%;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px;box-sizing:border-box;transition:transform .6s ease}
-.auth-panel h2{font-size:24px;margin:14px 0 8px}.auth-panel p{font-size:14px;line-height:1.5;opacity:.92;margin:0 0 22px}
+/* aurora + fine dot grid: gives the flat gradient depth and texture. Both purely decorative, pointer-events off. */
+.auth-overlay-inner::before{content:"";position:absolute;inset:-25%;z-index:0;pointer-events:none;background:radial-gradient(38% 42% at 24% 30%,rgba(140,190,255,.42),transparent 62%),radial-gradient(34% 38% at 76% 70%,rgba(56,130,246,.45),transparent 60%);animation:authAurora 20s ease-in-out infinite}
+@keyframes authAurora{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(6%,-4%,0) scale(1.12)}66%{transform:translate3d(-5%,5%,0) scale(1.06)}}
+.auth-overlay-inner::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1.2px) 0 0/22px 22px;-webkit-mask-image:radial-gradient(72% 72% at 50% 50%,#000,transparent);mask-image:radial-gradient(72% 72% at 50% 50%,#000,transparent)}
+.auth-panel{position:absolute;top:0;height:100%;width:50%;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;box-sizing:border-box;transition:transform .72s cubic-bezier(.76,0,.24,1)}
+.auth-panel h2{font-size:27px;font-weight:600;letter-spacing:-.024em;margin:18px 0 8px}.auth-panel p{font-size:14px;line-height:1.55;opacity:.88;margin:0 0 24px;max-width:30ch}
 /* logo: navy mark reads poorly straight on the blue panel, so give it a soft frosted badge — rounded, glowing,
    gently floating. Attractive + legible, without the hard white box it used to sit in. */
 .auth-logo-lg{height:52px;width:auto;padding:14px 18px;border-radius:20px;background:linear-gradient(160deg,#fff,#eef2f9);box-shadow:0 14px 34px -10px rgba(2,20,60,.55),0 0 0 1px rgba(255,255,255,.6) inset,0 0 26px -2px rgba(120,170,255,.45);animation:logofloat 4.2s ease-in-out infinite}
@@ -734,7 +767,9 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
 .auth.signup-mode .auth-panel-left{transform:translateX(0)}
 .auth-panel-right{right:0;transform:translateX(0)}
 .auth.signup-mode .auth-panel-right{transform:translateX(18%)}
-.auth-ghost{background:transparent;border:2px solid var(--accent-fg);color:var(--accent-fg);border-radius:24px;padding:10px 36px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.auth-ghost{background:rgba(255,255,255,.09);backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.7);color:var(--accent-fg);border-radius:26px;padding:12px 38px;min-height:46px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s,transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
+.auth-ghost:hover{background:#fff;color:#12306e;transform:translateY(-2px);box-shadow:0 14px 30px -12px rgba(0,0,0,.6)}
+.auth-ghost:active{transform:translateY(0) scale(.97)}
 /* 561–720px (small tablets): keep the 2-panel slide, just tighter */
 @media(max-width:720px){
   .auth{width:96vw;min-height:540px}
@@ -744,7 +779,7 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
   .auth-panel h2{font-size:20px;margin:10px 0 6px}
   .auth-panel p{font-size:12.5px;margin-bottom:16px}
   .auth-logo-lg{height:46px}
-  .auth-form input,.auth-form select{padding:9px 10px}
+  .auth-form input,.auth-form select{padding:10px 12px}
   .auth-links{flex-direction:column;gap:4px}
 }
 /* ≤560px (phones): drop the cramped side-by-side. Stack into a full-width card:
@@ -769,8 +804,17 @@ body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition
   .auth.signup-mode .auth-signin{display:none}
   .auth.signup-mode .auth-signup{display:flex;opacity:1;transform:none}
   .auth-signin,.auth.signup-mode .auth-signup{animation:authSlide .4s ease}
+  .auth-form input,.auth-form select{font-size:16px} /* 16px = no iOS focus zoom */
+  .auth.morphing .auth-overlay{animation:none} /* stacked layout: nothing crosses, so nothing to morph */
 }
 @keyframes authSlide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+/* motion opt-out: kill the ambient drift, the morph and the card entrance; the panels still swap instantly. */
+@media (prefers-reduced-motion:reduce){
+  #gate::before,#gate::after,.auth-overlay-inner::before{animation:none}
+  .auth{animation:none}
+  .auth.morphing .auth-overlay{animation:none}
+  .auth-form,.auth-overlay,.auth-overlay-inner,.auth-panel{transition-duration:.01ms}
+}
 
 /* Animated theme flip (View Transitions API) — circular blurred mask wipe on the Light/Dark toggle. Wired by js/theme.js. */
 ::view-transition-group(root){animation-timing-function:cubic-bezier(.16,1,.3,1)} /* expo-out */

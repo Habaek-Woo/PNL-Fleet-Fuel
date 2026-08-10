@@ -55,6 +55,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="auth-form auth-signin">
     <form onsubmit="enter();return false">
       <h2 class="auth-h">Sign In</h2>
+      <p class="auth-sub">Welcome back. Open your fleet fuel dashboard.</p>
       <label for="signinEmail" class="auth-lbl">Email</label>
       <input id="signinEmail" type="email" name="email" autocomplete="email" inputmode="email" autofocus oninput="var g=document.getElementById('gerr');if(g)g.textContent='';">
       <label for="pw" class="auth-lbl">Password</label>
@@ -87,6 +88,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="auth-form auth-signup">
     <form onsubmit="createAccount();return false">
       <h2 class="auth-h">Create Account</h2>
+      <p class="auth-sub">A few details and you're on board.</p>
       <div class="auth-row"><div><label class="auth-lbl">First name</label><input id="caFirst" type="text" autocomplete="given-name"></div><div><label class="auth-lbl">Last name</label><input id="caLast" type="text" autocomplete="family-name"></div></div>
       <label class="auth-lbl">Role</label>
       <!-- ponytail: self-signup offers ops/charterer only (both non-privileged). Admin is granted server-side via app_metadata — see enter(). -->
@@ -150,6 +152,8 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
       <span><label>Start date</label><br><input id="cStart" type="text" class="fin dp" placeholder="Pick a date"></span>
       <span><label>End (blank=ongoing)</label><br><input id="cEnd" type="text" class="fin dp" placeholder="Ongoing"></span>
       <span><label>Charterer</label><br><input id="cCharterer" type="text" class="fin" placeholder="e.g. Shell (optional)"></span>
+      <span><label>Warranted speed (kn)</label><br><input id="cSpeed" type="number" step="0.1" min="0" class="fin" placeholder="from the FN — blank = use service speed"></span>
+      <span><label>Allowance (kn)</label><br><input id="cSpeedTol" type="number" step="0.1" min="0" class="fin" placeholder="blank = 0.5"></span>
       <span><label>Note</label><br><input id="cNote" type="text" class="fin" placeholder="optional — stays out of Fleet status"></span>
       <span><label>Remarks</label><br><input id="cRemarks" type="text" class="fin" placeholder="internal — not shown in any table"></span>
       <button class="btn" id="cBtn" onclick="submitCharter()">Add period</button>
@@ -175,6 +179,7 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
   <div class="panel" data-tab="analytics"><h2><img src="asset/anomaly-icon.png" alt="" class="h2ico">Anomaly watch — catch it now</h2><div class="note">Every report scanned for red flags: high burn while on standby, excess burn at sea (possible dumping en route), fuel gone beyond what was reported, unexplained ROB jumps, and <b>Report ≠ GPS</b> — where the crew’s reported status doesn’t match the GPS track (only for GPS-fitted vessels; auto-covers each one as its tracker comes online). Click a row to drill in.</div><div id="anom"></div></div>
   <div class="panel" data-tab="kpi"><h2><img src="asset/repeat-offenders-icon.png" alt="" class="h2ico">Repeat offenders</h2><div class="note">Vessels the anomaly watch flags most often — your watch-list. 2+ flags to appear; <b>Critical</b> = severity-3 flags. Click a row to drill in.</div><div id="repeatOff"></div></div>
   <div class="panel" data-tab="voyage"><h2><img src="asset/fuel-icon-voyage.png" alt="" class="h2ico">Fuel per voyage</h2><div class="note">Fuel consumed per vessel per voyage number. Distance auto-pulled from the GPS track (where a tracker exists); <b>L/nm</b> is the efficiency. Click a bar or row to focus that vessel.</div><div id="voyQuick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px"></div><div class="chartbox" style="height:300px"><canvas id="voyBar"></canvas></div><div id="fuelVoyage" style="margin-top:12px"></div></div>
+  <div class="panel" data-tab="voyage"><h2><img src="asset/ship-icon.png" alt="" class="h2ico">Speed performance — underway</h2><div class="note">Average speed the vessel actually made while <b>underway</b>, against the figure it is held to. Only stretches where two consecutive reports both say <i>at sea</i> are counted, so time at berth or anchor never flatters the figure. Distance comes from the GPS track — the crew is not asked to report speed. The <b>Target</b> column shows which yardstick was used: <span class="exptag">FN</span> = the warranted speed on the charter period covering those legs, where a shortfall is a <b>contract</b> matter; <span class="exptag">service</span> = the vessel's own service speed, where a shortfall is a slow passage and <b>not</b> a breach. Worst shortfall first; click a row to drill into that vessel.</div><div id="spdPerf"></div></div>
   <div class="panel cadetok" data-tab="kpi"><h2><img src="asset/report-compliance.png" alt="" class="h2ico">Reporting compliance</h2><div class="note">Report-day coverage per vessel over the selected window — days actually reported vs days in range. Low % = reporting gaps to chase.</div><div id="compliance"></div></div>
   <div class="panel" data-tab="kpi"><h2><img src="asset/vessel-anomaly-icon.png" alt="" class="h2ico">Vessel anomaly tracker — improving or not</h2><div class="note">Anomaly count in the recent half of the window vs the earlier half. <b style="color:#1a7f43">▼ Improving</b> · <b style="color:#b42318">▲ Worsening</b>.</div><div id="anomTrend"></div></div>
   <div class="panel" data-tab="kpi"><h2><img src="asset/fleet-health-icon.png" alt="" class="h2ico">Fleet health</h2><div class="note">Are we winning this week? Open flags now vs last week, and how many flags get handled.</div><div id="fleetHealth"></div></div>

@@ -49,8 +49,10 @@ function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CH
     .slice().sort(function(a,b){var ac=+new Date(a.created_at||a.start_date+'T00:00:00Z'),bc=+new Date(b.created_at||b.start_date+'T00:00:00Z');return (bc-ac)||((b.id||0)-(a.id||0));}); // newest submission on top; created_at is preserved on edit so editing never reorders a row
   var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
   var pg=pageWrap('charter',rowsF,15);
-  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th>'+(IS_ADMIN?'<th>Charterer</th>':'')+'<th>Start</th><th>End</th><th>Note</th><th>Created</th><th>Last edit</th><th></th></tr></thead><tbody>';
-  pg.rows.forEach(function(c){var when=c.updated_at,av=c.updated_avatar?'<img class="edit-av" src="'+c.updated_avatar+'" alt="">':(c.updated_by?'<span class="edit-av edit-av-i">'+initialsOf(c.updated_by)+'</span>':''),edit=when?'<div class="editcell">'+av+'<span class="hint">'+esc(c.updated_by||'—')+'<br>'+new Date(when).toLocaleString()+'</span></div>':'<span class="hint">—</span>';h+='<tr><td>'+esc(c.vessel)+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td>'+(IS_ADMIN?'<td>'+(c.charterer?esc(c.charterer):'—')+'</td>':'')+'<td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+esc(c.note||'—')+'</td><td class="hint">'+(c.created_at?new Date(c.created_at).toLocaleDateString():'—')+'</td><td>'+edit+'</td><td>'+(c.remarks?'<span title="'+String(c.remarks).replace(/</g,'&lt;').replace(/"/g,'&quot;')+'" onclick="showRemarks()" style="cursor:pointer;margin-right:8px" aria-label="View all remarks">📝</span>':'')+'<a class="rowbtn" href="#" onclick="editCharter('+c.id+');return false;">'+ICON_EDIT+'Edit</a><a class="rowbtn danger" href="#" onclick="delCharter('+c.id+');return false;">'+ICON_DEL+'Remove</a></td></tr>';});
+  var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Warranted speed</th>'+(IS_ADMIN?'<th>Charterer</th>':'')+'<th>Start</th><th>End</th><th>Note</th><th>Created</th><th>Last edit</th><th></th></tr></thead><tbody>';
+  // Warranted speed is what the Speed performance panel judges against — show it here or it is
+  // invisible without opening Edit on every row. "—" means that panel falls back to service speed.
+  pg.rows.forEach(function(c){var spd=c.speed_kn!=null?(+c.speed_kn).toFixed(1)+' kn'+(c.speed_tol_kn!=null?' <span class="hint">±'+(+c.speed_tol_kn).toFixed(1)+'</span>':''):'<span class="hint">—</span>',when=c.updated_at,av=c.updated_avatar?'<img class="edit-av" src="'+c.updated_avatar+'" alt="">':(c.updated_by?'<span class="edit-av edit-av-i">'+initialsOf(c.updated_by)+'</span>':''),edit=when?'<div class="editcell">'+av+'<span class="hint">'+esc(c.updated_by||'—')+'<br>'+new Date(when).toLocaleString()+'</span></div>':'<span class="hint">—</span>';h+='<tr><td>'+esc(c.vessel)+'</td><td>'+(lbl[c.status]||c.status)+'</td><td>'+(c.charter_type||'—')+'</td><td>'+spd+'</td>'+(IS_ADMIN?'<td>'+(c.charterer?esc(c.charterer):'—')+'</td>':'')+'<td>'+c.start_date+'</td><td>'+(c.end_date||'ongoing')+'</td><td>'+esc(c.note||'—')+'</td><td class="hint">'+(c.created_at?new Date(c.created_at).toLocaleDateString():'—')+'</td><td>'+edit+'</td><td>'+(c.remarks?'<span title="'+String(c.remarks).replace(/</g,'&lt;').replace(/"/g,'&quot;')+'" onclick="showRemarks()" style="cursor:pointer;margin-right:8px" aria-label="View all remarks">📝</span>':'')+'<a class="rowbtn" href="#" onclick="editCharter('+c.id+');return false;">'+ICON_EDIT+'Edit</a><a class="rowbtn danger" href="#" onclick="delCharter('+c.id+');return false;">'+ICON_DEL+'Remove</a></td></tr>';});
   box.innerHTML=h+'</tbody></table>'+pg.nav;}
 function showRemarks(){var esc=function(s){return String(s==null?'':s).replace(/</g,'&lt;');};
   var rows=(CHARTERS||[]).filter(function(c){return c.remarks;});
@@ -63,16 +65,18 @@ function submitCharter(){var v=$('cVessel').value,st=$('cStatus').value,ty=$('cT
   if(!isISODate(s)||(e&&!isISODate(e))){msg.style.color='#b42318';msg.textContent='Dates must be YYYY-MM-DD';return;}
   if(e&&e<s){msg.style.color='#b42318';msg.textContent='End date is before the start date';return;} // ISO dates compare correctly as strings
   msg.style.color='#6b7686';msg.textContent='Saving…';
-  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,charterer:ch,note:n,remarks:rm,updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
+  var body={vessel:v,status:st,charter_type:ty,start_date:s,end_date:e||null,charterer:ch,note:n,remarks:rm,
+    speed_kn:($('cSpeed')?$('cSpeed').value:''),speed_tol_kn:($('cSpeedTol')?$('cSpeedTol').value:''), // blank/0 → null server-side; never judged against 0
+    updated_by:(sessionStorage.getItem('pnlname')||sessionStorage.getItem('pnlrole')||'unknown'),updated_avatar:myAvatar()},method='POST';
   if(EDITCH){body.id=EDITCH;method='PATCH';}
   authFetch(CHARTERAPI,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json();}).then(function(d){if(d.error){msg.style.color='#b42318';msg.textContent=d.error;return;}msg.style.color='#1a7f43';msg.textContent='Saved ✓ updating dashboard…';cancelCharterEdit();loadCharters().then(load);rtPing();}).catch(function(){msg.style.color='#b42318';msg.textContent='Failed';});}
-function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';setDate('cStart',c.start_date);setDate('cEnd',c.end_date);if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';if($('cRemarks'))$('cRemarks').value=c.remarks||'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
+function editCharter(id){var c=CHARTERS.filter(function(x){return x.id===id;})[0];if(!c)return;EDITCH=id;$('cVessel').value=c.vessel;$('cStatus').value=c.status;$('cType').value=c.charter_type||'';setDate('cStart',c.start_date);setDate('cEnd',c.end_date);if($('cCharterer'))$('cCharterer').value=c.charterer||'';$('cNote').value=c.note||'';if($('cRemarks'))$('cRemarks').value=c.remarks||'';if($('cSpeed'))$('cSpeed').value=c.speed_kn!=null?c.speed_kn:'';if($('cSpeedTol'))$('cSpeedTol').value=c.speed_tol_kn!=null?c.speed_tol_kn:'';$('cBtn').textContent='Update period';$('cMsg').style.color='#6b7686';$('cMsg').textContent='Editing — change fields then Update';window.scrollTo({top:$('cVessel').getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'});}
 // .dp inputs are flatpickr-owned: writing .value alone leaves the calendar showing the old month, so route every programmatic write through here
 function setDate(id,v){var el=$(id);if(!el)return;if(el._flatpickr)el._flatpickr.setDate(v||'',false);else el.value=v||'';}
 // the date fields are type=text under flatpickr, so the browser no longer validates them. Real calendar date, not just the shape.
 function isISODate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;var d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
-function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';setDate('cStart','');setDate('cEnd','');if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';}
+function cancelCharterEdit(){EDITCH=null;if($('cBtn'))$('cBtn').textContent='Add period';setDate('cStart','');setDate('cEnd','');if($('cCharterer'))$('cCharterer').value='';if($('cNote'))$('cNote').value='';if($('cRemarks'))$('cRemarks').value='';if($('cSpeed'))$('cSpeed').value='';if($('cSpeedTol'))$('cSpeedTol').value='';}
 function delCharter(id){if(!id)return;authFetch(CHARTERAPI+'?id='+id,{method:'DELETE'}).then(function(){loadCharters().then(load);rtPing();});}
 // Officer dropdown, shared by the Fix dialog and the anomaly Acknowledge row: assigned officers
 // for this vessel (the usual one pre-selected) + Cadet/Admin. `lead` is the placeholder option label.
@@ -498,20 +502,26 @@ function openAvatarUpload(){if($('avModal'))return;var cur=myAvatar(),name=sessi
 // changelog. roles: which views an entry is relevant to ('all' = everyone). admin sees every entry regardless.
 // t: entry type — 'new' (added/feature), 'fix' (bug fix), 'up' (improved/polish). Rendered as a coloured badge.
 var UPDATES=[
+  {date:'2026-08-10',t:'new',title:'The bot now answers the vessel back',roles:['all'],note:'Until now the bot read every message in silence. A report it could not understand was simply dropped — no vessel name it recognised, or no fuel figure it could read — and the crew had no way of knowing, because silence looked exactly like success. That is how about twenty reports were lost before anyone noticed.<br><br>The bot now replies to each report in the group, as a reply to that message. A report that lands gets “<b>Recorded — ROB 23,900 L</b>”, so the crew can see their figure was read and read correctly. A report that does not land is told why, in the words the crew needs: which vessel it is, or the fuel line it could not find. It only answers messages that are trying to be a report — ordinary conversation in the group is ignored.<br><br>There is also a <b>/discharge</b> command. Send it in the group and the bot replies with the blank discharging form to copy, and a filled-in example underneath. When a discharging report arrives with some of the five points missing, the reply names exactly which ones and asks for those lines back. That is the part that reduces errors — a form nobody checks just produces neatly formatted wrong answers.'},
+  {date:'2026-08-10',t:'fix',title:'Vessel position no longer runs into the location',roles:['all'],note:'Some reports write the place and the position on the same line — “NAVOTAS ANCHORAGE, LAT. 14°38.505N LONG. 120°56.424E”. Reports that use a “Location:” label already had the position trimmed off, but the ones that do not use a label kept the whole string, so a few rows in the Report log showed the coordinates jammed into the Location column and stood three lines tall. Both styles are now trimmed the same way. Only the display value changes; no report and no figure was altered.'},
+  {date:'2026-08-10',t:'new',title:'Discharging reports — the five points are now captured',roles:['all'],note:'Ops asked that discharging operations be reported, not just fuel. The system now reads five points out of a vessel’s message and keeps them against that report: the cargo pump and engine used, the spare pump and engine with when they were last used, the in-transit figures before discharging started, the manifold pressure, and the discharge rate. They appear as a <b>Discharging</b> section when you open a report, and only on reports that actually carry them — an ordinary daily report shows nothing extra rather than five dashes.<br><br>The figures are stored exactly as the crew wrote them, units and all. “4.5 BAR” and “350 M3/HR” are kept as written rather than converted to a bare number, because crews are not consistent about units and a wrong guess would quietly corrupt a figure that is a contract matter. A point the crew left blank is recorded as not stated, so an unanswered question stays visibly unanswered instead of looking like it was answered with nothing.<br><br>No vessel is sending these yet — the labels the system reads are the template the crews will be given, so the form they fill in and the thing that reads it are the same specification. Getting that template into every vessel’s Telegram group, with the bot confirming or rejecting each submission, is the next piece of work.'},
+  {date:'2026-08-10',t:'new',title:'Speed performance — is the vessel making the speed it should?',roles:['all'],note:'The dashboard has only ever watched fuel. It now watches the speed obligation too. A new panel under Voyages shows, per vessel, the average speed actually made <b>while underway</b> against the figure that vessel is held to, with the difference and a plain verdict. Worst shortfall is listed first, so the vessel costing money is at the top.<br><br>The panel is careful about <b>which</b> figure it judges against, because the two mean very different things. Where a warranted speed has been entered on the charter period covering those legs — the figure from the Fixture Note — the target is tagged <b>FN</b> and a shortfall reads “Below contract”. Where no fixture figure exists, it falls back to the vessel’s own service speed, tags the target <b>service</b>, and a shortfall reads “Below service speed” — a slower passage, not a breach of anything. The panel tells you underneath how many vessels are being judged on service speed only, so you know where the fixture figures are still missing.<br><br>Two things make the measurement itself trustworthy: only stretches where two consecutive reports both say the vessel was at sea are counted, so hours at berth or anchor can never drag the average down and make a vessel look slow when it was not; and the distance comes from the GPS track the system already records, so the crew is never asked to report speed and there is no new field for them to mistype. A vessel with no figure of either kind still shows its actual speed but is never judged, and one with no GPS cover for those legs reads “—” rather than being counted as zero. Warranted speed and its allowance are entered per charter period in <b>Charter / hire status</b>.'},
+  {date:'2026-08-10',t:'up',title:'Charter vessel list now follows the ops board order',roles:['all'],note:'The vessel dropdown in Charter / hire status used to be in alphabetical order, so vessels that sit together on the ops board — the Phil boats, the deck barges — were scattered down the list and you had to hunt for the one you wanted. It now runs in the same order the board does: Bariles, Balyena, Modesto, then the P. boats, the barges, the Phil fleet, and so on. The names are also shown in capitals so they read at a glance. Only the dropdown changed — nothing about how a charter status is saved or displayed anywhere else is different, and a vessel added later that isn’t in the order list still appears, at the end.'},
+  {date:'2026-08-10',t:'up',title:'New sign-in screen',roles:['all'],note:'The sign-in and create-account screens have been redesigned. Switching between Sign In and Sign Up is no longer a plain slide — the blue panel squashes and rounds into a soft shape as it crosses, then settles, and the fields behind it fade in one after another. The rest is comfort: bigger heading with a line telling you where you are, taller and easier-to-hit boxes for email and password, a clearer button, and a soft moving glow behind the card. Everything is skipped automatically if your device is set to reduce motion, and the phone layout still stacks the panel above the form as before.'},
   {date:'2026-07-22',t:'up',title:'Removed the Fuel cost card and the Fuel price book panel',roles:['admin'],note:'The “Fuel cost” peso card in the top summary row and the whole “Fuel price book” editor panel have been taken off the dashboard for now. Cost figures elsewhere still price each litre by the date it was burned using the prices already on record — the pricing engine is untouched, only the on-screen price editor and the total-cost card are gone.'},
   {date:'2026-07-22',t:'up',title:'Removed the Off-hire burn summary card',roles:['admin'],note:'The red “Off-hire burn” peso card in the top summary row has been taken off — it’s not a figure the team needs front-and-centre right now. The full Off-hire / drydock burn breakdown table further down the dashboard is unchanged.'},
-  {date:'2026-07-20',t:'improved',title:'Report log search now looks inside the original message',roles:['all'],note:'The search box in the Report log used to match only the columns you can see — vessel, location, who reported, status, fuel and source. It now also searches the crew’s original Telegram message, plus the voyage number, the sender and any note left on a correction. So you can search for a term like EOSP, a port the system never managed to pull out into the Location column, or a name mentioned in the narrative, and still find the report. Searching stays instant; nothing is sent to the server.'},
+  {date:'2026-07-20',t:'up',title:'Report log search now looks inside the original message',roles:['all'],note:'The search box in the Report log used to match only the columns you can see — vessel, location, who reported, status, fuel and source. It now also searches the crew’s original Telegram message, plus the voyage number, the sender and any note left on a correction. So you can search for a term like EOSP, a port the system never managed to pull out into the Location column, or a name mentioned in the narrative, and still find the report. Searching stays instant; nothing is sent to the server.'},
   {date:'2026-07-20',t:'new',title:'Mark an anomaly “reviewed” without changing anything',roles:['all'],note:'Until now the only way to clear a flagged report off the open list was to Fix it, which forced you to change the ROB — so a flag you had checked and found perfectly correct (rang the vessel, looked at the GPS, the figure is right) stayed showing as “Open” forever, and dragged down the officer’s open-flag count. The anomaly box now has a “Mark reviewed” line: type the reason, pick who checked it, and it records that the flag was handled without touching a single figure. The report then reads as Handled, the officer scorecard counts it, and the reason is written to the same audit trail as a real correction — so “who cleared this and why” is on the record even when no number changed.'},
   {date:'2026-07-20',t:'new',title:'Audit trail — every correction is now recorded, with its before value',roles:['admin'],note:'Until now a corrected report only kept the last edit: the previous ROB was overwritten, a second correction erased the first, and the name against it was whatever was typed in the box — anyone signed in could put anyone’s name there. Since this system is used to judge whether fuel went missing, that record is evidence, so it now has to be solid. Every correction writes a permanent entry recording what changed from what to what, the account that was actually signed in (taken from the login, so it cannot be typed in or faked), and separately the officer chosen in the dialog. The Edit monitor shows all of it, and marks the row when the signed-in account and the named officer do not match — not an accusation, since shared machines are normal, just something worth seeing. Entries can never be edited or deleted, only added.'},
-  {date:'2026-07-20',t:'improved',title:'Crew message now shows a finished example to copy',roles:['all'],note:'The message for the crew used to say things like “please put this label on the line”, which is only clear if you already know the format. It now shows the actual finished lines, built from that vessel’s own figures, between two dividers so the crew can copy them straight across — for example “CURRENT ROB” on one line with “FO:  2,806 L” underneath. It spells out that CURRENT ROB is a heading with the litres on the line below, since that is the one place the same-line rule does not apply and it caused most of the confusion. When the report was flagged for a reason the crew cannot fix by reformatting, the note quotes what the office system actually said and asks them to confirm the fuel figure and what the vessel was doing.'},
+  {date:'2026-07-20',t:'up',title:'Crew message now shows a finished example to copy',roles:['all'],note:'The message for the crew used to say things like “please put this label on the line”, which is only clear if you already know the format. It now shows the actual finished lines, built from that vessel’s own figures, between two dividers so the crew can copy them straight across — for example “CURRENT ROB” on one line with “FO:  2,806 L” underneath. It spells out that CURRENT ROB is a heading with the litres on the line below, since that is the one place the same-line rule does not apply and it caused most of the confusion. When the report was flagged for a reason the crew cannot fix by reformatting, the note quotes what the office system actually said and asks them to confirm the fuel figure and what the vessel was doing.'},
   {date:'2026-07-20',t:'new',title:'Flagged reports now explain themselves, with a message for the crew',roles:['all'],note:'The ⚠ beside a vessel in the Report log told you something was wrong but never what. Opening that report now starts with a “Why this report is flagged” panel: each reason in plain words — no location, a figure the AI thinks is wrong, a status that contradicts the message, a low-confidence read, or fields that could not be read — and the AI’s own reading of the message in its own words, with its confidence. Underneath is a ready-made message for the crew that names the exact labels they should type, such as “DATE:” and “CURRENT ROB / FO:”, with a Copy button so you can paste it straight into the vessel’s Telegram group without retyping anything. Reports that are not flagged show no panel.'},
   {date:'2026-07-20',t:'fix',title:'Format check stopped crying wolf on blank optional lines',roles:['all'],note:'The first version highlighted every label that had nothing after it. On a normal arrival report that meant Speed, rpm, Co, DTG and ETA all lit up amber — a vessel in port has none of those, so the blanks were correct and six warnings appeared for nothing. It also flagged a second blank “Date:” further down while the Date chip said the date was read fine, which was simply contradictory. A blank line is now highlighted only when it maps to a field the dashboard needs and that field genuinely came back empty. Lines with numbers in the label, like “AE1 RH:”, are recognised the same as any other, so the marking is consistent.'},
-  {date:'2026-07-20',t:'improved',title:'Original message is now a proper card, with a Copy button',roles:['all'],note:'The crew’s message sits in a framed card with a title bar showing who sent it, how many lines it has and how many fields were read, plus a Copy button that puts the original text on your clipboard — handy for pasting back into Telegram when you need to query a report. Line numbers now have a gutter rule, the section headings carry small icons, and the panels fade in one after another when the page opens. A line missing its value pulses twice to catch your eye, then settles. All motion is skipped if your system is set to reduce motion.'},
-  {date:'2026-07-20',t:'improved',title:'Report detail reads like a report, not a list',roles:['all'],note:'The extracted data used to be one flat list of thirteen rows where the ROB reading looked exactly as important as “Source: bot”. It now opens with the three figures you actually came for — ROB, location and status — as cards across the top, with the hire status tucked under the status card. Everything else is grouped under Vessel, Report, Cost and System headings, so you can find a field without reading all thirteen. Nothing was removed; timestamps and money now line up in a column instead of jittering.'},
+  {date:'2026-07-20',t:'up',title:'Original message is now a proper card, with a Copy button',roles:['all'],note:'The crew’s message sits in a framed card with a title bar showing who sent it, how many lines it has and how many fields were read, plus a Copy button that puts the original text on your clipboard — handy for pasting back into Telegram when you need to query a report. Line numbers now have a gutter rule, the section headings carry small icons, and the panels fade in one after another when the page opens. A line missing its value pulses twice to catch your eye, then settles. All motion is skipped if your system is set to reduce motion.'},
+  {date:'2026-07-20',t:'up',title:'Report detail reads like a report, not a list',roles:['all'],note:'The extracted data used to be one flat list of thirteen rows where the ROB reading looked exactly as important as “Source: bot”. It now opens with the three figures you actually came for — ROB, location and status — as cards across the top, with the hire status tucked under the status card. Everything else is grouped under Vessel, Report, Cost and System headings, so you can find a field without reading all thirteen. Nothing was removed; timestamps and money now line up in a column instead of jittering.'},
   {date:'2026-07-20',t:'fix',title:'Pop-up windows stayed white in dark mode',roles:['all'],note:'The report detail page, the “Correct report” box and the anomaly box were built with fixed light colours, so they stayed white and glaring even with dark mode on. All three now follow the theme. The original Telegram message keeps its dark background in both themes on purpose — it is a verbatim copy of what the crew sent, not part of the dashboard.'},
   {date:'2026-07-20',t:'new',title:'Report detail now checks the message format',roles:['all'],note:'Opening a report with “view” now shows a format review above the original Telegram message. A row of chips says, field by field, whether the crew sent it properly: green means the label was there and the value was read, amber means the value was recovered by a fallback because the standard label was missing, red means nothing could be read at all. A summary line spells out what went wrong, and any label sent with no value after it — “DATE:” followed by nothing — is highlighted directly on that line in the message, with line numbers so you can point the crew at it. The message itself is unchanged; this only marks it up.'},
   {date:'2026-07-20',t:'new',title:'Export any table to Excel, CSV or PDF',roles:['all'],note:'Every panel that shows a table now has Excel, CSV and PDF buttons in its heading. All three export exactly what is on screen, so whatever Company, Vessel, Period and Fuel filters you have set are already applied. Excel gives a proper .xlsx workbook: titled header band, frozen headers, filter dropdowns, banded rows and sized columns — and figures come through as real numbers, money and dates, so you can sum and sort them straight away instead of retyping. CSV is the plain version. PDF opens your browser’s print dialog with just that one table on the page, where you choose “Save as PDF”. Nothing is sent anywhere; every file is built inside your browser.'},
-  {date:'2026-07-20',t:'improved',title:'“Forgot password” now opens a proper dialog',roles:['all'],note:'Asking for a password-reset link used to pop up the browser’s plain grey prompt box. It now opens a styled dialog that matches the sign-in screen, pre-fills whatever email you already typed, shows validation and network errors inline instead of in an alert, and closes with Esc or the × button. Same change applies to resending a confirmation link.'},
+  {date:'2026-07-20',t:'up',title:'“Forgot password” now opens a proper dialog',roles:['all'],note:'Asking for a password-reset link used to pop up the browser’s plain grey prompt box. It now opens a styled dialog that matches the sign-in screen, pre-fills whatever email you already typed, shows validation and network errors inline instead of in an alert, and closes with Esc or the × button. Same change applies to resending a confirmation link.'},
   {date:'2026-07-18',t:'new',title:'Reports that need a second look are flagged',roles:['all'],note:'The Report log now marks any report that is missing its location or that the AI reader judged odd (a possible data error, a status that doesn’t match the report, or low confidence) with a ⚠ badge, shows a “N need review” count, and has a “⚠ Needs review” filter to list just those. It never changes any figure — it only surfaces what a person should check. The AI part fills in as the reader catches up on older reports.'},
   {date:'2026-07-18',t:'new',title:'Rejected reports now raise an alarm',roles:['all'],note:'When a crew copy-pastes a previous report and forgets to update the TIME, the second report claims the same slot and used to be discarded silently — about 20 reports were lost this way. The pipeline now spots a rejected report whose figures differ from the one already stored and pushes a Telegram notice to the ops group naming the vessel and the time slot, so someone can ask the crew to resend with the correct TIME.'},
   {date:'2026-07-18',t:'fix',title:'“Unexplained loss” works again on live reports',roles:['all'],note:'The crews write their engine fuel consumption in every report, but the reader only ever took the ROB figure — so “Unexplained loss” and “Boilerplate reporting” had no burn figure to compare against and quietly showed nothing for every report since the bot took over. Consumption is now read from all report styles and filled in on past reports too. Flagged gaps still need checking by eye: a report filed under the wrong time can look like a loss when it is not.'},
@@ -711,6 +721,86 @@ var VSPEC={};
 function maxBurnLph(v){var s=VSPEC[v];if(!s)return 0;return (+s.me||0)+(+s.aux_sea||0)+(+s.pump||0);}
 function expStandbyLph(v){var s=VSPEC[v];if(!s||s.aux_port==null)return null;return +s.aux_port||0;}
 function expSailLph(v){var s=VSPEC[v];if(!s)return null;return (+s.me||0)+(+s.aux_sea||0);}
+// ---- Speed vs the figure the vessel is held to ------------------------------------------------
+// Underway average only: a pair of consecutive reports counts only when BOTH are "sea", so berth,
+// anchor and drydock time never dilute the figure. Distance comes from the GPS track already loaded
+// for the map, so the crew is never asked to report speed — no new field for them to mistype.
+// MAXGAP drops pairs straddling a reporting hole — 3 days between two "sea" reports is not one leg.
+//
+// TWO DIFFERENT YARDSTICKS, and the wording must follow which one was used:
+//   fn      — speed_kn warranted in the Fixture Note for the charter period covering the leg.
+//             Falling short of THIS is a contract matter, so the verdict says "Below contract".
+//   service — vessels.speed, the hull's own service speed. Three flat tiers across the fleet, the
+//             same whoever charters it. Falling short is a slow vessel, NOT a breach, so the verdict
+//             says "Below service speed". Never call this one a contract shortfall.
+// ponytail: one yardstick per vessel per window, resolved at the LAST underway leg counted. A window
+// spanning two charters with different warranties reports the later one — split per period when a
+// vessel actually changes fixture mid-window often enough to matter.
+var SPEED_TOL=0.5,SPEED_MAXGAP_H=36,SPEED_MINHRS=3;
+function reqSpeed(v){var s=VSPEC[v];return s&&s.speed!=null&&+s.speed>0?+s.speed:null;}
+// FN figure for the period covering `onDate`, else the vessel's service speed, else nothing.
+function speedTarget(v,onDate){
+  var c=onDate?curCharter(v,onDate):null,fn=c&&+c.speed_kn>0?+c.speed_kn:null;
+  if(fn!=null)return {req:fn,tol:(c.speed_tol_kn!=null&&+c.speed_tol_kn>0)?+c.speed_tol_kn:SPEED_TOL,src:'fn',ch:c};
+  var sv=reqSpeed(v);
+  return sv!=null?{req:sv,tol:SPEED_TOL,src:'service',ch:null}:{req:null,tol:SPEED_TOL,src:null,ch:null};
+}
+function speedRows(rs){
+  var g={};rs.forEach(function(r){if(r.vessel)(g[r.vessel]=g[r.vessel]||[]).push(r);});
+  var out=[];
+  for(var v in g){
+    var a=g[v].slice().sort(function(x,y){return new Date(x.report_ts)-new Date(y.report_ts);});
+    var nm=0,hrs=0,gaps=0,lastLeg=null;
+    for(var i=1;i<a.length;i++){
+      if(a[i-1].leg_status!=='sea'||a[i].leg_status!=='sea')continue;
+      var t0=+new Date(a[i-1].report_ts),t1=+new Date(a[i].report_ts),h=(t1-t0)/3600000;
+      if(!(h>0)||h>SPEED_MAXGAP_H)continue;
+      lastLeg=a[i].report_ts; // latest underway leg seen, judged or not — picks the yardstick below
+      var d=gpsDistBetween(v,t0,t1);
+      if(d==null){gaps++;continue;} // underway, but no GPS cover for that stretch
+      nm+=d;hrs+=h;
+    }
+    if(!hrs&&!gaps)continue; // never underway in this window — nothing to judge
+    var tg=speedTarget(v,lastLeg?String(lastLeg).slice(0,10):null),act=hrs>=SPEED_MINHRS?nm/hrs:null;
+    out.push({v:v,req:tg.req,tol:tg.tol,src:tg.src,act:act,nm:nm,hrs:hrs,gaps:gaps,
+      diff:(tg.req!=null&&act!=null)?act-tg.req:null});
+  }
+  // worst shortfall first — the vessel costing money is the one to call. Unjudgeable rows sink.
+  return out.sort(function(x,y){return (x.diff==null?1e9:x.diff)-(y.diff==null?1e9:y.diff);});
+}
+function speedState(r){if(r.req==null||r.act==null)return null;
+  var tol=r.tol||SPEED_TOL;
+  if(r.act>=r.req-tol)return 'ok';
+  return r.act>=r.req-2*tol?'warn':'hot';}
+function speedWhy(r,st){
+  if(st){var fn=r.src==='fn';
+    return {ok:fn?'Meets contract':'Meets service speed',warn:'Marginal',
+            hot:fn?'Below contract':'Below service speed'}[st];}
+  if(r.req==null)return 'No speed on record';
+  return r.gaps?'No GPS cover for these legs':'Too little underway time';
+}
+// The basis has to be visible: "Below contract" and "Below service speed" carry very different weight.
+function speedBasis(r){
+  if(r.src==='fn')return ' <span class="exptag">FN</span>';
+  return r.src==='service'?' <span class="exptag">service</span>':'';
+}
+function renderSpeed(rs){var box=$('spdPerf');if(!box)return;
+  var rows=speedRows(rs);
+  if(!rows.length){box.innerHTML='<div class="hint">No underway legs in this window — a vessel needs two consecutive reports both marked at sea.</div>';return;}
+  var noReq=rows.filter(function(r){return r.req==null;}).length;
+  var body=rows.map(function(r){
+    var st=speedState(r),num=function(x,d){return x==null?'<span class="hint">—</span>':x.toFixed(d);};
+    var diff=r.diff==null?'<span class="hint">—</span>':'<span class="pill '+st+'">'+(r.diff>=0?'+':'')+r.diff.toFixed(1)+'</span>';
+    return '<tr'+vAttr(r.v,{notab:1})+'><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+vesselColor(r.v)+';margin-right:7px;vertical-align:middle"></span>'+esc(r.v)+'</td>'+
+      '<td>'+num(r.req,1)+speedBasis(r)+'</td><td>'+(r.act==null?'<span class="hint">—</span>':'<b>'+r.act.toFixed(1)+'</b>')+'</td><td>'+diff+'</td>'+
+      '<td>'+Math.round(r.hrs)+'</td><td>'+(r.nm?Math.round(r.nm):'<span class="hint">—</span>')+'</td>'+
+      '<td>'+speedWhy(r,st)+'</td></tr>';
+  }).join('');
+  var noFn=rows.filter(function(r){return r.src==='service';}).length;
+  box.innerHTML='<div class="lux"><table><thead><tr><th>Vessel</th><th>Target (kn)</th><th>Actual avg (kn)</th><th>Difference</th><th>Underway (h)</th><th>Distance (nm)</th><th>Verdict</th></tr></thead><tbody>'+body+'</tbody></table></div>'+
+    (noFn?'<div class="hint" style="margin-top:9px"><b>'+noFn+'</b> vessel'+(noFn>1?'s are':' is')+' judged against <b>service speed</b>, not a fixture — no warranted speed is recorded on the charter period covering those legs, so a shortfall there is a slow passage, not a contract breach. Add the FN figure in <b>Charter / hire status</b> to judge it as a contract.</div>':'')+
+    (noReq?'<div class="hint" style="margin-top:6px">'+noReq+' vessel'+(noReq>1?'s have':' has')+' no speed on record at all — neither a fixture figure nor a service speed.</div>':'');
+}
 function refTag(actual,exp){if(exp==null)return '';var over=actual!=null&&exp>0&&actual>exp*1.6;var mult=over?' · '+(actual/exp).toFixed(1)+'×':'';return ' <span class="exptag'+(over?' over':'')+'">exp ~'+exp+mult+'</span>';} // over-expected shows the multiple → the waste reads at a glance
 // Days-left endurance meter: bar length ∝ days (capped 30d), colour by urgency. Data speaks — short red bar = call now.
 function endurMeter(d){if(d==null)return '<span class="hint">—</span>';var cls=d<7?'e-lo':d<14?'e-mid':'e-hi',pct=Math.max(5,Math.min(100,Math.round(d/30*100)));
@@ -845,7 +935,7 @@ function render(){const rs=filtered(),S=stats(rs);const totL=S.reduce((s,x)=>s+x
   var flags=S.filter(x=>(x.boiler!=null&&x.boiler>40)||x.loss>1000).length;
   var _kc=[['Fuel burned',lit(totL)+' L',''],['Idle burn',idlePct+'%',idlePct>=60?'hot':''],['Low-endurance',lowEnd.length,lowEnd.length?'hot':''],['Flags',flags,flags?'hot':'']];
   cards.innerHTML=_kc.map(c=>'<div class="card"><div class="lab">'+c[0]+'</div><div class="val '+c[2]+'">'+c[1]+'</div></div>').join('');
-  renderActionQueue(rs,S);renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
+  renderActionQueue(rs,S);renderAnom(rs);renderRepeatOffenders(rs);renderFuelVoyage(rs);renderSpeed(rs);renderCompliance(rs);renderAnomTrend(rs);renderFleetHealth(rs);renderOfficer(rs,S);renderEditMonitor();renderBrief(S,rs);
   attnList('a-boiler',S.filter(x=>x.boiler!=null&&x.boiler>40).sort((a,b)=>b.boiler-a.boiler).map(x=>({v:x.vessel,w:x.boiler,n:x.boiler,u:'%'})));
   attnList('a-loss',S.filter(x=>x.loss>1000).sort((a,b)=>b.loss-a.loss).slice(0,5).map(x=>({v:x.vessel,w:x.loss,n:lit(x.loss),u:'L'})));
   attnList('a-end',lowEnd.slice().sort((a,b)=>a.endur-b.endur).map(x=>({v:x.vessel,w:1/Math.max(x.endur,.1),n:x.endur.toFixed(1),u:'d'}))); // w inverted: fewer days left = longer bar
@@ -900,6 +990,7 @@ var _ico=function(d){return '<svg class="dsecico" viewBox="0 0 24 24" fill="none
 var SECICO={
   Vessel:_ico('<path d="M3 16h18l-2 5H5z"/><path d="M6 16V9h12v7"/><path d="M12 9V4"/>'),
   Report:_ico('<path d="M7 3h7l4 4v14H7z"/><path d="M10 12h6M10 16h6"/>'),
+  Discharging:_ico('<path d="M4 7h9a4 4 0 014 4v3"/><path d="M17 14l-2-2m2 2l2-2"/><path d="M4 4v6"/>'),
   Cost:_ico('<path d="M12 3v18"/><path d="M8 7h5a3 3 0 010 6H8"/>'),
   System:_ico('<rect x="4" y="5" width="16" height="6" rx="1.5"/><rect x="4" y="13" width="16" height="6" rx="1.5"/><path d="M7.5 8h.01M7.5 16h.01"/>')
 };
@@ -1056,6 +1147,10 @@ function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(
     return '<div class="drow"><span class="drk">'+k+'</span><span class="drv'+(cls?' '+cls:'')+'">'+esc(val)+'</span></div>';}
   sec('Vessel',[row('Vessel',r.vessel),row('Company',r.company),row('Voyage',r.voyage_no||r.voyage,'num')]);
   sec('Report',[row('Report time',new Date(r.report_ts).toLocaleString(),'num'),row('Reported by',r.reported_by)]);
+  // The five discharging points. sec() drops the whole block when every row is empty, so a report
+  // that is not a discharge report shows nothing rather than five dashes.
+  sec('Discharging',[row('Cargo pump & engine used',r.dis_pump_used),row('Spare, last used',r.dis_spare_last),
+    row('ROB before discharging',r.dis_rob_before,'num'),row('Manifold pressure',r.dis_manifold,'num'),row('Discharge rate',r.dis_rate,'num')]);
   if(IS_ADMIN)sec('Cost',[row('Price / litre',r.price?peso(r.price):'','num'),row('Fuel value',r.price&&r.rob?peso(r.price*r.rob):'','num strong')]);
   sec('System',[row('Logged into system',r.created_at?new Date(r.created_at).toLocaleString():'','num'),
     row('Source',r.parsed_by==='telegram_bot'?'Telegram bot (live)':(r.parsed_by||'—')),
@@ -1166,7 +1261,8 @@ function agoTxt(ts){var ms=Date.now()-new Date(ts);if(ms<0)ms=0;var h=ms/36e5;if
 // today read as not-yet-active and one that ended yesterday read as still-active every PH morning. Same
 // +8 idiom the parser uses to date reports. PH has no DST, so the fixed offset is exact.
 function phToday(){return new Date(Date.now()+8*36e5).toISOString().slice(0,10);}
-function curCharter(v){var t=phToday(),best=null,bt=-1;CHARTERS.forEach(function(c){if(c.vessel!==v)return;if(c.start_date>t)return;if(c.end_date&&c.end_date<t)return;var k=+new Date(c.updated_at||c.created_at||c.start_date+'T00:00:00Z');if(!best||k>bt){best=c;bt=k;}});return best;} // pick the most-recently-edited active period (was latest start_date, so a just-set charterer on a same-start period never surfaced)
+// onDate (YYYY-MM-DD) asks "which period covered this day"; omit it for today.
+function curCharter(v,onDate){var t=onDate||phToday(),best=null,bt=-1;CHARTERS.forEach(function(c){if(c.vessel!==v)return;if(c.start_date>t)return;if(c.end_date&&c.end_date<t)return;var k=+new Date(c.updated_at||c.created_at||c.start_date+'T00:00:00Z');if(!best||k>bt){best=c;bt=k;}});return best;} // pick the most-recently-edited active period (was latest start_date, so a just-set charterer on a same-start period never surfaced)
 function fleetHire(r){var cc=curCharter(r.vessel);return cc?cc.status:r.hire_status;}
 function fleetCharterer(r){var cc=curCharter(r.vessel);return cc?(cc.charterer||null):r.charterer;} // note no longer leaks into Fleet status — charterer only
 function latestVoyage(a){if(a)for(var i=a.length-1;i>=0;i--){if(a[i].voyage!=null&&a[i].voyage!=='')return a[i].voyage;}return null;} // vessel's most-recent non-empty voyage; caller passes the already-grouped array (was re-grouping the whole fleet per row)
@@ -1265,8 +1361,16 @@ function delRule(id){authFetch(INTERPRETAPI+'?ruleId='+encodeURIComponent(id),{m
 // every select is rebuilt on each load(), and load() also runs on the realtime ping — so a filter the user set would silently snap back mid-look.
 // keep the current pick if it still exists; fall back to "All" where there is one, else the first option.
 function fillSel(id,opts,allLabel){var el=$(id);if(!el)return;var prev=el.value;
-  el.innerHTML=(allLabel?'<option value="">'+allLabel+'</option>':'')+opts.map(function(o){return '<option>'+esc(o)+'</option>';}).join('');
+  // value= is explicit on purpose. An <option> without it falls back to its TEXT as its value, so
+  // relabelling one (cVessel uppercases its labels) silently changes every option's value with it —
+  // editCharter's prefill stops matching, submitCharter posts "AMELIA", and the vessel lookup 400s.
+  el.innerHTML=(allLabel?'<option value="">'+allLabel+'</option>':'')+opts.map(function(o){return '<option value="'+esc(o)+'">'+esc(o)+'</option>';}).join('');
   if(prev&&opts.indexOf(prev)>=0)el.value=prev;else if(allLabel)el.value='';}
+// Charter dropdown follows the ops board order (fleet grouping), not A-Z. Names must match ops/parse-raw-to-daily.mjs VESSELS.
+// ponytail: exact-string match — a renamed/new vessel silently sorts to the end (alphabetically) rather than breaking. Fix the list if that happens.
+var CHARTER_ORDER=['Bariles','Balyena','Modesto','Phil Cebu','Phil Mindanao','Kanduli','Tamban','Phil Bataan','Phil Bohol','Phil Laguna','Phil Leyte','Phil Samar','Phil Tarlac','IloIlo','Phil Bicol','FS-2','Espada','Gindara','Viana','Amelia','Ramona','Rosalinda','Phil Laoag','Dangit','Buaya'];
+function charterOrder(names){var rank=function(n){var i=CHARTER_ORDER.indexOf(n);return i<0?CHARTER_ORDER.length:i;};
+  return names.slice().sort(function(a,b){return rank(a)-rank(b)||a.localeCompare(b);});}
 async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{cache:'no-store'}); // JWT decides admin server-side; no-store+buster so a just-saved voyage/correction isn't hidden by a cached GET
   if(res.status===401){showLoader(false);gateReset();$('gerr').textContent='Wrong password';return;}
   const data=await res.json();var _role=sessionStorage.getItem('pnlrole')||'ops';IS_ADMIN=(_role==='admin'); // ponytail: admin gated client-side now; backend price>0 no longer required to enter
@@ -1280,9 +1384,9 @@ async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{c
   try{var vm=await authFetch(CHARTERAPI+'?vessels=1').then(r=>r.json());ALLVESSELS=Array.isArray(vm)?vm:[];}catch(e){ALLVESSELS=[];}
   if(!ALLVESSELS.length)ALLVESSELS=[...new Set(ROWS.map(r=>r.vessel))].map(n=>({name:n,company:(ROWS.find(r=>r.vessel===n)||{}).company}));
   const cos=[...new Set(ALLVESSELS.map(v=>v.company).filter(Boolean))].sort(),ves=ALLVESSELS.map(v=>v.name).slice().sort();
-  fillSel('fCompany',cos,'All');fillSel('fVessel',ves,'All');fillSel('sVessel',ves);fillSel('cVessel',ves);fillSel('oaVessel',ves);
+  fillSel('fCompany',cos,'All');fillSel('fVessel',ves,'All');fillSel('sVessel',ves);fillSel('cVessel',charterOrder(ves));[].forEach.call($('cVessel').options,function(o){o.textContent=o.value.toUpperCase();}); // label only — option.value stays the canonical DB namefillSel('oaVessel',ves);
   OFFMAP={};ALLVESSELS.forEach(function(v){if(v.ops_officer)OFFMAP[v.name]=v.ops_officer;});renderOfficerList();
-  VSPEC={};ALLVESSELS.forEach(function(v){if(v.me!=null||v.aux_sea!=null||v.pump!=null)VSPEC[v.name]={me:v.me,aux_sea:v.aux_sea,aux_port:v.aux_port,pump:v.pump};});
+  VSPEC={};ALLVESSELS.forEach(function(v){if(v.me!=null||v.aux_sea!=null||v.pump!=null||v.speed!=null)VSPEC[v.name]={me:v.me,aux_sea:v.aux_sea,aux_port:v.aux_port,pump:v.pump,speed:v.speed};});
   const fr=Math.max(...ROWS.map(r=>+new Date(r.created_at||r.report_ts)));window._maxSeen=fr;
   // pipeline-down alarm: whole fleet silent this long = something upstream broke (parser/task/bot/sync). 18h clears a quiet night without false alarms. ponytail: tune STALE_H to real fleet cadence.
   var STALE_H=18,staleH=(Date.now()-fr)/3.6e6;dot.className='dot '+(staleH>STALE_H?'off':'on');
@@ -1295,7 +1399,7 @@ async function load(){try{const res=await authFetch(DATA_API+'?_='+Date.now(),{c
     bb.style.display='block';bb.style.cursor='pointer';bb.title='View all logs';bb.onclick=function(){if(window.showTab)showTab('log');};
     if(window._lastBot&&window._lastBot!==(lb.created_at||lb.report_ts)){bb.classList.add('fresh');setTimeout(function(){bb.classList.remove('fresh');},3000);}
     window._lastBot=lb.created_at||lb.report_ts;}
-  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters();if(IS_ADMIN){loadRules();loadEdits().then(renderEditMonitor);} /* ponytail: audit trail is its own table, so it loads after the first paint. Block comment, not // — this line packs many statements. */ if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);
+  await loadSoundings();render();showLoader(false);loadGPS();loadGpsTracks();loadPrices();loadCharters().then(function(){if(ROWS.length)renderSpeed(filtered());}); /* charters land after the first paint, so the speed panel would otherwise sit on service speed all session — repaint just that panel once the fixtures are in */ if(IS_ADMIN){loadRules();loadEdits().then(renderEditMonitor);} /* ponytail: audit trail is its own table, so it loads after the first paint. Block comment, not // — this line packs many statements. */ if(!window._cockpit){window._cockpit=true;setTimeout(function(){buildCockpit();cadetMode();initMotion();},350);}else cadetMode();initRealtime();}catch(e){showLoader(false);
   // A transient fetch failure during a refresh shouldn't dump the user back to the login screen (reads as a
   // surprise logout). If the app is already open, show an in-app retry banner; only gate on genuine first-load failure.
   if($('app')&&$('app').style.display!=='none'){var eb=$('errbox');if(eb){eb.className='err';eb.style.margin='12px 0';eb.innerHTML='Couldn’t refresh data: '+esc(e.message||String(e))+' <button class="seg" onclick="var b=this.closest(&quot;.err&quot;);if(b)b.innerHTML=&quot;Retrying…&quot;;load()" style="margin-left:8px">Retry</button>';}}
@@ -1415,7 +1519,16 @@ function initMotion(){if(window._motion||!window.gsap)return;window._motion=true
     g.from('#cockpitTabs .ctab',{opacity:0,x:-12,duration:.5,stagger:.05,clearProps:'all'});
     g.from('.cards .card',{opacity:0,y:16,duration:.55,stagger:.06,delay:.05,clearProps:'all'}); // overview cards fade-up (always visible on the default tab)
   }catch(e){}}
-function authMode(signup){var a=document.getElementById('auth');if(a)a.classList.toggle('signup-mode',!!signup);} // slide between Sign In / Sign Up
+// Sign In <-> Sign Up. CSS does the slide; .morphing runs the blob squash on the blue panel while it crosses.
+function authMode(signup){var a=document.getElementById('auth');if(!a)return;
+  a.classList.toggle('signup-mode',!!signup);
+  var form=a.querySelector(signup?'.auth-signup form':'.auth-signin form');
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){if(form)form.querySelector('input,select').focus();return;}
+  a.classList.add('morphing');clearTimeout(authMode._t);
+  authMode._t=setTimeout(function(){a.classList.remove('morphing');if(form)form.querySelector('input,select').focus();},740);
+  // fields ride in behind the panel — overwrite so rapid toggling can't strand one at opacity 0
+  if(window.gsap&&form)gsap.from(form.children,{opacity:0,y:14,duration:.42,stagger:.045,delay:.26,ease:'power3.out',overwrite:true,clearProps:'all'});
+}
 
 // ---- Export: reads the table already on screen, so it exports exactly what you filtered to.
 // ponytail: no jsPDF — PDF is the browser's own print-to-PDF. CSV is hand-rolled (5 lines).
