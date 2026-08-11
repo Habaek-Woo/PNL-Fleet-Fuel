@@ -43,11 +43,18 @@ var ICON_DEL='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke
 function renderCharters(rows){var box=$('charterHist');if(!box)return;if(rows)CHARTERS=rows; // rows only on fresh fetch; filter-change re-render passes nothing
   if(!CHARTERS.length){box.innerHTML='<div class="note">No manual periods yet — status falls back to the location-based guess.</div>';return;}
   var lbl=HIRELBL;
-  var vessels=Array.from(new Set(CHARTERS.map(function(c){return c.vessel;}))).sort();
+  // Same order and casing as the VESSEL dropdown in the form above: both sit in this panel, and one
+  // listing BARILES, BALYENA, MODESTO while the other listed Amelia, Balyena, Bariles read as two
+  // different fleets. charterOrder() is the ops board order (fleet grouping), not A-Z.
+  var vessels=charterOrder(Array.from(new Set(CHARTERS.map(function(c){return c.vessel;}))));
   if(_charterFilter&&vessels.indexOf(_charterFilter)<0)_charterFilter=''; // vessel gone → reset filter
   var rowsF=CHARTERS.filter(function(c){return !_charterFilter||c.vessel===_charterFilter;})
     .slice().sort(function(a,b){var ac=+new Date(a.created_at||a.start_date+'T00:00:00Z'),bc=+new Date(b.created_at||b.start_date+'T00:00:00Z');return (bc-ac)||((b.id||0)-(a.id||0));}); // newest submission on top; created_at is preserved on edit so editing never reorders a row
-  var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){return '<option'+(v===_charterFilter?' selected':'')+'>'+v+'</option>';}).join('')+'</select></div>';
+  var sel='<div style="margin-bottom:8px"><label class="hint" style="margin-right:6px">Filter vessel</label><select id="charterFilter" class="fin" onchange="_charterFilter=this.value;_pg.charter=1;renderCharters();"><option value="">All vessels</option>'+vessels.map(function(v){
+    // value= is the canonical DB name, label is uppercased. An option with no value= falls back to its
+    // TEXT, so uppercasing the label would make the value "BARILES", _charterFilter would never match
+    // c.vessel, and the filter would silently return nothing. Same trap as ops/test-fillsel.mjs.
+    return '<option value="'+esc(v)+'"'+(v===_charterFilter?' selected':'')+'>'+esc(v.toUpperCase())+'</option>';}).join('')+'</select></div>';
   var pg=pageWrap('charter',rowsF,15);
   var h=sel+'<table><thead><tr><th>Vessel</th><th>Status</th><th>Charter</th><th>Warranted speed</th>'+(IS_ADMIN?'<th>Charterer</th>':'')+'<th>Start</th><th>End</th><th>Note</th><th>Created</th><th>Last edit</th><th></th></tr></thead><tbody>';
   // Warranted speed is what the Speed performance panel judges against — show it here or it is
