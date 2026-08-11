@@ -67,7 +67,13 @@ Functions: `fuel-portal` (dashboard read) · `fuel-prices` · `charters` · `fue
 **Nothing sensitive is in the repo.** Two places:
 
 - **Edge-function secrets** → Supabase → Edge Functions → **Secrets**:
-  `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `TG_WEBHOOK_SECRET`, `TRACKSOLID_*`.
+  `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `TG_WEBHOOK_SECRET`, `TRACKSOLID_*`,
+  and two optional ones for the bot:
+  - `TG_BOT_TOKEN` — from BotFather. **Unset means the bot never replies**: `/discharge` returns
+    nothing and no crew acknowledgement is sent, silently, because `reply()` is a no-op without it.
+  - `TG_TEST_GROUP_ID` — a private group to test ingestion in. Messages from it are parsed and
+    answered exactly as the live group's are, but **nothing is written** to any table. Unset = no test
+    group. Get the id by adding the bot and reading `chat.id` from the function logs.
 - **Local scripts** (`sync-from-old.mjs`, `ops/*`) → a local **`.env`** (gitignored).
   `.env.example` lists every key.
 
@@ -102,7 +108,7 @@ If the office machine is off, **the pipeline stops** — reports still arrive in
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Red dot + "No new reports fleet-wide in Xh" banner | Pipeline stalled (office PC off, or parser erroring) | Check the `PNL-fuel-sync` task ran. Run `node ops/parse-raw-to-daily.mjs --commit` manually. |
-| A vessel's report parsed wrong (time/ROB/vessel) | Crew wrote it in an unusual format | Parser is `supabase/functions/telegram-webhook/index.ts`. Fix the regex, **redeploy the function** (§2), then `node ops/parse-raw-to-daily.mjs --commit` to re-parse. |
+| A vessel's report parsed wrong (time/ROB/vessel) | Crew wrote it in an unusual format | Parser is `supabase/functions/_shared/parser.js` — **one** definition, used by both the live bot and the re-parse script. Add a case to the selftest first (`node ops/parse-raw-to-daily.mjs --selftest`), fix the regex, **redeploy telegram-webhook** (§2), then `node ops/parse-raw-to-daily.mjs --commit` to re-parse. Do not copy parser code into the webhook — the selftest fails if you do. |
 | AI summary says "credit balance too low" | Anthropic account unfunded | Add credits at console.anthropic.com; key is `ANTHROPIC_API_KEY` in Supabase Secrets. |
 | Dashboard change pushed but users don't see it | Vercel not built yet, or PWA cache | Wait for green build, then hard-refresh (Ctrl+Shift+R). |
 | GPS map empty / "GPS feed unavailable" | TrackSolid creds expired | Update `TRACKSOLID_*` in Supabase Secrets; redeploy `tracksolid-gps`. |
