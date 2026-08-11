@@ -23,7 +23,7 @@ Windows Task "PNL-fuel-sync" (every 5 min) → sync old data + re-parse stuck re
 
 Two moving parts deploy **separately**:
 1. **Frontend** (`index.html`, `js/`, `css/`) → Vercel, via `git push`.
-2. **Edge functions** (`supabase/functions/*`) → Supabase, manually. **These are gitignored** — the repo copy is the source of truth, but git will not deploy them.
+2. **Edge functions** (`supabase/functions/*`) → Supabase, via the CLI. These **are** in git, but a `git push` does not deploy them — you must run the deploy command yourself.
 
 ---
 
@@ -42,17 +42,20 @@ After it goes green, **hard-refresh** the site (Ctrl+Shift+R) — it's a PWA and
 ### Edge functions (the bot, AI, data APIs)
 Changing anything in `supabase/functions/*` needs a **manual deploy** — a `git push` does nothing for these.
 
-**Easiest (no tools):** Supabase dashboard → Edge Functions → pick the function → paste the file
-contents → Deploy.
-→ https://supabase.com/dashboard/project/strnxevodpylqjpbpwsw/functions
-
-**CLI (repeatable):**
+**Use the CLI.** No install needed — `npx` fetches it, and `--project-ref` replaces `link`:
 ```bash
-npm i -g supabase
-supabase login
-supabase link --project-ref strnxevodpylqjpbpwsw
-supabase functions deploy telegram-webhook   # (or the function you changed)
+npx supabase login                                                    # once per machine
+npx supabase functions deploy telegram-webhook --project-ref strnxevodpylqjpbpwsw
 ```
+Run it from the repo root. It uploads the function **and** anything it imports (`_shared/auth.ts`),
+which is the part that makes it safe. `WARNING: Docker is not running` is expected and harmless.
+
+Useful with the same `--project-ref`: `functions list` (slugs, versions, last deploy),
+`functions download <slug>` (read back what is actually live), `secrets list` (names + digests).
+
+**Do not paste into the dashboard.** It cannot carry `_shared/auth.ts`, and a paste once introduced
+invisible Unicode into a regex that took hours to find. → https://supabase.com/dashboard/project/strnxevodpylqjpbpwsw/functions
+is for reading logs and invocation counts, not for editing code.
 
 Functions: `fuel-portal` (dashboard read) · `fuel-prices` · `charters` · `fuel-data` (soundings) ·
 `interpret-report` (AI) · `telegram-webhook` (ingest) · `tracksolid-gps` (GPS).
@@ -69,6 +72,15 @@ Functions: `fuel-portal` (dashboard read) · `fuel-prices` · `charters` · `fue
   `.env.example` lists every key.
 
 Deploying code never touches secrets — you only edit these when a key rotates.
+
+> **Never delete or rename a `SUPABASE_*` secret.** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+> `SUPABASE_ANON_KEY` and friends are injected by the platform and read at **module scope** by all
+> eight functions, so a missing one throws before any request is handled. Every function 500s at
+> once, which reads exactly like a code bug and sent us hunting through the wrong files for several
+> rounds. They are safe to leave alone even when rotating your own keys — rotate `TG_*`,
+> `ANTHROPIC_API_KEY` and `TRACKSOLID_*` freely, and leave the `SUPABASE_*` block untouched.
+> `npx supabase secrets list --project-ref strnxevodpylqjpbpwsw` shows names and digests (never
+> values) if you need to confirm one is still there.
 
 ---
 

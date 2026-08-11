@@ -1,0 +1,36 @@
+name: tests
+
+# The drift guards in ops/*.mjs only help if something runs them. They used to run when someone
+# remembered, which is the same as not having them: a KEEP-IN-SYNC check that nobody executes still
+# lets the webhook and the parser disagree, and the crews are the ones who find out.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # No install step on purpose: there is no package.json and every test uses node builtins only.
+      # Adding one would be the slowest part of this job and buy nothing.
+
+      # Cross-file drift: telegram-webhook vs parse-raw-to-daily (DIS_FIELDS, DIS_FORM, DIS_ROB_LINE,
+      # LOC_TAIL, ackText), plus the five dis_* names across the parser, the SQL view and the dashboard.
+      # Reads supabase/functions/telegram-webhook/index.ts — which is why that directory had to stop
+      # being gitignored before this job could ever pass on a fresh checkout.
+      - name: parser selftest + webhook drift guards
+        run: node ops/parse-raw-to-daily.mjs --selftest
+
+      # Everything under ops/test-*.mjs. The glob means a new test file is picked up with no edit here;
+      # bash -e stops the job on the first failure, and each name is echoed so the log says which one.
+      - name: dashboard tests
+        run: |
+          for f in ops/test-*.mjs; do
+            echo "── $f"
+            node "$f"
+          done

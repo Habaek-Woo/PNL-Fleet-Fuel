@@ -20,8 +20,9 @@ live-setup.sql
 live-views.sql
 live-fks.sql
 
-# supabase: functions live on the platform; .temp has project refs
-supabase/functions/
+# supabase: .temp has project refs. functions/ is TRACKED on purpose — it was ignored, which meant the
+# deployed code had no history and every change went in as a hand-paste (one of which corrupted a
+# regex with invisible Unicode). The files read every secret from Deno.env and contain none.
 supabase/.temp/
 
 # local editor/preview config

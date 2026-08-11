@@ -8,7 +8,12 @@ import { readFileSync, writeFileSync } from 'fs';
 import { randomUUID } from 'crypto';
 
 const envPath = new URL('../.env', import.meta.url);
-const env = Object.fromEntries(readFileSync(envPath,'utf8').split('\n').filter(l=>l.includes('=')).map(l=>{const i=l.indexOf('=');return [l.slice(0,i).trim(), l.slice(i+1).trim()];}));
+// .env is gitignored, so it is absent in CI and on a fresh clone. --selftest needs no credentials and
+// exits before any network call, so a missing file must not crash at import — the live run below
+// checks U/K itself and says what is missing. Read at module scope, so this ran before every branch.
+let env = {};
+try { env = Object.fromEntries(readFileSync(envPath,'utf8').split('\n').filter(l=>l.includes('=')).map(l=>{const i=l.indexOf('=');return [l.slice(0,i).trim(), l.slice(i+1).trim()];})); }
+catch { /* no .env — fine for --selftest, fatal for the live run (guarded below) */ }
 const U=env.SUPABASE_URL, K=env.SUPABASE_SECRET_KEY;
 const H={apikey:K,Authorization:`Bearer ${K}`,'Content-Type':'application/json'};
 const COMMIT = process.argv.includes('--commit');
@@ -315,6 +320,9 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   console.log('parser selftest: OK (incl. discharge + webhook sync)'); process.exit(0);
 }
 
+// Past the selftest, so credentials are required. Named plainly — without this the first fetch goes to
+// "undefined/rest/v1/..." and the failure looks like a network problem instead of a missing .env.
+if(!U||!K) throw new Error('SUPABASE_URL / SUPABASE_SECRET_KEY missing from .env — this script needs credentials (--selftest does not).');
 const raw = await getAll(`fuel_msg_raw?processed=is.true&msg_ts=gt.${SINCE}&select=id,sender,raw_text,msg_ts&order=msg_ts.asc`);
 // existing daily_log keys to dedup against
 const dl = await getAll(`fuel_daily_log?select=id,raw_id,vessel_id,report_ts,location,total_cons,rob`);
