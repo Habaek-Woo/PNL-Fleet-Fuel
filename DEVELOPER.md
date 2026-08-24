@@ -119,11 +119,13 @@ If the office machine is off, **the pipeline stops** — reports still arrive in
 ## 6. Routine tasks
 
 **Add a "What's new" changelog entry** (do this for every user-facing change — house rule):
-edit the `UPDATES` array near the top of `js/app.js`. Newest entry goes **first** (renders top of the
-list). Shape:
-```js
-{date:'2026-07-16', t:'fix'|'up'|'new', title:'Short title', roles:['all'|'admin'|'ops'|'cadet'], note:'Plain-English what & why.'},
+add a line to **`updates.json`** (repo root). Newest entry goes **first** (renders top of the list),
+one JSON object per line so adding one stays a one-line diff. Shape:
+```json
+{"date":"2026-07-16","t":"fix|up|new","title":"Short title","roles":["all|admin|ops|cadet"],"note":"Plain-English what & why."}
 ```
+`node ops/test-updates-json.mjs` checks the shape, the ordering and that the file stays out of the
+app bundle — it is fetched only when someone opens the Updates panel, not on every page load.
 
 **Roles:** `admin` sees everything incl. peso prices; `ops` and `cadet` never see prices (enforced
 server-side *and* client-side). Admin is granted via `app_metadata.role = 'admin'` in Supabase — there

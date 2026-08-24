@@ -16,7 +16,7 @@ the dashboard surfaces consumption, idle/off-hire burn, anomalies, and GPS cross
 | See the database schema | `ops/migration-schema.sql` (tables), `ops/live-views.sql` (views), `ops/live-fks.sql` (keys) |
 | Read the frontend logic | `js/app.js` — heavily commented; `js/theme.js` (theme animation) |
 | Read the ingest/AI logic | `supabase/functions/telegram-webhook/` (parse) · `interpret-report/` (AI) |
-| See what changed & when | the in-app **Updates** panel (the `UPDATES` array in `js/app.js`) |
+| See what changed & when | the in-app **Updates** panel (`updates.json` in the repo root) |
 
 ## Stack
 
