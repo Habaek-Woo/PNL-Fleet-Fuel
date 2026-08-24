@@ -28,6 +28,12 @@ supabase/.temp/
 # local editor/preview config
 .claude/
 
+# obsidian vault: notes are tracked, per-machine pane layout is not
+obsidian-fuel/.obsidian/workspace.json
+# nor is a downloaded community theme — 370KB of third-party CSS nobody here edits, and Obsidian
+# re-fetches it on demand. Same category as the pane layout: appearance, not project memory.
+obsidian-fuel/.obsidian/themes/
+
 ops/.stale-alert-state.json
 ops/.collision-alert-state.json
 

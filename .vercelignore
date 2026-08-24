@@ -5,6 +5,7 @@
 .env.example
 .claude
 old-db-backup
+obsidian-fuel
 supabase
 ops
 sync-from-old.mjs
