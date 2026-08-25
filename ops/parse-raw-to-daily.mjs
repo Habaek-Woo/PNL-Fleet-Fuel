@@ -11,7 +11,7 @@ import { randomUUID } from 'crypto';
 // The selftest below is still the parser's test suite; it just tests the shared module now.
 import {
   VESSELS, resolveVessel, num, parseDate, parseTime, findRob, legStatus, loc, locFree, voy,
-  discharge, disForm, ackText, findBurn, repBy, repByFree, looksLikeReport, dezw,
+  discharge, disForm, ackText, findBurn, repBy, repByFree, looksLikeReport, dezw, reportDate,
   DIS_FIELDS, DIS_FORM, DIS_ROB_LINE, LOC_TAIL,
 } from '../supabase/functions/_shared/parser.js';
 
@@ -151,6 +151,17 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
       if(!got.includes(l))throw new Error(`ack must name the missing point "${l}": `+got);
     if(got.includes('CARGO PUMP & ENGINE USED'))throw new Error('ack must not list a point that WAS sent: '+got);
   }
+  // The PH-day clamp. 0600H PH lands ~22:00Z the PRIOR day, so a UTC comparison called the crew's
+  // own date "the future" and filed the daily report a day early (Viana's 13-Jul showed as 12-Jul).
+  // Fixed here in July, still broken in the webhook until Aug 25 — because the clamp lived outside
+  // the shared parser. It is in there now; this pins it for both callers.
+  A(reportDate('2026-08-25','2026-08-24T22:00:00.000Z'),'2026-08-25'); // 0600H PH — the daily report
+  A(reportDate('2026-07-13','2026-07-12T23:10:00.000Z'),'2026-07-13'); // the Viana bug
+  A(reportDate('2026-08-30','2026-08-25T04:00:00.000Z'),'2026-08-25'); // genuinely future -> clamped
+  A(reportDate('2026-08-20','2026-08-25T04:00:00.000Z'),'2026-08-20'); // a late backfill stays put
+  A(reportDate(null,'2026-08-24T22:00:00.000Z'),'2026-08-25');         // no date stated -> the PH day it arrived
+  A(reportDate(null,null),null);
+
   // The webhook-vs-parser drift guards that used to sit here are GONE, and their absence is the point:
   // both callers import _shared/parser.js, so there is no second copy left to drift. Comparing two
   // copies with regexes was the workaround; deleting one copy is the fix.
@@ -177,8 +188,12 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
     if (!/from\s*["']\.\.\/_shared\/parser\.js["']/.test(wh))
       throw new Error('telegram-webhook does not import _shared/parser.js — the parser has been copied back in');
     for (const decl of ['function findRob', 'function discharge', 'function ackText', 'function resolveVessel',
-                        'function findBurn', 'DIS_FORM =', 'DIS_FIELDS =', 'DIS_FORM=', 'DIS_FIELDS='])
+                        'function findBurn', 'function reportDate', 'DIS_FORM =', 'DIS_FIELDS =', 'DIS_FORM=', 'DIS_FIELDS='])
       if (wh.includes(decl)) throw new Error(`telegram-webhook re-declares "${decl}" — it must come from _shared/parser.js`);
+    // The bug this guard exists for: the webhook compared the crew's PH date against msg_ts's UTC date.
+    // Any hand-rolled slice of a UTC timestamp into a date is that bug coming back.
+    if (/msgTs\s*\.?\s*slice\(0,\s*10\)/.test(wh))
+      throw new Error('telegram-webhook slices msgTs into a date again — use reportDate() from _shared/parser.js');
 
     // The escapes in dezw() are load-bearing: written literally, those characters are invisible and a
     // paste that mangles one leaves a regex that silently stops stripping LTR marks. Balyena's reports
@@ -209,18 +224,15 @@ for(const m of raw){
   if(!vessel){if(!dlByRaw.has(m.id))skipNoVessel++;continue;}
   const {rob,ft,flag}=findRob(text);
   if(rob===null){if(!dlByRaw.has(m.id))skipNoRob++;continue;}
-  let d=parseDate(text); const tm=parseTime(text);
+  const stated=parseDate(text); const tm=parseTime(text);
   const msgTs=m.msg_ts;
-  // PH time (UTC+8): a 0600H report lands ~23:00Z the PRIOR day. Comparing the report's local
-  // date against the message's UTC date wrongly flagged early-morning reports as "future" and
-  // bumped them back a day (Viana's 13-Jul report showed as 12-Jul). Compare against PH date.
-  if(d&&msgTs){const phDate=new Date(new Date(msgTs).getTime()+8*3600e3).toISOString().slice(0,10);if(d>phDate)d=phDate;}
+  const d=reportDate(stated,msgTs); // PH-day clamp + fallback — same call the webhook makes, see _shared/parser.js
   // crew writes Philippine local time (UTC+8) — "1230H" means 12:30 PH. Build the real instant
   // with the +08:00 offset so the dashboard shows 12:30 PM, not 8:30 PM (crew-clock-as-UTC bug).
-  const inst = (d&&tm)?new Date(`${d}T${tm}:00+08:00`) : (d?new Date(`${d}T00:00:00+08:00`) : (msgTs?new Date(msgTs):null));
+  const inst = stated?new Date(`${d}T${tm?tm+':00':'00:00:00'}+08:00`) : (msgTs?new Date(msgTs):null);
   const reportTs = inst?inst.toISOString():msgTs;
   const reportKey = inst?+inst:(msgTs?+new Date(msgTs):0);
-  const logDate = d??msgTs?.slice(0,10);
+  const logDate = d;
   let existing = dlByRaw.get(m.id);
   // self-heal an existing row two ways: the date changed (the PH-time fix), or the parser can now read
   // a field it previously left empty (Balyena's label-less location). ponytail: FILL nulls only, never
@@ -250,7 +262,7 @@ for(const m of raw){
     const prior=vtRob.get(vessel+'|'+reportKey);
     if(prior!=null&&rob!=null&&Math.abs(prior-rob)>0.5)collisions.push({raw:m.id,vessel,ts:reportTs,kept:prior,rejected:rob});
     skipDup++;continue;}
-  let conf=1.0; if(!d)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
+  let conf=1.0; if(!stated)conf-=0.2; if(flag==='kl_conv')conf-=0.1;
   rows.push({id:randomUUID(),vessel_id:vessel,log_date:logDate,report_ts:reportTs,leg_status:legStatus(text),fuel_type:ft,rob,unit:"L",total_cons:findBurn(text),location:loc(text),voyage:voy(text),reported_by:repBy(text),raw_id:m.id,confidence:Math.max(conf,0),parsed_by:"bot"});
   haveVT.add(vessel+'|'+reportKey);
 }

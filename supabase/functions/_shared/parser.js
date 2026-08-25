@@ -19,6 +19,18 @@ const Kn=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
 const VKEYS=VESSELS.map(([n,id])=>[Kn(n),id]).sort((a,b)=>b[0].length-a[0].length);
 function tryK(s){const u=Kn(s||"");for(const[k,id]of VKEYS)if(u.includes(k))return id;return null;}
 export function resolveVessel(t,sender){const m=t.match(/(?:VESSEL|VSL)\s*NAME\s*[:=]\s*([^\n]+)/i);let id=m?tryK(m[1]):null;if(!id&&sender)id=tryK(sender);if(!id){const lines=t.split("\n").map(x=>x.trim()).filter(Boolean);id=tryK((lines[0]||"")+" "+(lines[1]||""));}if(!id)id=tryK(t);return id;}
+// One rule for what calendar day a report is filed under. The crew's clock is Philippine (UTC+8);
+// Telegram stamps UTC. Comparing the crew's stated date against the message's UTC date calls every
+// 00:00-07:59 PH report "the future" and bumps it back a day — and that window IS the 0600H daily
+// report, every vessel, every day. A wrong log_date puts two days of burn on one ROB delta and
+// collides with yesterday's (vessel_id, report_ts) slot. It was fixed in ops/parse-raw-to-daily.mjs
+// and not in the webhook, because this clamp lived OUTSIDE this file where no drift guard could see
+// it. Same class as the parser copies: shared now, so there is one answer.
+export function reportDate(stated,msgTs){
+  const ph=msgTs?new Date(new Date(msgTs).getTime()+8*3600e3).toISOString().slice(0,10):null;
+  if(!stated)return ph;                  // report states no readable date — file it under the PH day it arrived
+  return ph&&stated>ph?ph:stated;        // never later than the PH day it was actually sent
+}
 export function num(s){if(!s)return null;const v=parseFloat(s.replace(/[ ,]/g,""));return isNaN(v)?null:v;}
 export function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\s*[-\s]?\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
 // Anchor to the TIME field (H optional, "HH:MM" ok) so we never grab a stray NNNNH from the ROB line;
