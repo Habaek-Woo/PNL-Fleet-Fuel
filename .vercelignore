@@ -1,11 +1,13 @@
-# Keep secrets/infra out of the Vercel upload (mirrors the netlify.toml 404 guards).
-# On Vercel the safe move is to never upload these, not serve-then-404.
+# Keep secrets, infra, and internal docs out of the Vercel upload. The safe move is to never
+# upload them, not to serve-then-404. Anything not listed here is public at its own path.
+# README.md is NOT excluded on purpose — it is the repo's front page and carries nothing private.
 .git
 .env
 .env.example
 .claude
 old-db-backup
 obsidian-fuel
+DEVELOPER.md
 supabase
 ops
 sync-from-old.mjs
