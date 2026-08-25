@@ -11,6 +11,7 @@
 -- Check first, then run. Both should be the same 16 rows:
 --   SELECT id, log_date, vessel_id, rob FROM fuel_daily_log WHERE rob > 1000000 ORDER BY log_date;
 --
+-- ✅ RUN 2026-08-25 — 16 rows corrected, ledger max is now 54,545 L. Do not run again.
 -- ⚠ RUN EXACTLY ONCE. Running it twice divides twice. Safe to re-run ONLY because the WHERE clause
 -- stops matching after the first pass — every corrected row lands five digits, far under the cutoff.
 UPDATE fuel_daily_log SET rob = rob / 1000 WHERE rob > 1000000;

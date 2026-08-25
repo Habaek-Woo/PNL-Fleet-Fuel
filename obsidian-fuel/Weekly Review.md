@@ -16,7 +16,7 @@
   never got it. Reproduction and one-line fix in [[2026-08-25]].
 - 🐛 **Litres labelled KL.** Gindara writes `27,075 KL` meaning litres; the parser multiplied by
   1000 and put 16 rows of 3.7M-37M L in the ledger. Parser now refuses a conversion over 1,000,000 L.
-  History still needs `ops/fix-kl-mislabel-rob.sql`.
+  History repaired 2026-08-25 — ledger max ROB is now 54,545 L.
 - 🐛 **The collision alarm swallowed its own backlog** — state was saved even when no token meant
   nothing was sent. Fixed; 23 rejected reports now waiting for TG_BOT_TOKEN.
 - Still open: the dashboard fetches the entire report history on every load — the multi-second wait
@@ -37,6 +37,6 @@
 - Crews write units they do not mean. The unit label is an input to sanity-check, not to trust.
 
 ## Next week
-- Run `ops/fix-kl-mislabel-rob.sql` (16 impossible ROB rows) and deploy the webhook.
+- Confirm the deployed webhook on tomorrow's 0600H batch: dry-run the re-parser, expect `date-move=0`.
 - Set TG_BOT_TOKEN — 23 discarded reports are queued behind it and nobody has been told.
 - Decide the one-database question in [[Decision Log]] — largest open item in the project.
