@@ -1,0 +1,16 @@
+-- 16 rows hold an impossible ROB: 3.7M to 37M litres, against a fleet median of 11,569 L.
+-- Cause: Gindara and Phil Mindanao label litres as KL ("ADO = 27,075 KL", and "Center= 259.04 cm /
+-- 26,189 KL" for a single tank). The parser trusted the unit and multiplied by 1000.
+-- The parser now refuses a KL conversion that lands over 1,000,000 L (see _shared/parser.js, KL_MAX),
+-- so no new row can be wrong. This corrects the ones written before that guard existed.
+--
+-- Every affected row is off by exactly 1000x, so the repair is the multiplication undone. The band
+-- 200,000..1,000,000 L is empty across the whole table, so this threshold cannot catch a real figure
+-- (largest genuine ROB: 200k; largest genuine KL conversion: 774,000 L from "774 KL").
+--
+-- Check first, then run. Both should be the same 16 rows:
+--   SELECT id, log_date, vessel_id, rob FROM fuel_daily_log WHERE rob > 1000000 ORDER BY log_date;
+--
+-- ⚠ RUN EXACTLY ONCE. Running it twice divides twice. Safe to re-run ONLY because the WHERE clause
+-- stops matching after the first pass — every corrected row lands five digits, far under the cutoff.
+UPDATE fuel_daily_log SET rob = rob / 1000 WHERE rob > 1000000;

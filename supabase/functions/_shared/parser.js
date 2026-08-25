@@ -39,8 +39,17 @@ export function parseTime(t){const field=t.match(/\bTIME\b\s*[:=]\s*(\d{1,2}[:.]
 // "ROB BEFORE DISCHARGING: FO 24,414 L" is the CARGO in-transit figure, not the vessel's bunkers —
 // but it contains "ROB" and a litre figure, so lastIndexOf("ROB") below would grab it whenever the
 // discharge block sits after CURRENT ROB, and store the wrong fuel number. Same class as BURN_SKIP.
+// Gindara writes "ADO = 27,075 KL" and means 27,075 LITRES — it labels litres as KL throughout
+// ("Center= 259.04 cm / 26,189 KL" for one tank). Trusting the label multiplied by 1000 and put
+// 16 rows of 17-34 MILLION litres into the ledger, which is 20,000 m3 of diesel on a coastal tanker.
+// The fleet's real ROB is five digits: median 11,569 L, p99 45,364 L, largest genuine 200k, and the
+// band 200k..1M is EMPTY — so a KL conversion landing over 1,000,000 L is a mislabel, not a
+// supertanker, and the raw figure was litres all along. Genuine KL ("24 KL") still converts.
+// ponytail: one fleet-wide ceiling, not per-vessel tank capacities. Add those if a vessel ever
+// genuinely carries over 1,000 m3 — today none comes within 5x of it.
+const KL_MAX=1_000_000;
 export const DIS_ROB_LINE=/IN[\s-]?TRANSIT|BEFORE\s+DISCHARG/i;
-export function findRob(t){t=t.split("\n").filter(l=>!DIS_ROB_LINE.test(l)).join("\n");const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
+export function findRob(t){t=t.split("\n").filter(l=>!DIS_ROB_LINE.test(l)).join("\n");const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return v*1000>KL_MAX?{rob:v,ft,flag:"kl_mislabel"}:{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
 export function legStatus(t){const u=t.toUpperCase();if(/\bSAILING\b|AT\s+SEA|STEAMING|\bUNDERWAY\b|EN ?ROUTE|BOUND FOR|PROCEED/.test(u))return "sea";if(/SHIP\s?YARD|DRY\s?DOCK|DRYDOCK/.test(u))return "standby";if(/DISCHARG/.test(u))return "discharging";if(/\bLOADING\b|\bLOAD\b/.test(u))return "loading";if(/ANCHOR/.test(u))return "anchor";if(/DECK.*ENGINE.*WATCH|ENGINE.*WATCH|WATCH ?KEEPING|STAND ?BY/.test(u))return "standby";if(/BERTH|\bPORT\b|JETTY|TERMINAL|PIER|WHARF/.test(u))return "port";return null;}
 // Balyena's client injects LTR/RTL marks; they are not whitespace, so trim() leaves them in place.
 // \u-escaped ON PURPOSE — the literal characters are invisible in every editor, and a paste that

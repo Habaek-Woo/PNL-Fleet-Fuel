@@ -77,6 +77,10 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   R('CURRENT ROB: 1200H\nFO: = 9,333L',{rob:9333,ft:'FO',flag:null});            // ordinary report, unchanged
   R('CURRENT ROB\nFO:  24,414 L\nDO: 1,200 L',{rob:24414,ft:'FO',flag:null});    // FO wins over DO
   R('CURRENT ROB\nF.O. 774 KL',{rob:774000,ft:'FO',flag:'kl_conv'});             // Phil Cebu's KL trap still converts
+  // Gindara labels litres as KL ("ADO = 27,075 KL"). Trusting the label put 17-34 MILLION litre
+  // rows in the ledger. Over 1,000,000 L after conversion the label is wrong, the figure was litres.
+  R('ROB: 1200H\nADO =  27,075 KL',{rob:27075,ft:'DO',flag:'kl_mislabel'});
+  R('CURRENT ROB\nF.O. 999 KL',{rob:999000,ft:'FO',flag:'kl_conv'});             // just under the ceiling: still converts
   R('random chatter, no figures at all',{rob:null,ft:null,flag:'no_rob'});
   // the discharge case: the cargo in-transit line must NOT become the vessel's bunkers
   R('ROB BEFORE DISCHARGING: FO 24,414 L\nCURRENT ROB\nFO: 23900 L',{rob:23900,ft:'FO',flag:null});
@@ -270,7 +274,14 @@ for(const m of raw){
 console.log(`raw processed since ${SINCE}: ${raw.length}`);
 console.log(`  -> new report rows: ${rows.length}   date-corrections (existing rows): ${patches.length}`);
 console.log(`  skipped: unchanged=${skipSame}  vt-dup=${skipDup}  no-vessel=${skipNoVessel}  no-rob=${skipNoRob}  mislinked-raw_id=${skipMislink}  slot-collisions=${collisions.length}`);
-if(patches.length)console.log('  sample correction:', JSON.stringify(patches[0]));
+// A patch is a date move, a null-fill, or both — and only a date move can hit the unique index and
+// reach the DELETE branch below. Say which, so a run is reviewable before --commit.
+if(patches.length){const dt=patches.filter(p=>p.report_ts).length;
+  console.log(`  corrections: date-move=${dt}  fill-only=${patches.length-dt}`);
+  const dp=patches.find(p=>p.report_ts);
+  if(dp)console.log('  sample date-move:', JSON.stringify(dp));
+  const fp=patches.find(p=>!p.report_ts);
+  if(fp)console.log('  sample fill:', JSON.stringify(fp));}
 const byV={}; rows.forEach(r=>{const n=VESSELS.find(v=>v[1]===r.vessel_id)?.[0]||r.vessel_id;byV[n]=(byV[n]||0)+1;});
 console.log('  by vessel:', JSON.stringify(byV));
 if(rows.length){console.log('  newest report_ts:', rows[rows.length-1].report_ts);console.log('  sample:', JSON.stringify(rows[rows.length-1]));}
@@ -327,6 +338,8 @@ if(COMMIT&&collisions.length){
     if(send.ok)console.log(`collision alarm: sent ${fresh.length} rejection notice(s)`);
     else console.error('collision alarm: telegram send failed',send.status,await send.text());
   }
-  try{writeFileSync(STATE,JSON.stringify([...new Set([...(seen||[]),...collisions.map(c=>c.raw)])]));}catch(e){console.error('collision state write failed',e.message);}
+  // Record only what was actually handled. On the no-token path nobody saw these, so writing the
+  // state would mark them "seen" and they would never alert once TG_BOT_TOKEN is finally added.
+  if(!(fresh.length&&!TOKEN))try{writeFileSync(STATE,JSON.stringify([...new Set([...(seen||[]),...collisions.map(c=>c.raw)])]));}catch(e){console.error('collision state write failed',e.message);}
 }
 console.log(`\nDONE. ${done} inserted, ${fixed} corrected (date and/or location) in NEW. Undo inserts: delete where parsed_by='bot' and raw_id is not null.`);
