@@ -81,13 +81,13 @@ const REPORT = 'VESSEL NAME: PHIL CEBU\nDATE: 10 AUG 2026\nTIME: 1400H\nCURRENT 
   const w = writes(calls);
   assert.ok(w.some((c) => /fuel_msg_raw/.test(c.url)), 'live report must store the raw message');
   assert.ok(w.some((c) => /fuel_daily_log/.test(c.url)), 'live report must store the report row');
-  // The five points ride along on the same insert, from the shared discharge().
+  // The six points ride along on the same insert, from the shared discharge().
   const row = JSON.parse(w.find((c) => /fuel_daily_log/.test(c.url)).body);
   assert.strictEqual(row.dis_pump_used, 'CP#1 / A/E#2');
   assert.strictEqual(row.dis_manifold, '4.5 BAR');
   assert.strictEqual(row.rob, 23900);
-  // ...and the crew is told which of the five are still missing.
-  assert.match(replies(calls)[0], /missing 3 of 5/);
+  // ...and the crew is told which of the six are still missing.
+  assert.match(replies(calls)[0], /missing 4 of 6/);
 }
 
 // ---- 2. the test group: same answers, zero writes ------------------------------------------------
@@ -97,7 +97,7 @@ const REPORT = 'VESSEL NAME: PHIL CEBU\nDATE: 10 AUG 2026\nTIME: 1400H\nCURRENT 
   assert.strictEqual(json.rob, 23900, 'a test chat still parses in full');
   assert.deepStrictEqual(writes(calls), [], 'A TEST CHAT MUST NEVER WRITE — this is the whole point');
   assert.ok(!calls.some((c) => /interpret-report|realtime/.test(c.url)), 'no AI call, no dashboard ping');
-  assert.match(replies(calls)[0], /missing 3 of 5/, 'the ack the crew would see is still produced');
+  assert.match(replies(calls)[0], /missing 4 of 6/, 'the ack the crew would see is still produced');
 }
 
 // ---- 3. /discharge works in both, and writes nothing in either -----------------------------------
@@ -106,8 +106,8 @@ for (const [label, chat] of [['live', LIVE_CHAT], ['test', TEST_CHAT]]) {
   assert.strictEqual(json.cmd, 'discharge', `/discharge must be handled in the ${label} group`);
   assert.deepStrictEqual(writes(calls), [], '/discharge is a read-only command');
   const form = replies(calls)[0];
-  for (const lab of ['CARGO PUMP & ENGINE USED', 'SPARE PUMP & ENGINE LAST USED', 'ROB BEFORE DISCHARGING',
-                     'MANIFOLD PRESSURE', 'DISCHARGE RATE'])
+  for (const lab of ['CARGO PUMP & ENGINE USED', 'CARGO PUMP FUEL USED', 'SPARE PUMP & ENGINE LAST USED',
+                     'ROB BEFORE DISCHARGING', 'MANIFOLD PRESSURE', 'DISCHARGE RATE'])
     assert.ok(form.includes(lab), `/discharge form is missing "${lab}"`);
   assert.ok(form.includes('350 M3/HR'), 'the worked example must be included');
 }

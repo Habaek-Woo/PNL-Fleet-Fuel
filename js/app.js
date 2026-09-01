@@ -1018,9 +1018,9 @@ function viewLog(id){var r=ROWS.filter(function(x){return String(x.id)===String(
     return '<div class="drow"><span class="drk">'+k+'</span><span class="drv'+(cls?' '+cls:'')+'">'+esc(val)+'</span></div>';}
   sec('Vessel',[row('Vessel',r.vessel),row('Company',r.company),row('Voyage',r.voyage_no||r.voyage,'num')]);
   sec('Report',[row('Report time',new Date(r.report_ts).toLocaleString(),'num'),row('Reported by',r.reported_by)]);
-  // The five discharging points. sec() drops the whole block when every row is empty, so a report
-  // that is not a discharge report shows nothing rather than five dashes.
-  sec('Discharging',[row('Cargo pump & engine used',r.dis_pump_used),row('Spare, last used',r.dis_spare_last),
+  // The six discharging points. sec() drops the whole block when every row is empty, so a report
+  // that is not a discharge report shows nothing rather than six dashes.
+  sec('Discharging',[row('Cargo pump & engine used',r.dis_pump_used),row('Cargo pump fuel used',r.dis_pump_fuel,'num'),row('Spare, last used',r.dis_spare_last),
     row('ROB before discharging',r.dis_rob_before,'num'),row('Manifold pressure',r.dis_manifold,'num'),row('Discharge rate',r.dis_rate,'num')]);
   if(IS_ADMIN)sec('Cost',[row('Price / litre',r.price?peso(r.price):'','num'),row('Fuel value',r.price&&r.rob?peso(r.price*r.rob):'','num strong')]);
   sec('System',[row('Logged into system',r.created_at?new Date(r.created_at).toLocaleString():'','num'),

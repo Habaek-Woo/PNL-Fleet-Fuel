@@ -49,7 +49,18 @@ export function parseTime(t){const field=t.match(/\bTIME\b\s*[:=]\s*(\d{1,2}[:.]
 // genuinely carries over 1,000 m3 — today none comes within 5x of it.
 const KL_MAX=1_000_000;
 export const DIS_ROB_LINE=/IN[\s-]?TRANSIT|BEFORE\s+DISCHARG/i;
-export function findRob(t){t=t.split("\n").filter(l=>!DIS_ROB_LINE.test(l)).join("\n");const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return v*1000>KL_MAX?{rob:v,ft,flag:"kl_mislabel"}:{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
+// Cargo belongs to the client; ROB is the vessel's own bunkers. FS-2 had a cargo tank figure read as
+// ROB, which puts a number in the fuel ledger that was never the vessel's fuel — and every ROB delta
+// built on it is then wrong. Same class as the in-transit line above, different words.
+// Kept as its OWN constant, not folded into DIS_ROB_LINE: that one doubles as the dis_rob_before
+// matcher in DIS_FIELDS, so adding CARGO there would file a cargo line AS the discharge ROB
+// instead of dropping it.
+// ponytail: a LINE filter. It catches "CARGO TANK: FO 27,000 L" but not a bare "CARGO TANK" header
+// with the figure on the NEXT line. Consuming the following line would be guessing by position,
+// which the locFree() comment below rejects for good reason — a wrong ROB beats a blank one only
+// for whoever wrote the rule. Extend this when a real message shows that shape, not before.
+export const CARGO_LINE=/\bCARGO\b|\bC\/?TKS?\b/i;
+export function findRob(t){t=t.split("\n").filter(l=>!DIS_ROB_LINE.test(l)&&!CARGO_LINE.test(l)).join("\n");const robIdx=t.toUpperCase().lastIndexOf("ROB");const block=robIdx>=0?t.slice(robIdx):t;const NUM="(\\d[\\d,\\.\\s]*\\d|\\d)",UNIT="(KL|KLTRS?|L|LTRS?|LITERS?)";for(const[lab,ft]of[["F\\.?\\s*O\\.?","FO"],["FUEL\\s*OIL","FO"],["D\\.?\\s*O\\.?","DO"],["DIESEL\\s*OIL","DO"]]){const re=new RegExp(lab+"\\s*\\)?\\s*[:=\\s]*?"+NUM+"\\s*"+UNIT,"i");const m=block.match(re)||t.match(re);if(m){const v=num(m[1]);const unit=m[2].toUpperCase();if(v===null)continue;if(unit.startsWith("KL"))return v*1000>KL_MAX?{rob:v,ft,flag:"kl_mislabel"}:{rob:v*1000,ft,flag:"kl_conv"};return{rob:v,ft,flag:null};}}return{rob:null,ft:null,flag:"no_rob"};}
 export function legStatus(t){const u=t.toUpperCase();if(/\bSAILING\b|AT\s+SEA|STEAMING|\bUNDERWAY\b|EN ?ROUTE|BOUND FOR|PROCEED/.test(u))return "sea";if(/SHIP\s?YARD|DRY\s?DOCK|DRYDOCK/.test(u))return "standby";if(/DISCHARG/.test(u))return "discharging";if(/\bLOADING\b|\bLOAD\b/.test(u))return "loading";if(/ANCHOR/.test(u))return "anchor";if(/DECK.*ENGINE.*WATCH|ENGINE.*WATCH|WATCH ?KEEPING|STAND ?BY/.test(u))return "standby";if(/BERTH|\bPORT\b|JETTY|TERMINAL|PIER|WHARF/.test(u))return "port";return null;}
 // Balyena's client injects LTR/RTL marks; they are not whitespace, so trim() leaves them in place.
 // \u-escaped ON PURPOSE — the literal characters are invisible in every editor, and a paste that
@@ -88,6 +99,7 @@ export function voy(t){const m=t.match(/VOY[^\d\n]{0,30}(\d{1,5})/i);return m?m[
 // through discharge(), so a label the parser can no longer read fails the build, not the vessel.
 export const DIS_FORM=[
   ["CARGO PUMP & ENGINE USED","dis_pump_used","CP#1 / A/E#2"],
+  ["CARGO PUMP FUEL USED","dis_pump_fuel","CPE1 FC = 599 L"],
   ["SPARE PUMP & ENGINE LAST USED","dis_spare_last","CP#2 / A/E#1 - 05 AUG 2026"],
   ["ROB BEFORE DISCHARGING","dis_rob_before","FO 24,414 L"],
   ["MANIFOLD PRESSURE","dis_manifold","4.5 BAR"],
@@ -107,12 +119,13 @@ export function ackText(t,vessel,rob,dis,leg){
   const done="✅ Recorded"+(rob!=null?" — ROB "+rob.toLocaleString("en-US")+" L":"");
   if(leg!=="discharging")return done;
   const missing=DIS_FORM.filter(([,key])=>!dis[key]).map(([lab])=>lab);
-  if(!missing.length)return done+". Discharging report complete — all 5 points received.";
-  return done+".\n⚠ Discharging report missing "+missing.length+" of 5:\n"+
+  if(!missing.length)return done+". Discharging report complete — all "+DIS_FORM.length+" points received.";
+  return done+".\n⚠ Discharging report missing "+missing.length+" of "+DIS_FORM.length+":\n"+
     missing.map((l)=>"  "+l+":").join("\n")+"\nReply with those lines to complete it.";
 }
 // ---- reported burn (total_cons) ---------------------------------------------------------------
-// Feeds "Unexplained loss" (ROB drop - reported burn > 80 L = fuel gone beyond what was burned).
+// Feeds "Unexplained loss" (ROB drop - reported burn > 200 L = fuel gone beyond what was burned).
+// The 200 lives in js/app.js (the anomaly scan); this line said 80 and never matched it.
 // That check was dead on every live row: the parser read ROB and nothing else, so total_cons was
 // null on 100% of bot rows and the `total_cons!=null` guard never passed. The crews type it in
 // every report, in three notations (all real, all in the selftest):
@@ -125,7 +138,12 @@ export function ackText(t,vessel,rob,dis,leg){
 // columns but nothing reads them, and the hour notations are the unreliable part (Viana's
 // "4x8 = 48" does not multiply out). Add when something actually reads them.
 // The trap is tanks: "ME SVC TANK (L) = 770" is an engine-shaped line, so tank/ROB lines go first.
-const BURN_SKIP=/TANK|SVC|SOT|FOT|\bROB\b|GREASE|\bFW\b|\bL\.?O\.?\b|\bH\.?O\.?\b|\bG\.?O\.?\b|DRAFT|SOUNDING/i;
+// CARGO PUMP FUEL USED is the crew restating, inside the discharge form, litres they also write in
+// the FUEL CONSUMPTION section. Summing both is exactly the FS-2 doubling this file already fights
+// (median ratio 2.00 -> 1.00, above). Under-counting burn raises a false "unexplained loss" that a
+// human reviews; over-counting burn HIDES a real one. In a theft-detection ledger the false alarm is
+// the safe failure, so this field is read for the dashboard and never summed into burn.
+const BURN_SKIP=/CARGO\s*PUMP\s*FUEL|TANK|SVC|SOT|FOT|\bROB\b|GREASE|\bFW\b|\bL\.?O\.?\b|\bH\.?O\.?\b|\bG\.?O\.?\b|DRAFT|SOUNDING/i;
 const isEngine=(s)=>/\bCPE|CPE#|A\.?\s?\/\s?E|\bAE\s?\d|M\s?\/\s?E|\bPME\b|\bSME\b|\bSMR\b/i.test(s);
 export function findBurn(t){
   let fc=0,sawFC=false,rh=0,sawRH=false;
@@ -155,6 +173,9 @@ export function repBy(t){const m=t.match(/REPORTED\s*BY\s*[:=]\s*([^\n|]+)/i);if
 // contains both PUMP and USED — lands in dis_pump_used and the two fields swap.
 export const DIS_FIELDS=[
   ["dis_spare_last",/\bSPARE\b/i],
+  // BEFORE dis_pump_used, for the same reason SPARE is: "CARGO PUMP FUEL USED" contains both PUMP
+  // and USED, so the looser rule would swallow it and the two fields would swap.
+  ["dis_pump_fuel",/\bPUMP\b[^\n]*\bFUEL\b/i],
   ["dis_pump_used",/\bPUMP\b[^\n]*\bUSED\b/i],
   ["dis_rob_before",DIS_ROB_LINE], // same regex findRob uses to EXCLUDE the line — one definition, no drift
   ["dis_manifold",/\bMANIFOLD\b/i],

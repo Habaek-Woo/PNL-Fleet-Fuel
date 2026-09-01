@@ -69,6 +69,9 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   A(findBurn('M/E :  0 L\nE.A/E#4: 12 x 15= 180 L'),180);                                   // Gindara
   A(findBurn('ME SERVICE TANK (L) = 770\nAE SERVICE TANK (L) = 730'),null);                 // tanks are NOT engine burn
   A(findBurn('CURRENT ROB: 1200H\nFO: = 9,333L'),null);                                     // the ROB line is not burn
+  // The form's pump-fuel line restates litres the FC section already carries. Summing both doubles
+  // burn, which HIDES a real loss instead of raising a false one. The FC section owns burn.
+  A(findBurn('CARGO PUMP FUEL USED: CPE1 FC = 599 L\nAE2 FC= 375 L'),375);
   A(findBurn('PME FC =\nSME FC =\n(AE1 RH) ='),null);                                       // all blank -> null, not 0
   // ---- findRob: the DIS_ROB_LINE filter runs on EVERY report, not just discharge ones, so the
   // ordinary shapes must come back untouched. Without these, that guard could silently change the
@@ -82,6 +85,17 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   R('ROB: 1200H\nADO =  27,075 KL',{rob:27075,ft:'DO',flag:'kl_mislabel'});
   R('CURRENT ROB\nF.O. 999 KL',{rob:999000,ft:'FO',flag:'kl_conv'});             // just under the ceiling: still converts
   R('random chatter, no figures at all',{rob:null,ft:null,flag:'no_rob'});
+  // Cargo is the client's volume, not the vessel's bunkers ("yung Cargo Tank yung binabasa as ROB -
+  // pero mali yun kasi yung cargo is kay client"). Both orders, because lastIndexOf("ROB") means
+  // position decides which figure wins — the same trap the in-transit line had.
+  R('CARGO TANK: FO 27,000 L\nCURRENT ROB\nFO: 4,863 L',{rob:4863,ft:'FO',flag:null});
+  R('CURRENT ROB\nFO: 4,863 L\nCARGO TANK: FO 27,000 L',{rob:4863,ft:'FO',flag:null});
+  R('C/TK: DO 5,000 L\nCURRENT ROB\nDO: 1,200 L',{rob:1200,ft:'DO',flag:null});
+  // Cargo present and no bunker figure is no_rob: the crew gets told, instead of the ledger getting
+  // the client's litres. This is the assertion that must never be "fixed" by returning 27,000.
+  R('CARGO TANK: FO 27,000 L',{rob:null,ft:null,flag:'no_rob'});
+  // the discharge form's own first line contains CARGO and must still leave the real ROB alone
+  R('CARGO PUMP & ENGINE USED: CP#1 / A/E#2\nCURRENT ROB\nFO: 23,900 L',{rob:23900,ft:'FO',flag:null});
   // the discharge case: the cargo in-transit line must NOT become the vessel's bunkers
   R('ROB BEFORE DISCHARGING: FO 24,414 L\nCURRENT ROB\nFO: 23900 L',{rob:23900,ft:'FO',flag:null});
   // ...and it is still excluded when it sits AFTER the real ROB (lastIndexOf would have grabbed it)
@@ -147,11 +161,11 @@ if(process.argv.includes('--selftest')){ // date parsing is the fragile bit — 
   AK('plain report acknowledged',ackText('VESSEL NAME: AMELIA\nCURRENT ROB\nFO: 9,333 L','v',9333,{},'anchor'),
      '✅ Recorded — ROB 9,333 L');
   AK('complete discharge report',ackText('VESSEL NAME: PHIL CEBU\nCURRENT ROB\nFO: 23900 L','v',23900,FULL,'discharging'),
-     '✅ Recorded — ROB 23,900 L. Discharging report complete — all 5 points received.');
+     '✅ Recorded — ROB 23,900 L. Discharging report complete — all 6 points received.');
   { const partial={dis_pump_used:'CP#1 / A/E#2',dis_rob_before:'FO 24,414 L'};
     const got=ackText('VESSEL NAME: PHIL CEBU\nCURRENT ROB\nFO: 23900 L','v',23900,partial,'discharging');
-    if(!/missing 3 of 5/.test(got))throw new Error('ack must count the missing points: '+got);
-    for(const l of ['SPARE PUMP & ENGINE LAST USED','MANIFOLD PRESSURE','DISCHARGE RATE'])
+    if(!/missing 4 of 6/.test(got))throw new Error('ack must count the missing points: '+got);
+    for(const l of ['CARGO PUMP FUEL USED','SPARE PUMP & ENGINE LAST USED','MANIFOLD PRESSURE','DISCHARGE RATE'])
       if(!got.includes(l))throw new Error(`ack must name the missing point "${l}": `+got);
     if(got.includes('CARGO PUMP & ENGINE USED'))throw new Error('ack must not list a point that WAS sent: '+got);
   }

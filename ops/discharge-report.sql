@@ -1,9 +1,10 @@
--- Phase 3: the five discharging points ops asked for.
+-- Phase 3: the six discharging points ops asked for.
 -- Run once in the Supabase SQL editor: https://supabase.com/dashboard/project/strnxevodpylqjpbpwsw/sql
 -- Run this BEFORE deploying telegram-webhook, or the insert will 400 on unknown columns.
 --
--- The five map 1:1 to the list from ops:
+-- The six map 1:1 to the list from ops:
 --   cargo pump & engine used            -> dis_pump_used
+--   cargo pump fuel used                -> dis_pump_fuel
 --   pump & engine spare, last used      -> dis_spare_last
 --   in-transit figures before discharge -> dis_rob_before
 --   manifold pressure                   -> dis_manifold
@@ -17,6 +18,7 @@
 
 ALTER TABLE public.fuel_daily_log
   ADD COLUMN IF NOT EXISTS dis_pump_used  text,
+  ADD COLUMN IF NOT EXISTS dis_pump_fuel  text,
   ADD COLUMN IF NOT EXISTS dis_spare_last text,
   ADD COLUMN IF NOT EXISTS dis_rob_before text,
   ADD COLUMN IF NOT EXISTS dis_manifold   text,
@@ -24,7 +26,7 @@ ALTER TABLE public.fuel_daily_log
 
 -- The dashboard reads vw_fuel_rows, not the table, and the view lists its columns explicitly — so
 -- new columns are invisible until the view carries them. Verbatim copy of the definition in
--- live-setup.sql with the five appended; appending at the end is what CREATE OR REPLACE allows.
+-- live-setup.sql with the six appended; appending at the end is what CREATE OR REPLACE allows.
 CREATE OR REPLACE VIEW public.vw_fuel_rows AS
  SELECT v.name AS vessel,
     v.company,
@@ -57,7 +59,11 @@ CREATE OR REPLACE VIEW public.vw_fuel_rows AS
           WHERE cp.vessel_id = f.vessel_id AND cp.start_date <= f.report_ts::date AND (cp.end_date IS NULL OR cp.end_date >= f.report_ts::date)
           ORDER BY cp.start_date DESC LIMIT 1) AS charterer,
     f.corrected_at, f.handled_note, f.me_fc, f.ae_fc, f.pump_fc,
-    f.dis_pump_used, f.dis_spare_last, f.dis_rob_before, f.dis_manifold, f.dis_rate
+    f.dis_pump_used, f.dis_spare_last, f.dis_rob_before, f.dis_manifold, f.dis_rate,
+    -- dis_pump_fuel is LAST, not next to dis_pump_used where it belongs by meaning. CREATE OR REPLACE
+    -- VIEW matches columns by POSITION: inserting it at slot 4 reads as renaming dis_spare_last and
+    -- fails with 42P16. New view columns only ever go on the end.
+    f.dis_pump_fuel
    FROM fuel_daily_log f
      JOIN vessels v ON v.id = f.vessel_id
      LEFT JOIN fin_config fc ON fc.company = v.company
@@ -65,20 +71,29 @@ CREATE OR REPLACE VIEW public.vw_fuel_rows AS
   WHERE f.rob IS NOT NULL
   ORDER BY v.name, f.report_ts;
 
--- Verify: expect five rows from the first, and the same five names from the second.
-SELECT column_name FROM information_schema.columns
-WHERE table_schema='public' AND table_name='fuel_daily_log' AND column_name LIKE 'dis\_%' ORDER BY column_name;
-
-SELECT column_name FROM information_schema.columns
-WHERE table_schema='public' AND table_name='vw_fuel_rows' AND column_name LIKE 'dis\_%' ORDER BY column_name;
+-- Verify. ONE query, not two: the SQL editor only shows the LAST statement's result, so a script
+-- whose ALTER succeeded and whose CREATE OR REPLACE VIEW did not looks identical to a clean run.
+-- That half-applied state is the failure this check exists for — the columns exist, the dashboard
+-- silently never sees them. Expect TWO rows, both with dis_cols = 6 and identical names.
+SELECT table_name, count(*) AS dis_cols, string_agg(column_name, ', ' ORDER BY column_name) AS names
+FROM information_schema.columns
+WHERE table_schema='public' AND table_name IN ('fuel_daily_log','vw_fuel_rows')
+  AND column_name LIKE 'dis\_%'
+GROUP BY table_name ORDER BY table_name;
 
 -- ============================================================================================
--- THE CREW TEMPLATE. These labels are the parser's contract — change one here and you must change
--- the regexes in BOTH telegram-webhook/index.ts and ops/parse-raw-to-daily.mjs. This block is what
--- Phase 4 pins in each vessel's Telegram group.
+-- THE CREW TEMPLATE. These labels are the parser's contract. There is no longer a copy to keep in
+-- sync: DIS_FORM and DIS_FIELDS both live in supabase/functions/_shared/parser.js, and the selftest
+-- re-parses DIS_FORM through discharge(), so a label that drifts fails the build. This block is what
+-- Phase 4 pins in each vessel's Telegram group, and /discharge hands out the same thing.
+--
+-- CARGO PUMP FUEL USED is written in FC notation on purpose ("CPE1 FC = 599 L"): it is the figure
+-- FS-2 was missing when 599 L showed as unexplained loss. It is stored for the dashboard and NOT
+-- summed into total_cons — the FUEL CONSUMPTION section owns burn, and counting both would double it.
 --
 --   DISCHARGING REPORT
 --   CARGO PUMP & ENGINE USED:        CP#1 / A/E#2
+--   CARGO PUMP FUEL USED:            CPE1 FC = 599 L
 --   SPARE PUMP & ENGINE LAST USED:   CP#2 / A/E#1 - 05 AUG 2026
 --   ROB BEFORE DISCHARGING:          FO 24,414 L
 --   MANIFOLD PRESSURE:               4.5 BAR
