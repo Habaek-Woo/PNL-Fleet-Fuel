@@ -54,16 +54,23 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
 
   <div class="auth-form auth-signin">
     <form onsubmit="enter();return false">
+      <div class="auth-brand"><img src="asset/pnl-logo.png" class="auth-logo" alt="PNL"></div>
       <h2 class="auth-h">Sign In</h2>
       <p class="auth-sub">Welcome back. Open your fleet fuel dashboard.</p>
-      <label for="signinEmail" class="auth-lbl">Email</label>
-      <input id="signinEmail" type="email" name="email" autocomplete="email" inputmode="email" autofocus oninput="var g=document.getElementById('gerr');if(g)g.textContent='';">
-      <label for="pw" class="auth-lbl">Password</label>
-      <div class="auth-inwrap"><input id="pw" type="password" name="password" autocomplete="current-password" oninput="var g=document.getElementById('gerr');if(g)g.textContent='';"><button type="button" id="pwEye" class="pweye eyebtn" onclick="togglePw()" aria-label="Show password"></button></div>
+      <div class="auth-inputs">
+        <input id="signinEmail" type="email" name="email" autocomplete="email" inputmode="email" autofocus placeholder="Email" oninput="var g=document.getElementById('gerr');if(g)g.textContent='';">
+        <div class="auth-inwrap">
+          <input id="pw" type="password" name="password" autocomplete="current-password" placeholder="Password" oninput="var g=document.getElementById('gerr');if(g)g.textContent='';">
+          <button type="button" id="pwEye" class="pweye eyebtn" onclick="togglePw()" aria-label="Show password"></button>
+        </div>
+      </div>
       <label class="auth-remember"><input type="checkbox" id="remember"> Stay logged in</label>
-      <button type="submit" id="gateBtn" class="auth-btn">Open dashboard</button>
+      <button type="submit" id="gateBtn" class="auth-btn">Open Dashboard</button>
       <div id="gerr" class="auth-err"></div>
-      <div class="auth-links"><a href="#" onclick="forgotPw();return false;">Forgot password?</a></div>
+      <div class="auth-footer">
+        <a href="#" onclick="forgotPw();return false;">Forgot password?</a>
+        <span class="auth-switch">New here? <a href="#" onclick="authMode(true);return false;">Create account</a></span>
+      </div>
     </form>
   </div>
 
@@ -87,38 +94,38 @@ if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serv
 
   <div class="auth-form auth-signup">
     <form onsubmit="createAccount();return false">
+      <div class="auth-brand"><img src="asset/pnl-logo.png" class="auth-logo" alt="PNL"></div>
       <h2 class="auth-h">Create Account</h2>
       <p class="auth-sub">A few details and you're on board.</p>
-      <div class="auth-row"><div><label class="auth-lbl">First name</label><input id="caFirst" type="text" autocomplete="given-name"></div><div><label class="auth-lbl">Last name</label><input id="caLast" type="text" autocomplete="family-name"></div></div>
-      <label class="auth-lbl">Role</label>
-      <!-- ponytail: self-signup offers ops/charterer only (both non-privileged). Admin is granted server-side via app_metadata — see enter(). -->
-      <select id="caRole"><option value="ops">Operations</option><option value="cadet">Cadet</option></select>
-      <label class="auth-lbl">Email</label><input id="caEmail" type="email" autocomplete="email" inputmode="email">
-      <label class="auth-lbl">Password</label><div class="auth-inwrap"><input id="caPass" type="password" autocomplete="new-password" oninput="caStrength()"><button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button></div>
+      <div class="auth-inputs">
+        <div class="auth-row">
+          <input id="caFirst" type="text" autocomplete="given-name" placeholder="First name">
+          <input id="caLast" type="text" autocomplete="family-name" placeholder="Last name">
+        </div>
+        <select id="caRole"><option value="ops">Operations</option><option value="cadet">Cadet</option></select>
+        <input id="caEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email">
+        <div class="auth-inwrap">
+          <input id="caPass" type="password" autocomplete="new-password" placeholder="Password" oninput="caStrength()">
+          <button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button>
+        </div>
+      </div>
       <div class="auth-bar"><div id="caBar"></div></div><div id="caBarLab" class="auth-mini"></div>
       <ul id="caReqs" class="auth-reqs"></ul>
-      <label class="auth-lbl">Confirm password</label><div class="auth-inwrap"><input id="caConf" type="password" autocomplete="new-password" oninput="caMatch()"><button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button></div>
+      <div class="auth-inputs auth-inputs-single">
+        <div class="auth-inwrap">
+          <input id="caConf" type="password" autocomplete="new-password" placeholder="Confirm password" oninput="caMatch()">
+          <button type="button" class="pweye eyebtn" onclick="togglePwIn(this)" aria-label="Show password"></button>
+        </div>
+      </div>
       <div id="caMatchMsg" class="auth-mini"></div>
       <div id="caMsg" class="auth-err"></div>
-      <button type="submit" id="caBtn" class="auth-btn">Create account</button>
-      <div class="auth-links"><a href="#" onclick="resendConfirm();return false;">Resend confirmation email</a></div>
+      <button type="submit" id="caBtn" class="auth-btn">Create Account</button>
+      <div class="auth-footer">
+        <span class="auth-switch">Already have an account? <a href="#" onclick="authMode(false);return false;">Sign in</a></span>
+        <a href="#" onclick="resendConfirm();return false;">Resend confirmation</a>
+      </div>
     </form>
   </div>
-
-  <div class="auth-overlay"><div class="auth-overlay-inner">
-    <div class="auth-panel auth-panel-left">
-      <img src="asset/pnl-logo.png" class="auth-logo-lg" alt="PNL">
-      <h2>Welcome back!</h2>
-      <p>Already have an account? Sign in to reach your fleet dashboard.</p>
-      <button type="button" class="auth-ghost" onclick="authMode(false)">Sign In</button>
-    </div>
-    <div class="auth-panel auth-panel-right">
-      <img src="asset/pnl-logo.png" class="auth-logo-lg" alt="PNL">
-      <h2>Hello, PNL!</h2>
-      <p>New here? Create your account to get started.</p>
-      <button type="button" class="auth-ghost" onclick="authMode(true)">Sign Up</button>
-    </div>
-  </div></div>
 </div></div>
 
 <div class="wrap" id="app" style="display:none">

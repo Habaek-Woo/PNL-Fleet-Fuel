@@ -479,24 +479,79 @@ html[data-theme=dark] .pqp.p2{color:#e3b862;border-color:rgba(220,160,60,.45)}
   .gchip{font-size:12px;padding:5px 11px}
   h2{font-size:15px}
 }
-/* changelog / what's-new modal (reuses .avwrap + .avcard) */
-.upcard{width:460px}
-.uphdr{font-size:12px;font-weight:600;color:var(--muted2)}
-.uplist{max-height:60vh;overflow:auto;margin-top:4px}
-.upitem{padding:14px 2px;border-bottom:1px solid var(--border)}
+/* changelog / what's-new — iOS sheet style */
+.upcard{width:520px;max-height:85vh;display:flex;flex-direction:column;padding:0;overflow:hidden;background:rgba(22,22,28,.96);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border:1px solid rgba(255,255,255,.08);border-radius:20px;box-shadow:0 32px 80px -16px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.06) inset;animation:upSheet .4s cubic-bezier(.32,.72,0,1) both}
+html[data-theme=light] .upcard{background:rgba(255,255,255,.92);border-color:rgba(0,0,0,.06);box-shadow:0 32px 80px -16px rgba(0,0,0,.15),0 0 0 .5px rgba(255,255,255,.8) inset}
+@keyframes upSheet{from{transform:translateY(40px) scale(.97);opacity:0;filter:blur(8px)}to{transform:none;opacity:1;filter:blur(0)}}
+.upcard .avhead{padding:18px 22px 14px;border-bottom:.5px solid rgba(255,255,255,.06);flex-shrink:0}
+html[data-theme=light] .upcard .avhead{border-bottom-color:rgba(0,0,0,.06)}
+.upcard .avtitle{font-size:18px;font-weight:700;color:#fff;letter-spacing:-.018em}
+html[data-theme=light] .upcard .avtitle{color:#1a1a1a}
+.uphdr{font-size:13px;font-weight:500;color:rgba(255,255,255,.45)}
+html[data-theme=light] .uphdr{color:rgba(0,0,0,.4)}
+.upcard .avx{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.6);font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease,transform .12s cubic-bezier(.23,1,.32,1)}
+.upcard .avx:hover{background:rgba(255,255,255,.14);color:#fff}
+.upcard .avx:active{transform:scale(.92)}
+html[data-theme=light] .upcard .avx{background:rgba(0,0,0,.06);color:rgba(0,0,0,.5)}
+html[data-theme=light] .upcard .avx:hover{background:rgba(0,0,0,.1);color:#000}
+/* date filter */
+.upcard .upchips{padding:12px 22px;flex-shrink:0}
+.upcard .premsel{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.1);font-size:14px;font-weight:600;padding:10px 36px 10px 14px;border-radius:12px}
+.upcard .premsel:hover{border-color:rgba(255,255,255,.2)}
+.upcard .premsel:focus{border-color:rgba(255,255,255,.3);box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+html[data-theme=light] .upcard .premsel{background:rgba(0,0,0,.04);color:#1a1a1a;border-color:rgba(0,0,0,.1)}
+/* scrollable list */
+.uplist{flex:1;overflow-y:auto;padding:4px 22px 22px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.uplist::-webkit-scrollbar{width:4px}.uplist::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:2px}.uplist::-webkit-scrollbar-track{background:transparent}
+html[data-theme=light] .uplist{scrollbar-color:rgba(0,0,0,.12) transparent}
+html[data-theme=light] .uplist::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12)}
+/* update items — stagger in */
+.upitem{padding:16px 0;border-bottom:.5px solid rgba(255,255,255,.06);opacity:0;transform:translateY(12px);animation:upItem .35s cubic-bezier(.23,1,.32,1) forwards}
 .upitem:last-child{border-bottom:0}
+html[data-theme=light] .upitem{border-bottom-color:rgba(0,0,0,.06)}
+@keyframes upItem{to{opacity:1;transform:translateY(0)}}
+.upitem:nth-child(1){animation-delay:.08s}
+.upitem:nth-child(2){animation-delay:.13s}
+.upitem:nth-child(3){animation-delay:.18s}
+.upitem:nth-child(4){animation-delay:.23s}
+.upitem:nth-child(5){animation-delay:.28s}
+.upitem:nth-child(6){animation-delay:.33s}
+.upitem:nth-child(7){animation-delay:.38s}
+.upitem:nth-child(8){animation-delay:.43s}
+.upitem:nth-child(n+9){animation-delay:.48s}
 .uptop{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.uptitle{font-size:14px;font-weight:700}
-.uptype{display:inline-block;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:20px;margin-right:8px;vertical-align:2px}
-.uptype.new{background:rgba(26,127,67,.14);color:#1a7f43}
-.uptype.fix{background:rgba(226,113,29,.16);color:#b25e09}
-.uptype.up{background:rgba(0,102,204,.14);color:var(--accent)}
-html[data-theme=dark] .uptype.new{color:#6ee7b7}html[data-theme=dark] .uptype.fix{color:#fcd34d}html[data-theme=dark] .uptype.up{color:#2997ff}
-.update{font-size:11px;color:var(--muted2);white-space:nowrap}
-.upnote{font-size:12.5px;line-height:1.55;color:var(--muted);margin-top:3px}
-.uptags{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
-.uptag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:1px 7px;border-radius:10px;background:var(--hover);color:var(--muted)}
-.uptag.all{background:var(--info-bg);color:var(--accent)}
+.uptitle{font-size:15px;font-weight:700;color:#fff;letter-spacing:-.01em}
+html[data-theme=light] .uptitle{color:#1a1a1a}
+.uptype{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:3px 8px;border-radius:6px;margin-right:8px;vertical-align:1px}
+.uptype.new{background:rgba(52,199,89,.18);color:#34c759}
+.uptype.fix{background:rgba(255,159,10,.18);color:#ff9f0a}
+.uptype.up{background:rgba(0,122,255,.18);color:#007aff}
+html[data-theme=light] .uptype.new{background:rgba(52,199,89,.12);color:#1a7f43}
+html[data-theme=light] .uptype.fix{background:rgba(255,159,10,.12);color:#b25e09}
+html[data-theme=light] .uptype.up{background:rgba(0,122,255,.1);color:#007aff}
+.update{font-size:12px;color:rgba(255,255,255,.35);white-space:nowrap;font-weight:500}
+html[data-theme=light] .update{color:rgba(0,0,0,.35)}
+.upnote{font-size:14px;line-height:1.6;color:rgba(255,255,255,.6);margin-top:6px}
+html[data-theme=light] .upnote{color:rgba(0,0,0,.55)}
+.upnote b{color:rgba(255,255,255,.85);font-weight:600}
+html[data-theme=light] .upnote b{color:rgba(0,0,0,.8)}
+.uptags{margin-top:8px;display:flex;gap:5px;flex-wrap:wrap}
+.uptag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:5px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)}
+.uptag.all{background:rgba(0,122,255,.15);color:#007aff}
+html[data-theme=light] .uptag{background:rgba(0,0,0,.05);color:rgba(0,0,0,.45)}
+html[data-theme=light] .uptag.all{background:rgba(0,122,255,.08);color:#007aff}
+/* Updates sheet — mobile: full-bleed bottom sheet */
+@media(max-width:560px){
+  .avwrap{padding:0;align-items:flex-end}
+  .upcard{width:100vw;max-width:100vw;max-height:92vh;max-height:92dvh;border-radius:20px 20px 0 0;border-bottom:none;box-shadow:0 -8px 40px rgba(0,0,0,.3);position:relative}
+  html[data-theme=light] .upcard{box-shadow:0 -8px 40px rgba(0,0,0,.1)}
+  .upcard::before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);flex-shrink:0}
+  html[data-theme=light] .upcard::before{background:rgba(0,0,0,.15)}
+  .upcard .avhead{padding:18px 18px 12px}
+  .upcard .upchips{padding:8px 18px}
+  .uplist{padding:4px 18px 28px}
+  .upitem{padding:14px 0}
+}
 /* charter "last edit" — editor avatar + name */
 .editcell{display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .edit-av{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 30px;border:1px solid var(--border2)}
@@ -601,11 +656,11 @@ body.mdrawer-open #mDrawer .mdrawer-panel{transform:none}
 #mDrawer .mdrawer-link{width:100%;padding:6px;border:0;background:none;color:#9fb0cf;font-size:13.5px;font-weight:600;cursor:pointer}
 .menuBtn{display:none;flex:0 0 auto;width:38px;height:38px;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:18px;line-height:1;cursor:pointer} /* shown only on mobile (opens the nav drawer) */
 @media(max-width:680px){.userbadge{cursor:pointer}}
-/* premium profile-photo upload modal */
-.avwrap{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);animation:avfade .2s ease}
-@keyframes avfade{from{opacity:0}to{opacity:1}}
-.avcard{width:400px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 70px -12px rgba(15,23,42,.5);padding:20px 22px;animation:avpop .25s cubic-bezier(.34,1.56,.64,1)}
-@keyframes avpop{from{transform:translateY(10px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+/* premium profile-photo upload modal + Updates sheet */
+.avwrap{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,0);backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);animation:avfade .3s cubic-bezier(.23,1,.32,1) forwards}
+@keyframes avfade{to{background:rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}}
+.avcard{width:400px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 70px -12px rgba(15,23,42,.5);padding:20px 22px;animation:avpop .35s cubic-bezier(.32,.72,0,1) both}
+@keyframes avpop{from{transform:translateY(24px) scale(.96);opacity:0;filter:blur(6px)}to{transform:none;opacity:1;filter:blur(0)}}
 .avhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .avtitle{font-size:17px;font-weight:700}
 .avx{border:0;background:var(--hover);border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer;color:var(--muted)}
@@ -672,148 +727,116 @@ html:not([data-theme=dark]) .themeToggle .ic-moon{opacity:0;transform:rotate(90d
 html[data-theme=dark] .themeToggle .ic-sun{opacity:0;transform:rotate(-90deg) scale(.4)}
 /* smooth color ease when theme flips */
 body,.panel,.card,.filters,#gate .box,.fcard,.ctab,#cockpitTabs,th,td{transition:background-color .35s ease,color .35s ease,border-color .35s ease}
-/* ===== sliding Sign In / Sign Up auth panel (overlay design) ===== */
-#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px;isolation:isolate}
-/* ambient depth: two slow accent blooms behind the card. Blur+transform only, no image, no layout cost. */
-#gate::before,#gate::after{content:"";position:absolute;width:52vmax;height:52vmax;border-radius:50%;filter:blur(90px);opacity:.34;pointer-events:none;z-index:-1}
-#gate::before{background:radial-gradient(circle,rgba(56,130,246,.55),transparent 70%);top:-18vmax;left:-14vmax;animation:gateDrift 22s ease-in-out infinite}
-#gate::after{background:radial-gradient(circle,rgba(30,58,138,.5),transparent 70%);bottom:-20vmax;right:-16vmax;animation:gateDrift 26s ease-in-out infinite reverse}
-html[data-theme=dark] #gate::before,html[data-theme=dark] #gate::after{opacity:.5}
-@keyframes gateDrift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4vmax,3vmax,0) scale(1.14)}}
-.auth{position:relative;width:820px;max-width:96vw;min-height:560px;background:var(--surface);border-radius:26px;box-shadow:0 40px 90px -30px rgba(15,23,42,.45),0 2px 10px -4px rgba(15,23,42,.12);border:1px solid var(--border);overflow:hidden;animation:authIn .7s cubic-bezier(.16,1,.3,1) both}
-@keyframes authIn{from{opacity:0;transform:translateY(24px) scale(.97);filter:blur(6px)}}
-/* toggle floats over blue overlay OR white form depending on mode — subtle chip reads on both */
-.authTheme{position:absolute;top:14px;right:14px;width:36px;height:36px;z-index:120;border:0;padding:0;border-radius:50%;background:rgba(148,163,184,.24);backdrop-filter:blur(6px);transition:background .2s,transform .2s}
-.authTheme:hover{background:rgba(148,163,184,.4);transform:scale(1.08)}
-/* sign-up slides the form to the right half, so its heading lands under a top-right toggle. Follow the blue overlay to the left. */
-#auth.signup-mode .authTheme{right:auto;left:12px}
-.auth-form{position:absolute;top:0;height:100%;width:50%;display:flex;align-items:center;justify-content:center;transition:transform .72s cubic-bezier(.76,0,.24,1),opacity .48s ease;padding:0 44px;box-sizing:border-box}
+/* ===== iOS-style Sign In / Sign Up auth panel ===== */
+#gate{position:fixed;inset:0;background:linear-gradient(180deg,#F2F2F7 0%,#E8E8ED 100%);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+html[data-theme=dark] #gate{background:linear-gradient(180deg,#000 0%,#1C1C1E 100%)}
+/* The card sizes to whichever form is showing. It used to carry min-height:720px — a fixed height
+   picked for the TALLER sign-up form (7 fields). Sign-in has two, so it sat centred in ~320px of
+   empty card. The height had to be hardcoded because BOTH .auth-form children are position:absolute,
+   leaving the card with no in-flow content to measure; the rule below puts the visible one back in
+   flow. max-height keeps the tall sign-up inside the viewport on a laptop or phone, and overflow-y
+   lets it scroll there instead of being clipped by the rounded corners. */
+.auth{position:relative;width:420px;max-width:96vw;max-height:calc(100vh - 32px);background:rgba(255,255,255,.82);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08);border:.5px solid rgba(255,255,255,.5);overflow-x:hidden;overflow-y:auto;animation:authIn .4s cubic-bezier(.23,1,.32,1) both}
+html[data-theme=dark] .auth{background:rgba(28,28,30,.82);border-color:rgba(255,255,255,.08);box-shadow:0 1px 3px rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.3)}
+@keyframes authIn{from{opacity:0;transform:translateY(20px) scale(.96);filter:blur(8px)}}
+/* theme toggle: subtle chip in top-right */
+.authTheme{position:absolute;top:12px;right:12px;width:32px;height:32px;z-index:120;border:0;padding:0;border-radius:50%;background:rgba(148,163,184,.15);backdrop-filter:blur(8px);transition:background .2s ease,transform .16s cubic-bezier(.23,1,.32,1)}
+.authTheme:hover{background:rgba(148,163,184,.28);transform:scale(1.06)}
+.authTheme:active{transform:scale(.94)}
+/* brand: logo centered above form content */
+.auth-brand{display:flex;justify-content:center;padding-bottom:10px}
+.auth-logo{height:48px;width:auto}
+/* form containers: crossfade between sign-in and sign-up */
+.auth-form{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 32px 28px;box-sizing:border-box;transition:opacity .25s cubic-bezier(.23,1,.32,1),transform .25s cubic-bezier(.23,1,.32,1),filter .25s ease;will-change:opacity,transform}
 .auth-form form{width:100%;display:flex;flex-direction:column;text-align:left}
-.auth-signin{left:0;z-index:2}
-/* signup form is taller than the box — top-align + scroll so 'Create account' never clips (signin stays centered) */
-.auth-signup{left:0;opacity:0;z-index:1;align-items:flex-start;overflow-y:auto;padding:30px 44px;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
-.auth-signup::-webkit-scrollbar{width:6px}.auth-signup::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}.auth-signup::-webkit-scrollbar-track{background:transparent}
-.auth.signup-mode .auth-signin{transform:translateX(100%);opacity:0;z-index:1}
-.auth.signup-mode .auth-signup{transform:translateX(100%);opacity:1;z-index:5}
-.auth-h{font-size:29px;font-weight:600;margin:0;color:var(--text);letter-spacing:-.028em}
-.auth-sub{margin:6px 0 18px;font-size:13.5px;line-height:1.5;color:var(--muted)}
-.auth-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-top:12px;display:block;letter-spacing:.01em}
-.auth-inwrap{position:relative;margin-top:6px}
-.auth-form input[type=text],.auth-form input[type=email],.auth-form input[type=password],.auth-form select{width:100%;box-sizing:border-box;padding:12px 14px;min-height:46px;border:1px solid var(--border2);border-radius:12px;font-size:15px;margin-top:6px;background:var(--hover);color:var(--text);transition:border-color .2s,box-shadow .2s,background .2s}
-.auth-inwrap input{margin-top:0;padding-right:46px}
-.auth-form input:hover,.auth-form select:hover{border-color:var(--muted2)}
-.auth-form input:focus,.auth-form select:focus{outline:none;background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 4px rgba(0,102,204,.16)}
-html[data-theme=dark] .auth-form input:focus,html[data-theme=dark] .auth-form select:focus{box-shadow:0 0 0 4px rgba(91,147,214,.26)}
-.eyebtn{position:absolute;right:0;top:0;height:100%;width:44px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:color .2s}
+/* Only the VISIBLE form is in flow — that is what gives the card its height. The hidden one stays
+   absolute so it neither adds height nor takes clicks. Swapping these two is what makes the card
+   grow for sign-up and shrink back for sign-in. */
+.auth-signin{position:relative;z-index:2;opacity:1;transform:scale(1);filter:blur(0)}
+.auth.signup-mode .auth-signin{position:absolute}
+.auth.signup-mode .auth-signup{position:relative}
+.auth-signup{z-index:1;opacity:0;transform:scale(.97);filter:blur(2px);pointer-events:none;align-items:flex-start;overflow-y:auto;padding-top:20px;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.12) transparent}
+.auth-signup::-webkit-scrollbar{width:4px}.auth-signup::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:2px}.auth-signup::-webkit-scrollbar-track{background:transparent}
+.auth.signup-mode .auth-signin{opacity:0;transform:scale(.97);filter:blur(2px);pointer-events:none;z-index:1}
+.auth.signup-mode .auth-signup{opacity:1;transform:scale(1);filter:blur(0);pointer-events:auto;z-index:2}
+/* subtle card "breath" during mode switch */
+.auth.morphing{transform:scale(.985)}
+.auth-h{font-size:28px;font-weight:700;margin:0;color:var(--text);letter-spacing:-.021em}
+.auth-sub{margin:4px 0 20px;font-size:15px;line-height:1.4;color:var(--muted)}
+/* label kept for dialog compatibility */
+.auth-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-top:10px;display:block}
+/* iOS grouped inputs: borderless fields within a rounded container, hairline dividers */
+.auth-inputs{background:var(--surface);border-radius:12px;border:.5px solid var(--border2);overflow:hidden}
+.auth-inputs input[type=text],.auth-inputs input[type=email],.auth-inputs input[type=password]{width:100%;box-sizing:border-box;padding:14px 16px;border:none;border-bottom:.5px solid var(--border2);background:transparent;color:var(--text);font-size:17px;transition:border-color .2s ease-out}
+.auth-inputs input:last-child{border-bottom:none}
+.auth-inputs input::placeholder{color:var(--muted);opacity:.7}
+.auth-inputs input:focus{outline:none;border-bottom-color:var(--accent)}
+.auth-inputs select{width:100%;box-sizing:border-box;padding:14px 36px 14px 16px;border:none;border-bottom:.5px solid var(--border2);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 14px center no-repeat;color:var(--text);font-size:17px;appearance:none;-webkit-appearance:none;cursor:pointer;transition:border-color .2s ease-out}
+.auth-inputs select:focus{outline:none;border-bottom-color:var(--accent)}
+.auth-inputs-single{margin-top:10px}
+.auth-inputs-single input{border-bottom:none!important}
+/* password field wrapper: eye button sits inside */
+.auth-inwrap{position:relative}
+.auth-inwrap input{padding-right:44px!important}
+.eyebtn{position:absolute;right:0;top:0;height:100%;width:44px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:color .15s ease}
 .eyebtn:hover{color:var(--accent)}
-.auth-row{display:flex;gap:12px}.auth-row>div{flex:1}
-.auth-remember{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:12.5px;color:var(--muted);cursor:pointer;min-height:24px}
-.auth-remember input{width:auto;height:17px;width:17px;accent-color:var(--accent);cursor:pointer}
-/* primary CTA: gradient + a sheen that sweeps once on hover, spring-ish press. Transform/opacity only. */
-.auth-btn{position:relative;overflow:hidden;margin-top:18px;padding:14px;min-height:50px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--accent),#1e40af);color:var(--accent-fg);font-size:14.5px;font-weight:700;cursor:pointer;letter-spacing:.02em;box-shadow:0 12px 26px -10px rgba(0,102,204,.6),0 1px 0 rgba(255,255,255,.22) inset;transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,filter .2s}
-.auth-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 32%,rgba(255,255,255,.34) 50%,transparent 68%);transform:translateX(-130%);transition:transform .65s ease}
-.auth-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 34px -12px rgba(0,102,204,.65),0 1px 0 rgba(255,255,255,.22) inset}
-.auth-btn:hover:not(:disabled)::after{transform:translateX(130%)}
-.auth-btn:active:not(:disabled){transform:translateY(0) scale(.985)}
-.auth-btn:disabled{opacity:.6;cursor:default}
-.auth-btn:disabled::after{display:none}
-.auth-err{font-size:12px;color:#b42318;margin-top:8px;min-height:14px}
-.auth-mini{font-size:11px;margin-top:3px;min-height:13px}
-.auth-bar{height:6px;border-radius:4px;background:var(--border);margin-top:8px;overflow:hidden}.auth-bar>div{height:100%;width:0;background:#b42318;transition:width .2s,background .2s}
-.auth-reqs{margin:6px 0 0;padding:0;font-size:11px;line-height:1.7}
-.auth-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px}
-.auth-links a{color:var(--muted);cursor:pointer}.auth-links a:hover{color:var(--accent)}
-/* Forgot-password / resend dialog — native <dialog>, so ::backdrop, ESC and focus come free */
-.pwdlg{border:1px solid var(--border2);border-radius:16px;padding:0;width:min(92vw,380px);background:var(--surface);color:var(--text);box-shadow:0 24px 60px -12px rgba(0,0,0,.55)}
-.pwdlg::backdrop{background:rgba(9,14,26,.62);backdrop-filter:blur(3px)}
-.pwdlg[open]{animation:pwdlgIn .22s ease}
-@keyframes pwdlgIn{from{opacity:0;transform:translateY(10px) scale(.97)}}
-.pwdlg form{position:relative;display:flex;flex-direction:column;padding:26px 26px 24px;text-align:left}
+/* first/last name side by side */
+.auth-row{display:flex}
+.auth-row input{flex:1;border-right:.5px solid var(--border2)!important}
+.auth-row input:last-child{border-right:none!important}
+.auth-remember{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:14px;color:var(--muted);cursor:pointer}
+.auth-remember input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+/* Apple-style button: flat, full-width, rounded, no gradient */
+.auth-btn{margin-top:18px;padding:16px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:17px;font-weight:600;cursor:pointer;letter-spacing:-.01em;transition:transform .12s cubic-bezier(.23,1,.32,1),filter .15s ease}
+.auth-btn:hover:not(:disabled){filter:brightness(1.08)}
+.auth-btn:active:not(:disabled){transform:scale(.97)}
+.auth-btn:disabled{opacity:.5;cursor:default}
+.auth-err{font-size:13px;color:#b42318;margin-top:8px;min-height:14px}
+.auth-mini{font-size:12px;margin-top:4px;min-height:13px}
+.auth-bar{height:5px;border-radius:3px;background:var(--border);margin-top:10px;overflow:hidden}.auth-bar>div{height:100%;width:0;background:#b42318;transition:width .25s cubic-bezier(.23,1,.32,1),background .25s ease}
+.auth-reqs{margin:8px 0 0;padding:0;font-size:13px;line-height:1.8;list-style:none}
+.auth-reqs li{display:flex;align-items:center;gap:10px;color:var(--muted);transition:color .25s ease}
+.auth-reqs li.met{color:#1a7f43}
+.req-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--muted);font-size:10px;font-weight:700;flex-shrink:0;transition:background .25s ease,border-color .25s ease,color .25s ease}
+.auth-reqs li.met .req-icon{background:#1a7f43;border-color:#1a7f43;color:#fff}
+/* footer: forgot password + mode switch */
+.auth-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;font-size:14px;flex-wrap:wrap}
+.auth-footer a{color:var(--accent);cursor:pointer;text-decoration:none;font-weight:500}
+.auth-footer a:hover{text-decoration:underline}
+.auth-switch{color:var(--muted);font-size:14px}
+/* password dialog — refined for iOS style */
+.pwdlg{border:none;border-radius:16px;padding:0;width:min(92vw,360px);background:var(--surface);color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.12)}
+html[data-theme=dark] .pwdlg{box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.pwdlg::backdrop{background:rgba(0,0,0,.3);backdrop-filter:blur(4px)}
+.pwdlg[open]{animation:pwdlgIn .2s cubic-bezier(.23,1,.32,1)}
+@keyframes pwdlgIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.pwdlg form{position:relative;display:flex;flex-direction:column;padding:24px 24px 22px;text-align:left}
 .pwdlg-h{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
-.pwdlg-sub{margin:6px 0 14px;font-size:12.5px;line-height:1.55;color:var(--muted)}
-.pwdlg input[type=email]{width:100%;box-sizing:border-box;padding:11px 12px;margin-top:4px;border:1px solid var(--border2);border-radius:9px;background:var(--bg,var(--surface));color:var(--text);font-size:14px}
-.pwdlg input[type=email]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,102,204,.18)}
-.pwdlg-ok{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 26px 26px}
+.pwdlg-sub{margin:6px 0 14px;font-size:14px;line-height:1.45;color:var(--muted)}
+.pwdlg input[type=email]{width:100%;box-sizing:border-box;padding:13px 14px;margin-top:4px;border:.5px solid var(--border2);border-radius:10px;background:var(--bg,var(--surface));color:var(--text);font-size:16px;transition:border-color .2s ease-out}
+.pwdlg input[type=email]:focus{outline:none;border-color:var(--accent);box-shadow:none}
+.pwdlg-ok{display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px 24px 24px}
 .pwdlg-ok .auth-btn{width:100%}
-.pwdlg-tick{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:#0f7b3f;background:rgba(16,163,74,.14);margin-bottom:12px}
-.pwdlg-x{position:absolute;top:12px;right:14px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.pwdlg-tick{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:700;color:#0f7b3f;background:rgba(16,163,74,.12);margin-bottom:10px}
+.pwdlg-x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;transition:color .15s ease,background .15s ease}
 .pwdlg-x:hover{color:var(--text);background:var(--border)}
-.auth-overlay{position:absolute;top:0;left:50%;width:50%;height:100%;overflow:hidden;transition:transform .72s cubic-bezier(.76,0,.24,1);z-index:100;will-change:transform}
-.auth.signup-mode .auth-overlay{transform:translateX(-100%)}
-/* MORPH: while the panel crosses, it squashes and its corners melt into a blob, then re-form square.
-   Uses the independent `scale` property (not transform) so it composes with the translate above
-   instead of clobbering it — no wrapper element needed. */
-.auth.morphing .auth-overlay{animation:authMorph .72s cubic-bezier(.76,0,.24,1)}
-@keyframes authMorph{
-  0%{border-radius:0;scale:1;filter:blur(0)}
-  45%{border-radius:34% 38% 32% 36%/40% 34% 38% 32%;scale:.89 .955;filter:blur(1.2px)}
-  70%{border-radius:16% 19% 14% 17%/19% 16% 17% 14%;scale:1.025 .992;filter:blur(.35px)}
-  100%{border-radius:0;scale:1;filter:blur(0)}
-}
-.auth-overlay-inner{position:relative;left:-100%;width:200%;height:100%;transform:translateX(0);transition:transform .72s cubic-bezier(.76,0,.24,1);background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 45%,#3882F6 100%);color:var(--accent-fg);overflow:hidden}
-.auth.signup-mode .auth-overlay-inner{transform:translateX(50%)}
-/* aurora + fine dot grid: gives the flat gradient depth and texture. Both purely decorative, pointer-events off. */
-.auth-overlay-inner::before{content:"";position:absolute;inset:-25%;z-index:0;pointer-events:none;background:radial-gradient(38% 42% at 24% 30%,rgba(140,190,255,.42),transparent 62%),radial-gradient(34% 38% at 76% 70%,rgba(56,130,246,.45),transparent 60%);animation:authAurora 20s ease-in-out infinite}
-@keyframes authAurora{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(6%,-4%,0) scale(1.12)}66%{transform:translate3d(-5%,5%,0) scale(1.06)}}
-.auth-overlay-inner::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1.2px) 0 0/22px 22px;-webkit-mask-image:radial-gradient(72% 72% at 50% 50%,#000,transparent);mask-image:radial-gradient(72% 72% at 50% 50%,#000,transparent)}
-.auth-panel{position:absolute;top:0;height:100%;width:50%;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;box-sizing:border-box;transition:transform .72s cubic-bezier(.76,0,.24,1)}
-.auth-panel h2{font-size:27px;font-weight:600;letter-spacing:-.024em;margin:18px 0 8px}.auth-panel p{font-size:14px;line-height:1.55;opacity:.88;margin:0 0 24px;max-width:30ch}
-/* logo: navy mark reads poorly straight on the blue panel, so give it a soft frosted badge — rounded, glowing,
-   gently floating. Attractive + legible, without the hard white box it used to sit in. */
-.auth-logo-lg{height:52px;width:auto;padding:14px 18px;border-radius:20px;background:linear-gradient(160deg,#fff,#eef2f9);box-shadow:0 14px 34px -10px rgba(2,20,60,.55),0 0 0 1px rgba(255,255,255,.6) inset,0 0 26px -2px rgba(120,170,255,.45);animation:logofloat 4.2s ease-in-out infinite}
-@keyframes logofloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.auth-logo-lg{animation:none}}
-.auth-panel-left{left:0;transform:translateX(-18%)}
-.auth.signup-mode .auth-panel-left{transform:translateX(0)}
-.auth-panel-right{right:0;transform:translateX(0)}
-.auth.signup-mode .auth-panel-right{transform:translateX(18%)}
-.auth-ghost{background:rgba(255,255,255,.09);backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.7);color:var(--accent-fg);border-radius:26px;padding:12px 38px;min-height:46px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s,transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
-.auth-ghost:hover{background:#fff;color:#12306e;transform:translateY(-2px);box-shadow:0 14px 30px -12px rgba(0,0,0,.6)}
-.auth-ghost:active{transform:translateY(0) scale(.97)}
-/* 561–720px (small tablets): keep the 2-panel slide, just tighter */
-@media(max-width:720px){
-  .auth{width:96vw;min-height:540px}
-  .auth-form{padding:20px 18px;align-items:flex-start;overflow-y:auto}
-  .auth-panel{padding:0 16px}
-  .auth-h{font-size:19px}
-  .auth-panel h2{font-size:20px;margin:10px 0 6px}
-  .auth-panel p{font-size:12.5px;margin-bottom:16px}
-  .auth-logo-lg{height:46px}
-  .auth-form input,.auth-form select{padding:10px 12px}
-  .auth-links{flex-direction:column;gap:4px}
-}
-/* ≤560px (phones): drop the cramped side-by-side. Stack into a full-width card:
-   compact gradient banner on top, the active form below; each switch slides the form in (same slide feel, roomier look). */
+/* responsive: phones — full-bleed sheet, iOS safe areas */
 @media(max-width:560px){
-  #gate{align-items:flex-start;overflow:auto}
-  .auth{display:flex;flex-direction:column;width:96vw;max-width:420px;min-height:0}
-  .auth-overlay{position:relative;left:auto;top:auto;width:100%;height:auto;order:0;transform:none!important}
-  .auth-overlay-inner{position:relative;left:auto;width:100%;height:auto;transform:none!important}
-  .auth-panel{position:relative;width:100%;height:auto;transform:none!important;padding:22px 20px 20px;gap:6px}
-  .auth-panel h2{font-size:19px;margin:6px 0 4px}
-  .auth-panel p{display:none}
-  .auth-logo-lg{height:42px}
-  .auth-panel-left{display:none}
-  .auth.signup-mode .auth-panel-left{display:flex}
-  .auth.signup-mode .auth-panel-right{display:none}
-  .auth-ghost{padding:9px 28px}
-  .auth-form{position:relative;width:100%;height:auto;padding:22px 20px 26px;order:1;overflow:visible;align-items:stretch}
-  .auth-h{font-size:20px;margin-bottom:10px}
-  .auth-signin{transform:none}
-  .auth-signup{display:none}
-  .auth.signup-mode .auth-signin{display:none}
-  .auth.signup-mode .auth-signup{display:flex;opacity:1;transform:none}
-  .auth-signin,.auth.signup-mode .auth-signup{animation:authSlide .4s ease}
-  .auth-form input,.auth-form select{font-size:16px} /* 16px = no iOS focus zoom */
-  .auth.morphing .auth-overlay{animation:none} /* stacked layout: nothing crosses, so nothing to morph */
+  #gate{align-items:stretch;padding:0;overflow:auto}
+  .auth{width:100vw;max-width:100vw;min-height:100vh;min-height:100dvh;border-radius:0;border:none;box-shadow:none;animation:none;background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .auth-form{padding:calc(56px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+  .auth-h{font-size:26px}
+  .auth-sub{font-size:14px}
+  .auth-inputs input,.auth-inputs select{font-size:16px} /* 16px = no iOS focus zoom */
+  .auth-btn{font-size:16px;padding:15px}
+  .auth-footer{flex-direction:column;align-items:flex-start;gap:6px}
+  .auth-logo{height:42px}
 }
-@keyframes authSlide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
-/* motion opt-out: kill the ambient drift, the morph and the card entrance; the panels still swap instantly. */
-@media (prefers-reduced-motion:reduce){
-  #gate::before,#gate::after,.auth-overlay-inner::before{animation:none}
+/* motion opt-out */
+@media(prefers-reduced-motion:reduce){
   .auth{animation:none}
-  .auth.morphing .auth-overlay{animation:none}
-  .auth-form,.auth-overlay,.auth-overlay-inner,.auth-panel{transition-duration:.01ms}
+  .auth-form{transition-duration:.01ms}
+  .auth.morphing{transform:none}
 }
 
 /* Animated theme flip (View Transitions API) — circular blurred mask wipe on the Light/Dark toggle. Wired by js/theme.js. */

@@ -348,7 +348,7 @@ function pwStrength(pw){var s=0;if(pw.length>=8)s++;if(/[a-z]/.test(pw)&&/[A-Z]/
 function caStrength(){var pw=$('caPass').value,r=pwStrength(pw),bar=$('caBar'),lab=$('caBarLab');
   bar.style.width=(r.score*25)+'%';bar.style.background=r.color;lab.textContent=r.label;lab.style.color=r.color;
   var reqs=[['At least 8 characters',pw.length>=8],['Upper & lower case letters',/[a-z]/.test(pw)&&/[A-Z]/.test(pw)],['A number (0-9)',/\d/.test(pw)],['A special character (!@#$…)',/[^A-Za-z0-9]/.test(pw)]];
-  var box=$('caReqs');if(box)box.innerHTML=reqs.map(function(x){return '<li style="color:'+(x[1]?'#1a7f43':'var(--muted)')+';list-style:none">'+(x[1]?'✓':'○')+' '+x[0]+'</li>';}).join('');
+  var box=$('caReqs');if(box)box.innerHTML=reqs.map(function(x){return '<li class="'+(x[1]?'met':'')+'"><span class="req-icon">'+(x[1]?'&#10003;':'')+'</span>'+x[0]+'</li>';}).join('');
   caMatch();}
 function caMatch(){var c=$('caConf'),m=$('caMatchMsg');if(!c||!m)return;if(!c.value){m.textContent='';return;}var ok=$('caPass').value===c.value;m.textContent=ok?'Passwords match ✓':'Passwords do not match';m.style.color=ok?'#1a7f43':'#b42318';}
 function openCreateAccount(){
@@ -527,10 +527,17 @@ function openUpdates(){if($('upModal'))return;
     return '<div class="upitem" data-d="'+u.date+'"><div class="uptop"><span class="uptitle"><span class="uptype '+(u.t||'up')+'">'+(UPTYPE[u.t]||'Improved')+'</span>'+u.title+'</span><span class="update">'+new Date(u.date).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</span></div><div class="upnote">'+u.note+'</div><div class="uptags">'+(role==='admin'?tags:'')+'</div></div>';}).join(''):'<div class="hint" style="padding:8px 0">No updates for your view yet.</div>';
   // date filter dropdown — native select of every update day, lets employees jump to what changed on a given day
   var dates=list.map(function(u){return u.date;}).filter(function(d,i,a){return a.indexOf(d)===i;});
-  var chips='<div class="upchips" style="margin-bottom:12px"><select class="premsel" onchange="upFilter(this.value)"><option value="">All dates</option>'+dates.map(function(d){return '<option value="'+d+'">'+new Date(d).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</option>';}).join('')+'</select></div>';
+  var chips='<div class="upchips" style="margin-bottom:0"><select class="premsel" onchange="upFilter(this.value)"><option value="">All dates</option>'+dates.map(function(d){return '<option value="'+d+'">'+new Date(d).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+'</option>';}).join('')+'</select></div>';
   var ov=document.createElement('div');ov.id='upModal';ov.className='avwrap';
-  ov.innerHTML='<div class="avcard upcard"><div class="avhead"><div class="avtitle"><img src="asset/update.png" class="upd-ico" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px">What’s new <span class="uphdr">— '+rlbl+' view</span></div><button class="avx" onclick="document.getElementById(\'upModal\').remove()" aria-label="Close">×</button></div>'+chips+'<div class="uplist">'+items+'</div></div>';
-  document.body.appendChild(ov);ov.onclick=function(e){if(e.target===ov)ov.remove();};}
+  ov.innerHTML='<div class="avcard upcard"><div class="avhead"><div class="avtitle"><img src="asset/update.png" class="upd-ico" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px">What’s new <span class="uphdr">— '+rlbl+' view</span></div><button class="avx" aria-label="Close">×</button></div>'+chips+'<div class="uplist">'+items+'</div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('.avx').onclick=function(){closeUpdates(ov);};
+  ov.onclick=function(e){if(e.target===ov)closeUpdates(ov);};}
+function closeUpdates(ov){if(!ov||ov._closing)return;ov._closing=true;
+  var card=ov.querySelector('.avcard');
+  if(card){card.style.transition='transform .25s cubic-bezier(.32,.72,0,1),opacity .2s ease,filter .25s ease';card.style.transform='translateY(24px) scale(.97)';card.style.opacity='0';card.style.filter='blur(6px)';}
+  ov.style.transition='background .25s ease,backdrop-filter .25s ease';ov.style.background='rgba(0,0,0,0)';ov.style.backdropFilter='blur(0px)';ov.style.webkitBackdropFilter='blur(0px)';
+  setTimeout(function(){if(ov.parentNode)ov.remove();},320);}
 function upFilter(d){var m=document.getElementById('upModal');if(!m)return;m.querySelectorAll('.upitem').forEach(function(it){it.style.display=(!d||it.dataset.d===d)?'':'none';});}
 // ponytail: removed Face ID (bio*) — it cached the old shared password in localStorage to replay it; incompatible with per-user email auth. Re-add later against Supabase refresh tokens if wanted.
 try{localStorage.removeItem('bioCred');localStorage.removeItem('bioPw');localStorage.removeItem('pnlpass');localStorage.removeItem('pnladminpass');localStorage.removeItem('pnlcadetpass');}catch(e){} // scrub old stored passwords
