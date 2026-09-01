@@ -4,6 +4,28 @@ const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS" };
 const H = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
 const STATUSES = ["on_hire", "off_hire", "drydock", "idle"];
+// PostgREST caps every response at db-max-rows (Supabase default 1000) and says nothing when it does.
+// charter_periods passed 1000 rows, so the plain fetch below returned the 1000 most recent by
+// start_date and silently dropped 122 — which erased Buaya, Dangit and Ramona from the Charter tab
+// entirely, because every one of their periods starts in 2022-2024 and sits in the cut tail.
+// A vessel vanishing from a dropdown reads as deleted data, not as a paging limit; ops reported it
+// as "nawala ang report".
+// Identical bug and identical fix already in fuel-portal/index.ts (there it left Viana stale).
+// ponytail: PAGE matches the 1000 cap; order carries an id tiebreaker so rows sharing a start_date
+// cannot be duplicated or skipped across a page boundary.
+async function fetchAllPeriods(select: string): Promise<any[]> {
+  const PAGE = 1000, out: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const r = await fetch(`${SB_URL}/rest/v1/charter_periods?select=${select}&order=start_date.desc,id.asc`,
+      { headers: { ...H, Range: `${from}-${from + PAGE - 1}` } });
+    if (!r.ok) break;
+    const chunk = await r.json();
+    if (!Array.isArray(chunk) || chunk.length === 0) break;
+    out.push(...chunk);
+    if (chunk.length < PAGE) break;
+  }
+  return out;
+}
 async function vesselId(name: string): Promise<string | null> { const r = await fetch(`${SB_URL}/rest/v1/vessels?name=eq.${encodeURIComponent(name)}&select=id`, { headers: H }); if (!r.ok) return null; const j = await r.json(); return j && j[0] ? j[0].id : null; }
 
 import { verifyUser, isAdminUser } from "../_shared/auth.ts";
@@ -36,8 +58,7 @@ Deno.serve(async (req) => {
       const r = await fetch(`${SB_URL}/rest/v1/vessels?select=name,company,ops_officer,me,aux_sea,aux_port,pump,speed&order=name.asc`, { headers: H });
       return J(await r.json());
     }
-    const r = await fetch(`${SB_URL}/rest/v1/charter_periods?select=id,status,charter_type,charterer,start_date,end_date,pays_bunkers,note,remarks,speed_kn,speed_tol_kn,created_at,updated_by,updated_at,updated_avatar,vessels(name)&order=start_date.desc`, { headers: H });
-    const rows = await r.json();
+    const rows = await fetchAllPeriods("id,status,charter_type,charterer,start_date,end_date,pays_bunkers,note,remarks,speed_kn,speed_tol_kn,created_at,updated_by,updated_at,updated_avatar,vessels(name)");
     return J((rows || []).map((x: any) => ({ id: x.id, vessel: x.vessels ? x.vessels.name : null, status: x.status, charter_type: x.charter_type, charterer: x.charterer, start_date: x.start_date, end_date: x.end_date, pays_bunkers: x.pays_bunkers, note: x.note, remarks: x.remarks, speed_kn: x.speed_kn, speed_tol_kn: x.speed_tol_kn, created_at: x.created_at, updated_by: x.updated_by, updated_at: x.updated_at, updated_avatar: x.updated_avatar })));
   }
   // Charter entry IS the cadet role (UI: "Cadet — charter updates only"), so charter writes stay open to any
