@@ -27,6 +27,7 @@ supabase/.temp/
 
 # local editor/preview config
 .claude/
+.qwen/
 
 # obsidian vault: notes are tracked, per-machine pane layout is not
 obsidian-fuel/.obsidian/workspace.json

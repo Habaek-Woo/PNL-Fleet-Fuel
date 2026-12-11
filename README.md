@@ -1,5 +1,7 @@
 # PNL Fleet Fuel
 
+Repository: [Habaek-Woo/PNL-Fleet-Fuel](https://github.com/Habaek-Woo/PNL-Fleet-Fuel), branch `main`.
+
 Fuel monitoring for the PNL / Phil National Lines fleet. Vessels post a daily fuel and engine
 report into a Telegram group; a webhook parses it into Postgres; the dashboard turns it into
 consumption, anomalies, charter compliance, and GPS cross-checks.

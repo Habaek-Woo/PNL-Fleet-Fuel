@@ -5,6 +5,7 @@
 .env
 .env.example
 .claude
+.qwen
 old-db-backup
 obsidian-fuel
 DEVELOPER.md

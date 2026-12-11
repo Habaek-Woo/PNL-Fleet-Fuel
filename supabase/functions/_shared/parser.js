@@ -31,8 +31,8 @@ export function reportDate(stated,msgTs){
   if(!stated)return ph;                  // report states no readable date — file it under the PH day it arrived
   return ph&&stated>ph?ph:stated;        // never later than the PH day it was actually sent
 }
-export function num(s){if(!s)return null;const v=parseFloat(s.replace(/[ ,]/g,""));return isNaN(v)?null:v;}
-export function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\s*[-\s]?\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
+export function num(s){if(!s)return null;const v=parseFloat(s.replace(/[\s,]/g,""));return isNaN(v)?null:v;}
+export function parseDate(t){let m=t.match(/(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3,9})\.?\s*[-\s]?\s*(\d{4})/);if(m){const mm=MONTHS[m[2].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[1]).padStart(2,"0")}`;}m=t.match(/([A-Za-z]{3,9})\.?\s+(\d{1,2})[, ]+(\d{4})/);if(m){const mm=MONTHS[m[1].slice(0,3).toUpperCase()];if(mm)return `${m[3]}-${String(mm).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;}return null;}
 // Anchor to the TIME field (H optional, "HH:MM" ok) so we never grab a stray NNNNH from the ROB line;
 // fall back to any HHMM+H token for reports that phrase the time differently.
 export function parseTime(t){const field=t.match(/\bTIME\b\s*[:=]\s*(\d{1,2}[:.]?\d{2})\s*(?:H|HRS?)?/i);const raw=field?field[1]:(t.match(/\b(\d{3,4})\s*H\b/i)||[])[1];if(!raw)return null;const h=raw.replace(/[:.]/g,"").padStart(4,"0");let hh=+h.slice(0,2);const mn=+h.slice(2);if(hh===24)hh=0;return hh<24&&mn<60?`${String(hh).padStart(2,"0")}:${String(mn).padStart(2,"0")}`:null;}
@@ -153,7 +153,7 @@ export function findBurn(t){
     if(/L\s*\/\s*HR/i.test(s))continue;                                   // "AE2 FC: 6L/HR" is a rate, not a total
     let m;
     if((m=s.match(/\d+(?:\.\d+)?\s*[xX]\s*\d+(?:\.\d+)?\s*=\s*([\d,]+(?:\.\d+)?)/))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}continue;}
-    if((m=s.match(/\d+(?:\.\d+)?\s*(?:H|HRS?)\s*[-=]\s*([\d,]+(?:\.\d+)?)\s*L/i))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}continue;}
+    if((m=s.match(/\d+(?:\.\d+)?\s*(?:RH|H|HRS?)\s*[-=]\s*([\d,]+(?:\.\d+)?)\s*L/i))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}continue;}
     if(/\bFC\b|FUEL\s*CONSUM/i.test(s)){if((m=s.match(/[:=]\s*([\d,]+(?:\.\d+)?)\s*L\b/i))){const l=num(m[1]);if(l!=null){fc+=l;sawFC=true;}}continue;}
     if(/RH\b|RUNNING\s*HOUR/i.test(s))continue;                           // hours only — no litres to take
     if((m=s.match(/[:=]\s*([\d,]+(?:\.\d+)?)\s*L(?:TRS?)?\b/i))){const l=num(m[1]);if(l!=null){rh+=l;sawRH=true;}}

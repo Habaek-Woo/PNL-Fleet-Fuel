@@ -6,7 +6,7 @@ how to deploy, where the secrets are, and how to fix the things that break.
 
 - **Developer:** John Renzo G. Dacer — IT, Phil National Lines Inc — https://github.com/Habaek-Woo
 - **Live site:** https://pnl-fleet-fuel.vercel.app
-- **Repo:** https://github.com/pnlnls/fuel-monitoring — production branch **`latest_data`**
+- **Repo:** https://github.com/Habaek-Woo/PNL-Fleet-Fuel — branch **`main`**
 - **Backend:** Supabase project **`strnxevodpylqjpbpwsw`**
 
 ---
@@ -33,9 +33,11 @@ Two moving parts deploy **separately**:
 ```bash
 git add <files>
 git commit -m "…"
-git push origin latest_data
+git push origin main
 ```
-Vercel auto-builds `latest_data` on push. Watch the build at vercel.com → project → Deployments.
+For frontend auto-deployments, connect Vercel to `Habaek-Woo/PNL-Fleet-Fuel` and select `main`.
+Changing the Git remote does not update Vercel's repository connection. Watch builds at
+vercel.com → project → Deployments.
 After it goes green, **hard-refresh** the site (Ctrl+Shift+R) — it's a PWA and the service worker
 (`sw.js`) caches the old files.
 
@@ -90,7 +92,36 @@ Deploying code never touches secrets — you only edit these when a key rotates.
 
 ---
 
-## 4. The scheduled task (data pipeline)
+## 4. Current ingestion and the legacy recovery task
+
+As checked on **2026-12-11**, Telegram calls **`rapid-service`**, the Operations forwarder.
+Its source is now tracked in `supabase/functions/rapid-service/index.ts`; it imports the shared
+parser. The older `telegram-webhook` accepts only the former single reporting group and is not
+the active Telegram endpoint. Deploying that older function will not repair current ingestion.
+
+The repair connects `rapid-service` to `fuel_msg_raw` and `fuel_daily_log` before it
+forwards evidence. Database failures return 503 for Telegram retry. Existing vessel/time slots
+are never overwritten, and conflicting raw messages remain flagged for review.
+
+Applied on **2026-12-11**: schema defaults restored, **`rapid-service` version 5** deployed,
+and **7 retained reports** recovered with their original arrival times and raw evidence.
+The dashboard view exposes all seven; Telegram's endpoint is unchanged. A fresh report arriving
+after deployment is still needed to confirm the live ingestion path end to end.
+
+Repair commands (recovery skips existing vessel/time slots):
+
+```powershell
+supabase.cmd db query --linked --project-ref strnxevodpylqjpbpwsw --file ops/restore-fuel-ingestion-defaults.sql
+supabase.cmd functions deploy rapid-service --project-ref strnxevodpylqjpbpwsw --no-verify-jwt
+supabase.cmd db query --linked --project-ref strnxevodpylqjpbpwsw --file ops/recover-forwarder-reports.sql
+```
+
+The SQL restores the missing raw-message ID sequence and arrival-time defaults. Recovery imports
+only retained snapshots with original text and arrival times; it cannot recreate all reports since
+November 27. Test the handler offline with `node ops/test-forwarder.mjs`. Do not replace Telegram's
+webhook registration or its `TG_OPS_WEBHOOK_SECRET` with the legacy webhook secret.
+
+### Legacy Windows task
 
 A **Windows Task Scheduler** job `PNL-fuel-sync` runs **every 5 min** on the office machine and does
 three things in order:
@@ -98,8 +129,10 @@ three things in order:
 2. `ops/parse-raw-to-daily.mjs --commit` — turns any un-parsed `fuel_msg_raw` into `fuel_daily_log` rows.
 3. `ops/stale-alert.mjs` — raises the "fleet silent" alarm.
 
-If the office machine is off, **the pipeline stops** — reports still arrive in Telegram and land in
-`fuel_msg_raw`, but won't appear on the dashboard until the task runs again. Re-running it catches up.
+This task was absent on the inspected computer on 2026-12-11. Healthy live ingestion writes parsed
+reports directly, so a missing Windows task alone does not explain a fleet-wide reporting stop.
+It removes the legacy recovery and alarm jobs. The operations forwarder's summary and silence jobs
+run separately in Supabase Cron and do not populate the fuel dashboard tables.
 
 ---
 
