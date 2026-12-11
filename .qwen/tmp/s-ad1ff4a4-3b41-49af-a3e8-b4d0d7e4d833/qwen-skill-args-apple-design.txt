@@ -1,0 +1,3 @@
+Fix the log in design and also our mobile view I want apple like smooth ui/ux and transitions and animations
+
+@C:\Users\User\.qwen\tmp\clipboard\clipboard-1788250582737-fd7cb66b-1705-459e-9fe3-f108cc6aeb16.png @C:\Users\User\.qwen\tmp\clipboard\clipboard-1788250582745-0f2e2d13-6e23-4477-9b3f-6a36f96c5d50.png
