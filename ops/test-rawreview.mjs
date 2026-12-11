@@ -133,7 +133,8 @@ assert.strictEqual(
 );
 
 // ---- Worked examples. The crew copies a finished line; they don't follow instructions.
-const viana = { vessel: 'Viana', report_ts: '2026-07-20T06:00:00+08:00', location: 'Port San Pedro', rob: 11152, voyage_no: '101', reported_by: 'capt.J.Manzanillo' };
+// These examples use the browser's local clock; the fixture must be local on UTC CI runners too.
+const viana = { vessel: 'Viana', report_ts: '2026-07-20T06:00:00', location: 'Port San Pedro', rob: 11152, voyage_no: '101', reported_by: 'capt.J.Manzanillo' };
 assert.strictEqual(egDate(viana), '20 JULY 2026');
 assert.strictEqual(egTime(viana), '0600H');
 
