@@ -18,6 +18,17 @@ This is the place to record major decisions, rationale, and follow-up actions fo
 
 ## Entries
 
+### 2026-12-11 — Repository identity and contributor attribution
+
+**Decision:** Use John Renzo G. Dacer, GitHub account Habaek-Woo, and
+`66733005+Habaek-Woo@users.noreply.github.com` for the owner's Git author and committer identity.
+Do not add AI author, committer, co-author, contributor, or generated-by credits.
+
+**Why:** The owner requested consistent identity and no AI contributor attribution.
+
+**Follow-up:** Apply [[Repository Ownership]] to future commits and pull requests. Preserve
+other human contributors. Keep the repository instructions aligned with this preference.
+
 ### 2026-08-24 — No server-side rendering for the dashboard
 **Decision:** Keep the dashboard as static HTML + vanilla JS. Do not move to Next.js or any SSR framework.
 

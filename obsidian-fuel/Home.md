@@ -4,6 +4,7 @@ This vault is the clean memory layer for the project. It helps you track underst
 
 ## Start here
 - [[Project Overview]]
+- [[Repository Ownership]]
 - [[System Architecture]]
 - [[Operations Runbook]]
 - [[Recommended Flow]]
